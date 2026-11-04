@@ -75,10 +75,12 @@ function LinkButton({
   href,
   icon,
   label,
+  title,
 }: {
   href?: string;
   icon: React.ReactNode;
   label: string;
+  title?: string;
 }) {
   if (!href) {
     return (
@@ -89,7 +91,7 @@ function LinkButton({
     );
   }
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={pillClass}>
+    <a href={href} target="_blank" rel="noopener noreferrer" title={title} className={pillClass}>
       {icon} {label}
     </a>
   );
@@ -185,13 +187,23 @@ function PubEntry({ pub }: { pub: (typeof publications)[number] }) {
                     label="Code"
                   />
                 )}
-                {(pub.data || soon("data")) && (
-                  <LinkButton
-                    href={pub.data}
-                    icon={<FiDatabase size="0.8rem" />}
-                    label="Data"
-                  />
-                )}
+                {Array.isArray(pub.data)
+                  ? pub.data.map((d) => (
+                      <LinkButton
+                        key={d.url}
+                        href={d.url}
+                        title={d.title}
+                        icon={<FiDatabase size="0.8rem" />}
+                        label={`Data (${d.label})`}
+                      />
+                    ))
+                  : (pub.data || soon("data")) && (
+                      <LinkButton
+                        href={pub.data}
+                        icon={<FiDatabase size="0.8rem" />}
+                        label="Data"
+                      />
+                    )}
                 {pub.project && (
                   <LinkButton
                     href={pub.project}

@@ -73,6 +73,11 @@ export interface NewsItem {
 // Newest first.
 export const news: NewsItem[] = [
   {
+    date: "Nov 2026",
+    text: "The BhopalMLS paper is on arXiv, and the dataset and benchmark code are now publicly released.",
+    url: "https://arxiv.org/abs/2611.04654",
+  },
+  {
     date: "Oct 2026",
     text: "BhopalMLS, a large-scale mobile-LiDAR dataset for semantic scene understanding in heterogeneous urban environments, accepted at WACV 2027.",
     url: "https://geoai4cities.github.io/bhopalmls/",
@@ -80,7 +85,7 @@ export const news: NewsItem[] = [
   {
     date: "Aug 2026",
     text: "Founded the IEEE GRSS Student Branch Chapter at IISER Bhopal and serving as its founding Chair.",
-    url: "#experience",
+    url: "https://geoai4cities.github.io/grss/",
   },
   {
     date: "Jun 2026",
@@ -133,6 +138,13 @@ export const researchInterests: string[] = [
 
 export type PubType = "Journal" | "Conference";
 
+// A labelled data button, for papers whose data comes in more than one release.
+export interface DataLink {
+  label: string; // shown after "Data", e.g. "India"
+  url: string;
+  title?: string; // hover text
+}
+
 export interface Publication {
   authors: string; // use **Name** to bold the highlighted author; trailing * = equal contribution
   title: string;
@@ -144,7 +156,7 @@ export interface Publication {
   doi?: string;
   url: string;
   code?: string;
-  data?: string; // dataset download page
+  data?: string | DataLink[]; // dataset download page, or one button per release
   project?: string; // project page
   video?: string; // overview video; the thumbnail links here
   comingSoon?: ("paper" | "code" | "data")[]; // shown as disabled "coming soon" buttons
@@ -166,19 +178,36 @@ export const publications: Publication[] = [
     badge: "WACV-2027",
     year: 2027,
     type: "Conference",
-    url: "https://geoai4cities.github.io/bhopalmls/",
+    url: "https://arxiv.org/abs/2611.04654",
     project: "https://geoai4cities.github.io/bhopalmls/",
     video: "https://geoai4cities.github.io/bhopalmls/#video",
-    comingSoon: ["paper", "code", "data"],
+    code: "https://github.com/geoai4cities/BhopalMLS-LiDAR-Perception",
+    // Two LiDAVerse releases, as on the project page: absolute coordinates for users in
+    // India (National Geospatial Policy 2022), absolute offset withheld for everyone else.
+    data: [
+      {
+        label: "India",
+        url: "https://lidaverse.com/datasets/?id=13",
+        title: "Absolute coordinates (UTM Zone 43N), for users in India under the National Geospatial Policy (2022)",
+      },
+      {
+        label: "international",
+        url: "https://lidaverse.com/datasets/?id=14",
+        title: "The same data with the absolute offset withheld, for users outside India",
+      },
+    ],
     image: "/images/bhopalmls_video_poster.webp",
     imageFit: "contain",
     summary:
       "Introduces BhopalMLS, a 1.2-billion-point mobile-LiDAR dataset of dense, unplanned Indian streets with 62 fine-grained classes, and shows models trained on it transfer to other cities better than the reverse.",
     bibtex: `@inproceedings{chauhan2027bhopalmls,
-  title     = {BhopalMLS: A LiDAR Dataset for Semantic Scene Understanding in Heterogeneous Urban Environments},
-  author    = {Chauhan, Pyare Lal and Kumar, Vaibhav and Lohani, Bharat},
-  booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
-  year      = {2027}
+  title         = {BhopalMLS: A LiDAR Dataset for Semantic Scene Understanding in Heterogeneous Urban Environments},
+  author        = {Chauhan, Pyare Lal and Kumar, Vaibhav and Lohani, Bharat},
+  booktitle     = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
+  year          = {2027},
+  eprint        = {2611.04654},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
 }`,
   },
   {
@@ -354,7 +383,7 @@ export const openSource: OpenSourceItem[] = [
   {
     name: "BhopalMLS",
     description:
-      "Mobile-LiDAR dataset of dense, unplanned Indian streets: about 10 km of road corridors, 1.2 billion points and 62 fine-grained classes (WACV 2027). The project page has an interactive scene viewer; data and code are coming soon.",
+      "Mobile-LiDAR dataset of dense, unplanned Indian streets: about 10 km of road corridors, 1.2 billion points and 62 fine-grained classes (WACV 2027). Data is on LiDAVerse (separate releases for users in India and elsewhere), code is on GitHub, and the project page has an interactive scene viewer.",
     url: "https://geoai4cities.github.io/bhopalmls/",
   },
   {
@@ -434,6 +463,7 @@ export const experience: Experience[] = [
   {
     title: "Founding Chair",
     org: "IEEE GRSS Student Branch Chapter, IISER Bhopal",
+    orgUrl: "https://geoai4cities.github.io/grss/",
     period: "Aug 2026 - Present",
     advisor: {
       name: profile.affiliation.advisor,
