@@ -1,0 +1,56 @@
+<svg viewBox="0 0 1000 230" width="1000" height="230" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1000" height="230" fill="#ffffff"/>
+<text x="30" y="26" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="start">one PTv3 block (paper Fig. 6) next to one GPT block (book Listing 4.6): the difference is the first box and what 'attention' ranges over</text>
+<text x="30" y="76" font-size="12" font-weight="800" fill="#6d28d9" text-anchor="start">GPT</text>
+<rect x="110" y="50" width="118" height="44" rx="7" fill="#fff" stroke="#1f2430" stroke-width="1.3"/>
+<text x="169.0" y="68" font-size="11.5" font-weight="700" fill="#1f2430" text-anchor="middle">LayerNorm</text>
+<text x="169.0" y="84" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">per token</text>
+<path d="M228,72 L240,72" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="242" y="50" width="118" height="44" rx="7" fill="#f3f0fa" stroke="#6d28d9" stroke-width="1.3"/>
+<text x="301.0" y="68" font-size="11.5" font-weight="700" fill="#1f2430" text-anchor="middle">masked MHSA</text>
+<text x="301.0" y="84" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">12 heads · 1 024 tokens</text>
+<path d="M360,72 L372,72" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<circle cx="387" cy="72" r="11" fill="#fff" stroke="#1f2430"/>
+<text x="387" y="76" font-size="14" font-weight="700" fill="#1f2430" text-anchor="middle">+</text>
+<path d="M400,72 L412,72" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="414" y="50" width="118" height="44" rx="7" fill="#fff" stroke="#1f2430" stroke-width="1.3"/>
+<text x="473.0" y="68" font-size="11.5" font-weight="700" fill="#1f2430" text-anchor="middle">LayerNorm</text>
+<text x="473.0" y="84" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle"></text>
+<path d="M532,72 L544,72" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="546" y="50" width="118" height="44" rx="7" fill="#f3f0fa" stroke="#6d28d9" stroke-width="1.3"/>
+<text x="605.0" y="68" font-size="11.5" font-weight="700" fill="#1f2430" text-anchor="middle">FeedForward</text>
+<text x="605.0" y="84" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">768→3072→768, GELU</text>
+<path d="M664,72 L676,72" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<circle cx="691" cy="72" r="11" fill="#fff" stroke="#1f2430"/>
+<text x="691" y="76" font-size="14" font-weight="700" fill="#1f2430" text-anchor="middle">+</text>
+<path d="M704,72 L716,72" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="30" y="146" font-size="12" font-weight="800" fill="#0e7490" text-anchor="start">PTv3</text>
+<rect x="110" y="120" width="118" height="44" rx="7" fill="#dff1f5" stroke="#0e7490" stroke-width="1.3"/>
+<text x="169.0" y="138" font-size="11.5" font-weight="700" fill="#1f2430" text-anchor="middle">xCPE</text>
+<text x="169.0" y="154" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">sparse conv + skip</text>
+<path d="M228,142 L240,142" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="242" y="120" width="118" height="44" rx="7" fill="#fff" stroke="#1f2430" stroke-width="1.3"/>
+<text x="301.0" y="138" font-size="11.5" font-weight="700" fill="#1f2430" text-anchor="middle">LayerNorm</text>
+<text x="301.0" y="154" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">per point</text>
+<path d="M360,142 L372,142" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="374" y="120" width="118" height="44" rx="7" fill="#e8f4f6" stroke="#0e7490" stroke-width="1.3"/>
+<text x="433.0" y="138" font-size="11.5" font-weight="700" fill="#1f2430" text-anchor="middle">patch attention</text>
+<text x="433.0" y="154" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">4–32 heads · 1 024 points</text>
+<path d="M492,142 L504,142" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<circle cx="519" cy="142" r="11" fill="#fff" stroke="#1f2430"/>
+<text x="519" y="146" font-size="14" font-weight="700" fill="#1f2430" text-anchor="middle">+</text>
+<path d="M532,142 L544,142" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="546" y="120" width="118" height="44" rx="7" fill="#fff" stroke="#1f2430" stroke-width="1.3"/>
+<text x="605.0" y="138" font-size="11.5" font-weight="700" fill="#1f2430" text-anchor="middle">LayerNorm</text>
+<text x="605.0" y="154" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle"></text>
+<path d="M664,142 L676,142" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="678" y="120" width="118" height="44" rx="7" fill="#e8f4f6" stroke="#0e7490" stroke-width="1.3"/>
+<text x="737.0" y="138" font-size="11.5" font-weight="700" fill="#1f2430" text-anchor="middle">MLP</text>
+<text x="737.0" y="154" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">×4, GELU</text>
+<path d="M796,142 L808,142" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<circle cx="823" cy="142" r="11" fill="#fff" stroke="#1f2430"/>
+<text x="823" y="146" font-size="14" font-weight="700" fill="#1f2430" text-anchor="middle">+</text>
+<path d="M836,142 L848,142" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="500.0" y="200" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle">the mini block run on the car (32 channels  4 heads  no xCPE): 12 704 parameters  input (24 949  32) → output (24 949  32)</text>
+</svg>

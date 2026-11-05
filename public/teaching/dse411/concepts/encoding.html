@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serialized encoding, step by step</title>
+<link rel="stylesheet" href="assets/tutorial.css">
+<style>
+  .wrap { max-width: 1180px; }
+  .step-head { margin-bottom: 0.8rem; }
+  .story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+  @media (max-width: 900px) { .story { grid-template-columns: 1fr; } }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; }
+  .stage svg { width: 100%; height: auto; display: block; max-height: calc(100vh - 360px); min-height: 300px; }
+  .stage .hint { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 0.2rem; }
+  .steps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.8rem; }
+  .steps button { font: inherit; font-size: 0.86rem; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; }
+  .steps button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .steps button.done { color: var(--ink); border-color: var(--accent); }
+  .formula-strip { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 1rem; margin-bottom: 0.7rem; font: 1.2rem "STIX Two Math", "Cambria Math", Georgia, serif; text-align: center; }
+  .formula-strip span { padding: 0.05rem 0.2rem; border-radius: 5px; transition: background .2s; }
+  .formula-strip span.hot { background: #fff3c4; box-shadow: 0 0 0 2px #d97706 inset; }
+  .caption { background: var(--card); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 0.8rem 1.1rem; font-size: 1.06rem; line-height: 1.55; }
+  .caption .n { display: block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin: 0.8rem 0; }
+  .ctrl .big { font-size: 1rem; padding: 0.45rem 1.1rem; }
+  .ctrl .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .ctrl .tick { font-size: 0.85rem; color: var(--muted); }
+  .work { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 1rem 0.5rem; font: 0.98rem/1.7 ui-monospace, Menlo, Consolas, monospace; }
+  .work .lab { font: 700 0.72rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0.45rem 0 0.35rem; display: block; }
+  .work .lab:first-child { margin-top: 0.1rem; }
+  .work .row { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 1.1rem; flex-wrap: wrap; }
+  .work .quiet { color: var(--muted); font-size: 0.86rem; font-family: -apple-system, "Segoe UI", sans-serif; }
+  .bits { display: inline-flex; gap: 4px; }
+  .bit { display: inline-grid; place-items: center; width: 2rem; height: 2.2rem; border-radius: 6px; border: 2px solid var(--line); font: 700 1.05rem ui-monospace, Menlo, monospace; background: #fff; position: relative; transition: box-shadow .2s; }
+  .bit small { position: absolute; bottom: -1.05rem; font: 400 0.62rem ui-monospace, Menlo, monospace; color: var(--muted); }
+  .bit.x { border-color: #0e7490; color: #0e7490; background: #e8f4f6; }
+  .bit.y { border-color: #6d28d9; color: #6d28d9; background: #f3f0fa; }
+  .bit.b { border-color: #b45309; color: #b45309; background: #fdf1e7; }
+  .bit.empty { color: #c9ccd1; border-style: dashed; background: #fff; }
+  .bit.take { box-shadow: 0 0 0 3px #d97706; }
+  .bit.new { animation: pop .45s ease-out; }
+  @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: none; } }
+  svg .pop { animation: pop .45s ease-out; transform-box: fill-box; transform-origin: center; }
+  .eq { font: 700 1.1rem ui-monospace, Menlo, monospace; }
+  .eq.sm { font-size: 0.92rem; font-weight: 600; }
+  .qlog { font: 0.88rem/1.55 -apple-system, "Segoe UI", sans-serif; margin: -0.1rem 0 0.8rem 0.1rem; }
+  .qlog .last { background: #fff3c4; border-radius: 4px; padding: 0 0.25rem; margin-left: -0.25rem; }
+  .qlog b.x { color: #0e7490; } .qlog b.y { color: #6d28d9; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0.1rem 0 0.3rem; }
+  .chip { display: inline-grid; justify-items: center; min-width: 2.4rem; padding: 0.1rem 0.3rem; border-radius: 7px; border: 2px solid var(--line); background: #fff; font: 600 0.9rem/1.3 ui-monospace, Menlo, monospace; }
+  .chip small { font-size: 0.66rem; font-weight: 400; color: var(--muted); }
+  .chip.s0 { border-color: #0e7490; background: #e8f4f6; }
+  .chip.s1 { border-color: #b45309; background: #fdf1e7; }
+  .arr { font: 0.86rem/1.5 ui-monospace, Menlo, monospace; background: var(--code-bg); border-radius: 6px; padding: 0.25rem 0.5rem; display: block; margin: 0.15rem 0; }
+  kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Lessons">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture1_slides.html#p=26">← slide 26</a><span class="sep">·</span>
+  <a href="curves.html">Previous animation: from points to a sequence</a>
+  <a href="index.html">Map</a>
+</nav>
+
+<header class="step-head">
+  <span class="step-badge">Slide 26 · Serialized encoding</span>
+  <h1>How a Point Gets Its Number</h1>
+  <p class="lede">The formula on slide 26, one piece at a time, from the inside out. <b>Next</b> or <kbd>→</kbd> to step (steps 3 and 4 go one bit at a time); <b>click on the grid</b> to move the point.</p>
+</header>
+
+<div class="formula-strip" id="formula">
+  Encode(<i>p</i>, <i>b</i>, <i>g</i>) = <span data-part="5">(<i>b</i> ≪ <i>k</i>)</span> <span data-part="5">|</span> <span data-part="4">φ<sup>−1</sup>(</span><span data-part="2">⌊<span data-part="1"><i>p</i></span> / <i>g</i>⌋</span><span data-part="4">)</span>
+</div>
+
+<div class="steps" id="steps">
+  <button type="button" data-s="1">1 · The point</button>
+  <button type="button" data-s="2">2 · Quantize</button>
+  <button type="button" data-s="3">3 · Binary</button>
+  <button type="button" data-s="4">4 · Interleave</button>
+  <button type="button" data-s="5">5 · Batch index</button>
+  <button type="button" data-s="6">6 · One sort</button>
+</div>
+
+<div class="story">
+  <div class="stage">
+    <svg id="board" viewBox="0 0 460 460" role="img" aria-label="Grid with one point and its cell"></svg>
+    <div class="hint" id="hint">click on the grid to move the point</div>
+  </div>
+  <div>
+    <div class="caption" id="caption"></div>
+    <div class="ctrl">
+      <button class="btn big" type="button" id="back">‹ Back</button>
+      <button class="btn big primary" type="button" id="next">Next ›</button>
+      <button class="btn big" type="button" id="play" hidden>▶ Play the bits</button>
+      <span class="tick" id="tick"></span>
+    </div>
+    <div class="work" id="work"></div>
+  </div>
+</div>
+
+<div class="box note" style="margin-top:1.4rem">
+  <span class="box-tag">Same thing in 3-D, as in PTv3</span>
+  PTv3 does exactly this with three coordinates: the cell is (x, y, z), and Z-order interleaves three bits at a time, z y x, z y x, … Each group of three answers picks one of 8 sub-cubes instead of one of 4 quarters. So <i>k</i> = 3 × (bits per axis): a 10 m room at 2 cm is 500 cells per axis, 9 bits, so <i>k</i> = 27, and the batch index sits above bit 27. Hilbert's number is computed from the same bits with a slightly longer recipe (it rotates the quarters so the path never jumps); the batch index and the sort work the same way.
+</div>
+
+<nav class="stepnav">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture1_slides.html#p=26">← back to slide 26</a>
+  <a href="curves.html">From points to a sequence (slide 25's animation) →</a>
+</nav>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const N = 8, BITS = 3, K = 2 * BITS, G = 0.05, SIZE = N * G;   // 8 x 8 cells of 5 cm = a 40 cm square; k = 2 axes x 3 bits
+  const COL = { line: '#d9d5cc', ink: '#1f2430', muted: '#5b6472', faint: '#a3a9b2', x: '#0e7490', y: '#6d28d9', b: '#b45309', hot: '#d97706', cell: '#fff3c4', path: '#0e7490' };
+  const TINT = { x: '#dff0f3', y: '#ece6f8' };
+  const morton = (x, y) => { let c = 0; for (let i = 0; i < BITS; i++) c |= (((x >> i) & 1) << (2 * i)) | (((y >> i) & 1) << (2 * i + 1)); return c; };
+  const bin = (v, b) => v.toString(2).padStart(b, '0');
+  const rng = (a, b) => (a === b ? `${a}` : `${a}–${b}`);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+  const txt = (s, a, p) => { const t = el('text', a, p); t.textContent = s; return t; };
+  const halo = { stroke: '#fff', 'stroke-width': 3.5, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+
+  // state: step 1..6; t = how many bits have been answered in steps 3 and 4 (0..6)
+  let p = { x: 0.137, y: 0.085 }, step = 1, t = 0, timer = null, last = null;
+  const board = document.getElementById('board'), work = document.getElementById('work'), caption = document.getElementById('caption');
+  const W = 460, pad = 44, cs = (W - pad - 30) / N, GW = N * cs, GT = W - pad - GW;   // grid from (pad, GT), side GW
+  const X = (m) => pad + (m / G) * cs, Y = (m) => W - pad - (m / G) * cs;
+
+  const cellOf = (q) => ({ x: Math.min(N - 1, Math.floor(q.x / G)), y: Math.min(N - 1, Math.floor(q.y / G)) });
+  const bitBox = (v, cls, sub) => `<span class="bit ${cls}">${v}${sub ? `<small>${sub}</small>` : ''}</span>`;
+  const f3 = (v) => v.toFixed(3), dot = ' <span class="quiet">·</span> ';
+  const isBits = () => step === 3 || step === 4;
+
+  // ---- the bit questions -------------------------------------------------------------
+  // step 3 asks x2 x1 x0 then y2 y1 y0; step 4 asks y2 x2 y1 x1 y0 x0 (the interleaved order)
+  const ORDER = { 3: ['x2', 'x1', 'x0', 'y2', 'y1', 'y0'], 4: ['y2', 'x2', 'y1', 'x1', 'y0', 'x0'] };
+  const known = (s, n) => (s === 3 ? { nx: Math.min(n, BITS), ny: Math.max(0, n - BITS) } : { nx: Math.floor(n / 2), ny: Math.ceil(n / 2) });
+  const info = (s, n) => { const nm = ORDER[s][n - 1]; return { ax: nm[0], no: Number(nm[1]) }; };   // the n-th question (n = 1..6)
+  const bitOf = (c, ax, no) => ((ax === 'x' ? c.x : c.y) >> no) & 1;
+  // the block of cells still possible after nx x-answers and ny y-answers
+  const regionOf = (c, nx, ny) => ({ c0: (c.x >> (BITS - nx)) << (BITS - nx), cw: N >> nx, r0: (c.y >> (BITS - ny)) << (BITS - ny), rh: N >> ny });
+  const R = (g) => ({ x: pad + g.c0 * cs, y: GT + (N - g.r0 - g.rh) * cs, w: g.cw * cs, h: g.rh * cs });
+  const halfName = (ax, bit) => (ax === 'x' ? (bit ? 'right' : 'left') : (bit ? 'top' : 'bottom'));
+
+  // the batch for step 6: two scenes, 4 points each (fixed); the clicked point is A, in scene 1
+  function batch() {
+    const c = cellOf(p);
+    return [
+      { name: 'A', b: 1, cx: c.x, cy: c.y }, { name: 'B', b: 0, cx: 5, cy: 6 }, { name: 'C', b: 1, cx: 0, cy: 0 }, { name: 'D', b: 0, cx: 1, cy: 2 },
+      { name: 'E', b: 1, cx: 6, cy: 3 }, { name: 'F', b: 0, cx: 3, cy: 0 }, { name: 'G', b: 0, cx: 7, cy: 7 }, { name: 'H', b: 1, cx: 2, cy: 5 },
+    ].map(q => ({ ...q, z: morton(q.cx, q.cy), code: (q.b << K) | morton(q.cx, q.cy) }));
+  }
+
+  function captionText() {
+    const c = cellOf(p), z = morton(c.x, c.y);
+    if (step === 1) return `<span class="n">Step 1 · the point</span>A point has real coordinates in metres, here p = (${f3(p.x)}, ${f3(p.y)}). Real numbers cannot be put in an order that keeps neighbours together, so first we turn the point into a grid cell.`;
+    if (step === 2) return `<span class="n">Step 2 · quantize: ⌊p / g⌋</span>Divide each coordinate by the grid size g = 5 cm and round down. The point lands in a <b>cell</b>, a pair of whole numbers. Every point inside the same 5 cm square gets the same cell.`;
+    if (step === 3) {
+      const head = `<span class="n">Step 3 · binary = halving, one question per bit (${t}/6)</span>`;
+      if (t === 0) return head + `Each bit answers one yes/no question: is the cell in the <b>right half</b> (for x) or the <b>top half</b> (for y) of what is left? Yes writes 1, no writes 0. Three questions for the column, then three for the row. Press <b>Next bit</b>.`;
+      const { ax, no } = info(3, t), bit = bitOf(c, ax, no), v = ax === 'x' ? c.x : c.y;
+      const g0 = regionOf(c, known(3, t - 1).nx, known(3, t - 1).ny), g1 = regionOf(c, known(3, t).nx, known(3, t).ny);
+      const [lo, size] = ax === 'x' ? [g0.c0, g0.cw] : [g0.r0, g0.rh], [nlo, nsize] = ax === 'x' ? [g1.c0, g1.cw] : [g1.r0, g1.rh];
+      const word = ax === 'x' ? 'column' : 'row', words = ax === 'x' ? 'columns' : 'rows';
+      let s = head + `<b style="color:${COL[ax]}">${ax}${no} = ${bit}</b>: ${word} ${v} is ${bit ? '' : '<b>not</b> '}in the ${ax === 'x' ? 'right' : 'top'} half of ${words} ${rng(lo, lo + size - 1)}, so we write <b>${bit}</b>. Left: ${words} ${rng(nlo, nlo + nsize - 1)}.`;
+      if (t === 3) s += ` Three answers fixed the column: x = ${bin(c.x, BITS)}₂ = ${c.x}.`;
+      if (t === 6) s += ` Six answers fixed the cell: x = ${bin(c.x, BITS)}₂, y = ${bin(c.y, BITS)}₂.`;
+      return s;
+    }
+    if (step === 4) {
+      const head = `<span class="n">Step 4 · interleave: φ⁻¹(cell), one bit at a time (${t}/6)</span>`;
+      if (t === 0) return head + `The same six answers, now taken in turn: <b>y, x, y, x, y, x</b>, top bits first. Each answer halves the area where the cell can be. Watch the numbers of the Z-order curve inside that area.`;
+      const { ax, no } = info(4, t), bit = bitOf(c, ax, no), g = regionOf(c, known(4, t).nx, known(4, t).ny);
+      const lo = (z >> (K - t)) << (K - t), hi = lo + (1 << (K - t)) - 1;
+      if (t < 6) return head + `<b style="color:${COL[ax]}">${ax}${no} = ${bit}</b>: the ${halfName(ax, bit)} half. The cell is now in a ${g.cw} × ${g.rh} block, and that block holds exactly the numbers <b>${lo}–${hi}</b>: one unbroken piece of the curve.`;
+      return head + `<b style="color:${COL[ax]}">${ax}${no} = ${bit}</b>: one cell left, number <b>${z}</b>. The six answers, in this order, <b>are</b> the number: ${bin(z, K)}₂ = ${z}. That is φ⁻¹. Cells in the same small block share their first answers, so nearby cells get nearby numbers.`;
+    }
+    if (step === 5) return `<span class="n">Step 5 · put the batch index in front: b ≪ k</span>A batch holds several scenes. Say this point belongs to scene b = 1. Shift b left by k = ${K} bits (2 axes × 3 bits) and glue it in front with OR ( | ). Now one number says <b>which scene</b> first, then <b>where on the curve</b>.`;
+    return `<span class="n">Step 6 · one sort for the whole batch</span>Eight points of two scenes, mixed in the file. One sort by number: the scene bits decide first, so <b>scene 0 comes first, then scene 1</b>, each along its curve. PTv3 keeps only the permutation <b>order</b> and its <b>inverse</b>; no point moves in memory.`;
+  }
+
+  // ---- drawing helpers ---------------------------------------------------------------
+  const EASE = { dur: '0.55s', begin: 'indefinite', fill: 'freeze', calcMode: 'spline', keyTimes: '0;1', keySplines: '0.3 0 0.2 1' };
+  function animate(node, attr, from, to) { if (from === to) return; const a = el('animate', { attributeName: attr, from, to, ...EASE }, node); try { a.beginElement(); } catch (e) { /* static fallback */ } }
+  function rectTo(to, from, attrs) {
+    const e = el('rect', { x: to.x, y: to.y, width: to.w, height: to.h, ...attrs }, board);
+    if (from) { animate(e, 'x', from.x, to.x); animate(e, 'y', from.y, to.y); animate(e, 'width', from.w, to.w); animate(e, 'height', from.h, to.h); }
+    return e;
+  }
+  function drawGrid(ox, oy, w, n, label) {
+    const c = w / n, g = el('g', {}, board);
+    for (let i = 0; i <= n; i++) { el('line', { x1: ox + i * c, y1: oy, x2: ox + i * c, y2: oy + w, stroke: COL.line }, g); el('line', { x1: ox, y1: oy + i * c, x2: ox + w, y2: oy + i * c, stroke: COL.line }, g); }
+    if (label) txt(label, { x: ox + w / 2, y: oy - 9, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: COL.ink }, g);
+  }
+  function zCells(n) { const cells = []; for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) cells.push({ x, y, k: morton(x, y) }); return cells.sort((a, b) => a.k - b.k); }
+  function pathThrough(cells, ox, oy, w, n, attrs) {
+    const c = w / n, d = cells.map((q, i) => `${i ? 'L' : 'M'}${(ox + (q.x + 0.5) * c).toFixed(1)},${(oy + w - (q.y + 0.5) * c).toFixed(1)}`).join('');
+    if (cells.length) el('path', { d, fill: 'none', 'stroke-linejoin': 'round', ...attrs }, board);
+  }
+  function badge(cx, cy, label, on, ax, pop) {
+    const g = el('g', pop ? { class: 'pop' } : {}, board);
+    el('circle', { cx, cy, r: 9, fill: on ? COL[ax] : '#eceef1', stroke: '#fff', 'stroke-width': 2 }, g);
+    txt(label, { x: cx, y: cy + 4.5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 800, fill: on ? '#fff' : '#9aa1ab' }, g);
+  }
+
+  function drawScene() {
+    const c = cellOf(p), z = morton(c.x, c.y);
+    const moved = !last || last.cx !== c.x || last.cy !== c.y;
+    const anim = !moved && last.step === step && isBits() && Math.abs(last.t - t) === 1;
+    const fwd = anim && last.t === t - 1;
+    drawGrid(pad, GT, GW, N);
+    for (let i = 0; i <= N; i += 2) {
+      txt((i * G).toFixed(1), { x: X(i * G), y: W - pad + 17, 'text-anchor': 'middle', 'font-size': 11, fill: COL.muted }, board);
+      txt((i * G).toFixed(1), { x: pad - 7, y: Y(i * G) + 4, 'text-anchor': 'end', 'font-size': 11, fill: COL.muted }, board);
+    }
+    txt('x (m)', { x: pad + GW / 2, y: W - 8, 'text-anchor': 'middle', 'font-size': 12, fill: COL.muted }, board);
+    txt('y (m)', { x: 11, y: GT + GW / 2, 'text-anchor': 'middle', 'font-size': 12, fill: COL.muted, transform: `rotate(-90 11 ${GT + GW / 2})` }, board);
+    let g = null;
+    if (step >= 2) {
+      txt('cell x', { x: pad - 6, y: GT - 9, 'text-anchor': 'end', 'font-size': 10, fill: COL.faint }, board);
+      for (let i = 0; i < N; i++) {
+        txt(i, { x: X((i + 0.5) * G), y: GT - 9, 'text-anchor': 'middle', 'font-size': 12, fill: i === c.x ? COL.x : COL.faint, 'font-weight': i === c.x ? 800 : 400 }, board);
+        txt(i, { x: pad + GW + 9, y: Y((i + 0.5) * G) + 4, 'font-size': 12, fill: i === c.y ? COL.y : COL.faint, 'font-weight': i === c.y ? 800 : 400 }, board);
+      }
+      txt('cell y', { x: W - 4, y: GT + GW / 2, 'text-anchor': 'middle', 'font-size': 10, fill: COL.faint, transform: `rotate(90 ${W - 4} ${GT + GW / 2})` }, board);
+    }
+    if (isBits()) {
+      // the area where the cell can still be, after t answers
+      const k = known(step, t); g = regionOf(c, k.nx, k.ny);
+      const r = R(g), from = anim ? R(last.g) : null, ax = t > 0 ? info(step, t).ax : 'x';
+      if (t > 0) rectTo(r, from, { fill: TINT[ax] });
+      el('rect', { x: X(c.x * G), y: Y((c.y + 1) * G), width: cs, height: cs, fill: COL.cell, stroke: COL.hot, 'stroke-width': step === 3 ? 1.5 : 2.5, 'stroke-dasharray': step === 3 ? '4 3' : 'none' }, board);
+      if (step === 4) {
+        const cells = zCells(N), lo = (z >> (K - t)) << (K - t), hi = lo + (1 << (K - t)) - 1;
+        pathThrough(cells, pad, GT, GW, N, { stroke: COL.path, 'stroke-width': 1.2, opacity: 0.25 });
+        pathThrough(cells.slice(lo, hi + 1), pad, GT, GW, N, { stroke: COL.path, 'stroke-width': 2.2, opacity: 0.75 });
+        cells.forEach(q => { const inside = q.k >= lo && q.k <= hi; txt(q.k, { x: X((q.x + 0.5) * G), y: Y((q.y + 0.5) * G) + 4, 'text-anchor': 'middle', 'font-size': q.k === z && t === K ? 15 : 11, 'font-family': 'ui-monospace,Menlo,monospace', fill: inside ? COL.ink : '#8e959f', 'font-weight': inside ? 700 : 400, ...halo }, board); });
+      }
+      // dim everything outside the area (an even-odd path: the grid with a hole)
+      const dp = (q) => `M${pad},${GT}h${GW}v${GW}h${-GW}Z M${q.x},${q.y}h${q.w}v${q.h}h${-q.w}Z`;
+      const dim = el('path', { d: dp(r), fill: '#ffffff', opacity: 0.8, 'fill-rule': 'evenodd' }, board);
+      if (from) animate(dim, 'd', dp(from), dp(r));
+      if (t > 0) rectTo(r, from, { fill: 'none', stroke: COL.hot, 'stroke-width': 3, rx: 3 });
+      // the cut that the last answer made: the previous area, split in two, labelled 0 and 1
+      if (t > 0) {
+        const { no } = info(step, t), bit = bitOf(c, ax, no), k0 = known(step, t - 1), P = R(regionOf(c, k0.nx, k0.ny));
+        if (ax === 'x') {
+          const mx = P.x + P.w / 2;
+          el('line', { x1: mx, y1: P.y, x2: mx, y2: P.y + P.h, stroke: COL.x, 'stroke-width': 2, 'stroke-dasharray': '6 4', class: fwd ? 'pop' : '' }, board);
+          badge(P.x + 11, P.y + 11, '0', bit === 0, 'x', fwd); badge(mx + 11, P.y + 11, '1', bit === 1, 'x', fwd);   // top-left corner of each half, clear of the cell numbers
+        } else {
+          const my = P.y + P.h / 2;
+          el('line', { x1: P.x, y1: my, x2: P.x + P.w, y2: my, stroke: COL.y, 'stroke-width': 2, 'stroke-dasharray': '6 4', class: fwd ? 'pop' : '' }, board);
+          badge(P.x + 11, P.y + 11, '1', bit === 1, 'y', fwd); badge(P.x + 11, my + 11, '0', bit === 0, 'y', fwd);
+        }
+      }
+    } else if (step >= 2) {
+      el('rect', { x: X(c.x * G), y: Y((c.y + 1) * G), width: cs, height: cs, fill: COL.cell, stroke: COL.hot, 'stroke-width': 2.5 }, board);
+      if (step === 5) {
+        pathThrough(zCells(N), pad, GT, GW, N, { stroke: COL.path, 'stroke-width': 1.3, opacity: 0.3 });
+        zCells(N).forEach(q => txt(q.k, { x: X((q.x + 0.5) * G), y: Y((q.y + 0.5) * G) + 4, 'text-anchor': 'middle', 'font-size': q.k === z ? 15 : 11, 'font-family': 'ui-monospace,Menlo,monospace', fill: q.k === z ? COL.ink : '#8e959f', 'font-weight': q.k === z ? 800 : 400, ...halo }, board));
+      }
+    }
+    const small = step >= 3;
+    el('circle', { cx: X(p.x), cy: Y(p.y), r: small ? 5 : 8, fill: COL.ink, stroke: '#fff', 'stroke-width': 2.5, opacity: small ? 0.55 : 1 }, board);
+    txt(step === 1 ? `p (${f3(p.x)}, ${f3(p.y)})` : 'p', { x: X(p.x) + 10, y: Y(p.y) - 9, 'font-size': 14, 'font-weight': 700, fill: COL.ink, ...halo }, board);
+    return { g, cx: c.x, cy: c.y, fwd };
+  }
+
+  function drawBatch() {
+    const w = 190, top = 46, B = batch(), sorted = [...B].sort((a, b) => a.code - b.code);
+    [[0, 26], [1, 246]].forEach(([b, ox]) => {
+      drawGrid(ox, top, w, N, `scene b = ${b}`);
+      pathThrough(zCells(N), ox, top, w, N, { stroke: COL.path, 'stroke-width': 1.2, opacity: 0.22 });
+      const pts = sorted.filter(q => q.b === b).map(q => ({ ...q, px: ox + (q.cx + 0.5) * w / N, py: top + w - (q.cy + 0.5) * w / N }));
+      el('path', { d: pts.map((q, i) => `${i ? 'L' : 'M'}${q.px.toFixed(1)},${q.py.toFixed(1)}`).join(''), fill: 'none', stroke: b ? COL.b : COL.x, 'stroke-width': 2.5, opacity: 0.8 }, board);
+      pts.forEach(q => {
+        el('circle', { cx: q.px, cy: q.py, r: 7, fill: b ? COL.b : COL.x, stroke: '#fff', 'stroke-width': 2 }, board);
+        txt(`${q.name} ${q.code}`, { x: q.px + 9, y: q.py - 8, 'font-size': 12, 'font-weight': 700, fill: COL.ink, ...halo }, board);
+      });
+    });
+    txt('number = (b ≪ 6) | position on the curve', { x: W / 2, y: top + w + 24, 'text-anchor': 'middle', 'font-size': 12, fill: COL.muted }, board);
+    const y0 = 330, bw = 46, gap = 4, x0 = (W - (8 * bw + 7 * gap + 14)) / 2;
+    txt('one sequence for the whole batch', { x: W / 2, y: y0 - 14, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: COL.ink }, board);
+    sorted.forEach((q, i) => {
+      const x = x0 + i * (bw + gap) + (q.b ? 14 : 0);
+      el('rect', { x, y: y0, width: bw, height: 44, rx: 7, fill: q.b ? '#fdf1e7' : '#e8f4f6', stroke: q.b ? COL.b : COL.x, 'stroke-width': 2 }, board);
+      txt(q.name, { x: x + bw / 2, y: y0 + 19, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 800, fill: COL.ink }, board);
+      txt(q.code, { x: x + bw / 2, y: y0 + 36, 'text-anchor': 'middle', 'font-size': 11, 'font-family': 'ui-monospace,Menlo,monospace', fill: COL.muted }, board);
+      txt(i, { x: x + bw / 2, y: y0 + 60, 'text-anchor': 'middle', 'font-size': 10, fill: COL.faint }, board);
+    });
+    const xs = x0 + 4 * (bw + gap) + 5;
+    el('line', { x1: xs, y1: y0 - 6, x2: xs, y2: y0 + 50, stroke: COL.ink, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }, board);
+    txt('scene 0', { x: x0 + 2 * (bw + gap) - gap / 2, y: y0 + 84, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: COL.x }, board);
+    txt('scene 1', { x: xs + 9 + 2 * (bw + gap) - gap / 2, y: y0 + 84, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: COL.b }, board);
+    txt('position in sequence', { x: W / 2, y: y0 + 104, 'text-anchor': 'middle', 'font-size': 10, fill: COL.faint }, board);
+    return {};
+  }
+
+  // ---- the working panel -------------------------------------------------------------
+  function renderWork(fwd) {
+    const c = cellOf(p), z = morton(c.x, c.y), xs = bin(c.x, BITS), ys = bin(c.y, BITS);
+    const ptLine = `p = (${f3(p.x)}, ${f3(p.y)}) m${dot}g = ${G} m`;
+    let h = '';
+    if (step === 1) h = `<span class="lab">point</span>${ptLine}`;
+    if (step === 2) {
+      h = `<span class="lab">point</span>${ptLine}<span class="lab">quantize: divide by g, round down</span>`;
+      h += `x: ${f3(p.x)} / ${G} = ${(p.x / G).toFixed(2)} → ⌊${(p.x / G).toFixed(2)}⌋ = <b style="color:${COL.x}">${c.x}</b><br>`;
+      h += `y: ${f3(p.y)} / ${G} = ${(p.y / G).toFixed(2)} → ⌊${(p.y / G).toFixed(2)}⌋ = <b style="color:${COL.y}">${c.y}</b><br><b>cell (${c.x}, ${c.y})</b>`;
+    }
+    if (step === 3) {
+      const nx = Math.min(t, BITS), ny = Math.max(0, t - BITS), active = t <= BITS ? 'x' : 'y';
+      const axisBlock = (ax, v, n) => {
+        const s = bin(v, BITS), cls = ax;
+        let row = `<div class="row">${ax} = ${v} → <span class="bits">${[...s].map((b, j) => j < n ? `<span class="bit ${cls}${fwd && ax === active && j === n - 1 ? ' new' : ''}">${b}<small>${ax}${BITS - 1 - j}</small></span>` : bitBox('?', 'empty', `${ax}${BITS - 1 - j}`)).join('')}</span>`;
+        if (n === BITS) row += `<span class="eq sm">= ${[...s].map((b, j) => `${b}×${1 << (BITS - 1 - j)}`).join(' + ')} = ${v}</span>`;
+        row += '</div>';
+        if (ax === active && n > 0) {
+          const lines = [];
+          for (let j = 0; j < n; j++) {
+            const size = N >> j, lo = (v >> (BITS - j)) << (BITS - j), hi = lo + size - 1, mid = lo + size / 2, bit = (v >> (BITS - 1 - j)) & 1;
+            lines.push(`<div${j === n - 1 ? ' class="last"' : ''}><b class="${ax}">${ax}${BITS - 1 - j}</b>: ${ax === 'x' ? 'columns' : 'rows'} ${rng(lo, hi)}, in the ${ax === 'x' ? 'right' : 'top'} half (${rng(mid, hi)})? ${bit ? 'yes' : 'no'} → <b>${bit}</b></div>`);
+          }
+          row += `<div class="qlog">${lines.join('')}</div>`;
+        }
+        return row;
+      };
+      h = `<span class="lab">so far</span>p = (${f3(p.x)}, ${f3(p.y)}) → cell (${c.x}, ${c.y})<span class="lab">binary: one yes/no question per bit</span>`;
+      h += axisBlock('x', c.x, nx) + axisBlock('y', c.y, ny);
+    }
+    if (step === 4) {
+      const next = t < K ? info(4, t + 1) : null;
+      h = `<span class="lab">so far</span>cell (${c.x}, ${c.y})${dot}x = ${xs}₂${dot}y = ${ys}₂<span class="lab">the bits, from step 3</span>`;
+      h += `<div class="row">x → <span class="bits">${[...xs].map((v, i) => `<span class="bit x${next && next.ax === 'x' && next.no === BITS - 1 - i ? ' take' : ''}">${v}<small>x${BITS - 1 - i}</small></span>`).join('')}</span>`;
+      h += `&nbsp; y → <span class="bits">${[...ys].map((v, i) => `<span class="bit y${next && next.ax === 'y' && next.no === BITS - 1 - i ? ' take' : ''}">${v}<small>y${BITS - 1 - i}</small></span>`).join('')}</span></div>`;
+      const slots = ORDER[4].map(nm => [nm[0], bitOf(c, nm[0], Number(nm[1])), nm]);
+      h += `<span class="lab">taken in turn: y x y x y x</span><div class="row"><span class="bits">${slots.map((s, i) => i < t ? `<span class="bit ${s[0]}${fwd && i === t - 1 ? ' new' : ''}">${s[1]}<small>${s[2]}</small></span>` : bitBox('?', 'empty', s[2])).join('')}</span>`;
+      if (t >= K) h += `<span class="eq">= ${bin(z, K)}₂ = ${z}</span>`;
+      h += '</div>';
+      if (t < K) { const lo = (z >> (K - t)) << (K - t), hi = lo + (1 << (K - t)) - 1; h += `<span class="quiet">${t ? `known: ${bin(z, K).slice(0, t)}${'?'.repeat(K - t)}` : 'nothing known yet'} → the number is one of <b>${lo}–${hi}</b> (${hi - lo + 1} cells)</span>`; }
+    }
+    if (step === 5) {
+      const code = (1 << K) | z;
+      h = `<span class="lab">so far</span>p = (${f3(p.x)}, ${f3(p.y)}) → cell (${c.x}, ${c.y}) → position ${z} = ${bin(z, K)}₂`;
+      h += `<span class="lab">batch index b = 1 in front of the ${K} curve bits</span><div class="row"><span class="bits">${bitBox(1, 'b', 'b')}</span>&nbsp;<span class="bits">${[...bin(z, K)].map((v, i) => bitBox(v, i % 2 === 0 ? 'y' : 'x', i % 2 === 0 ? `y${BITS - 1 - i / 2}` : `x${BITS - 1 - (i - 1) / 2}`)).join('')}</span><span class="eq">= ${bin(code, K + 1)}₂ = ${code}</span></div>`;
+      h += `<span class="quiet">(1 ≪ ${K}) | ${z} = ${1 << K} + ${z} = ${code}. Scene 0 would give ${z}; scene 2 would give ${(2 << K) | z}.</span>`;
+    }
+    if (step === 6) {
+      const B = batch(), sorted = [...B].sort((a, b) => a.code - b.code);
+      const order = sorted.map(q => B.indexOf(q)), inv = new Array(B.length); order.forEach((o, r) => { inv[o] = r; });
+      const chip = (q) => `<span class="chip s${q.b}">${q.name}<small>${q.code}</small></span>`;
+      h = `<span class="lab">in file order (scenes mixed)</span><span class="chips">${B.map(chip).join('')}</span>`;
+      h += `<span class="lab">sorted by number (the strip on the left)</span><span class="chips">${sorted.map(chip).join('')}</span>`;
+      h += `<span class="lab">what PTv3 stores</span><span class="arr">order   = argsort(codes) = [${order.join(', ')}]</span><span class="arr">inverse = argsort(order) = [${inv.join(', ')}]</span>`;
+      h += `<span class="quiet">x[order] gives the points in sequence order; y[inverse] puts results back in file order. Four curves mean four such pairs of index arrays, computed once per scene.</span>`;
+    }
+    work.innerHTML = h;
+  }
+
+  function draw() {
+    board.innerHTML = '';
+    const d = step <= 5 ? drawScene() : drawBatch();
+    renderWork(d.fwd);
+    caption.innerHTML = captionText();
+    last = { step, t, g: d.g, cx: d.cx, cy: d.cy };
+    document.querySelectorAll('#steps button').forEach(bt => { const s = Number(bt.dataset.s); bt.classList.toggle('on', s === step); bt.classList.toggle('done', s < step); });
+    document.querySelectorAll('#formula span').forEach(sp => sp.classList.toggle('hot', Number(sp.dataset.part) === step || (step === 3 && sp.dataset.part === '4')));
+    document.getElementById('back').disabled = step === 1;
+    document.getElementById('next').textContent = isBits() && t < K ? 'Next bit ›' : step === 6 ? 'Start over ↺' : 'Next ›';
+    const play = document.getElementById('play'); play.hidden = !isBits(); play.textContent = timer ? '❚❚ Pause' : (t === K ? '↺ Play the bits again' : '▶ Play the bits');
+    document.getElementById('tick').textContent = isBits() ? `bit ${t} of 6` : '';
+    document.getElementById('hint').style.visibility = step === 6 ? 'hidden' : 'visible';
+  }
+
+  // ---- navigation --------------------------------------------------------------------
+  function stop() { clearTimeout(timer); timer = null; }
+  function next() { stop(); if (isBits() && t < K) t++; else if (step === 6) { step = 1; t = 0; } else { step++; t = 0; } draw(); }
+  function back() { stop(); if (isBits() && t > 0) t--; else if (step > 1) { step--; t = isBits() ? K : 0; } draw(); }
+  function play() {
+    if (timer) { stop(); draw(); return; }
+    if (t === K) { t = 0; last = null; }
+    const tick = () => { if (!isBits() || t >= K) { stop(); draw(); return; } t++; timer = setTimeout(tick, 1300); draw(); };
+    timer = setTimeout(tick, 400); draw();
+  }
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('back').addEventListener('click', back);
+  document.getElementById('play').addEventListener('click', play);
+  document.getElementById('steps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stop(); step = Number(b.dataset.s); t = 0; draw(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') back(); });
+  board.addEventListener('click', (ev) => {
+    if (step === 6) return;
+    const pt = board.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(board.getScreenCTM().inverse());
+    const mx = (q.x - pad) / cs * G, my = (W - pad - q.y) / cs * G;
+    if (mx < 0 || my < 0 || mx >= SIZE || my >= SIZE) return;
+    p = { x: Math.round(mx * 1000) / 1000, y: Math.round(my * 1000) / 1000 };
+    draw();
+  });
+  const hs = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(kv => kv.split('=')));
+  if (hs.s) step = Math.max(1, Math.min(6, Number(hs.s)) || 1);
+  if (hs.t !== undefined) t = Math.max(0, Math.min(K, Number(hs.t) || 0));    // #s=4&t=3: step 4 after three bits
+  draw();
+})();
+</script>
+</body>
+</html>

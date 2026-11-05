@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Point Transformers · DSE411 lectures · Pyare Lal Chauhan</title>
+<meta name="description" content="Two lectures on point transformers for DSE411, 3D Deep Learning and Applications (IISER Bhopal): Point Transformer V3, and what came after it. Browser slides, a paper explainer, step-by-step animations and five lessons that put the GPT transformer next to PTv3.">
+<link rel="canonical" href="https://pyarelalchauhan.github.io/teaching/dse411/">
+<link rel="stylesheet" href="concepts/assets/tutorial.css">
+<style>
+  .wrap { max-width: 900px; }
+  .back { font-size: 0.9rem; margin: 0 0 1.2rem; }
+  .back a { color: var(--accent); text-decoration: none; }
+  .back a:hover { text-decoration: underline; }
+  .launch { display: grid; gap: 0.8rem; margin: 1rem 0 2rem; }
+  .launch .card { display: grid; text-decoration: none; color: var(--ink); grid-template-columns: 7.5rem 1fr; gap: 1rem; align-items: start; border-top-width: 1px; border-left: 4px solid var(--accent); }
+  @media (max-width: 560px) { .launch .card { grid-template-columns: 1fr; gap: 0.3rem; } }
+  .launch .card .k { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); padding-top: 0.25rem; }
+  .launch .card.llm { border-left-color: var(--llm); } .launch .card.llm .k { color: var(--llm); }
+  .launch .card.pc { border-left-color: var(--pc); } .launch .card.pc .k { color: var(--pc); }
+  .launch .card h4 { margin: 0 0 0.2rem; }
+  .launch .card h4 a { color: var(--ink); text-decoration: none; }
+  .launch .card h4 a:hover { text-decoration: underline; }
+  .launch .card .go a { font-weight: 600; }
+  .launch .card p { margin: 0; }
+  .papers { padding-left: 1.4rem; }
+  .papers li { margin: 0.45rem 0; }
+  .papers .meta { color: #5c6470; font-size: 0.92rem; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; font-size: 0.92rem; }
+  .keys kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0.05rem 0.4rem; font-size: 0.85em; }
+  .credits { font-size: 0.92rem; color: #5c6470; }
+  .credits p { margin: 0.5rem 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="back"><a href="/">← Pyare Lal Chauhan</a> · <a href="/#teaching">Teaching</a></p>
+<header class="step-head">
+  <span class="step-badge">DSE411 · 3D Deep Learning and Applications · IISER Bhopal</span>
+  <h1>Point Transformers</h1>
+  <p class="lede">Two lectures for the supervised-learning module of DSE411, given in October 2026 as the course's teaching assistant. Lecture 1 reads Point Transformer V3 from the ground up; Lecture 2 reads six later papers as changes to it. The slides run in the browser, and every ▷ link on a slide opens an animation or a lesson you can step through yourself.</p>
+</header>
+
+<h2><span class="secno">1</span>Lecture 1 · Point Transformer V3</h2>
+<div class="launch">
+  <div class="card"><span class="k">Slides</span><div><h4><a href="Lectures/Supervise_Learning/PTv3_lecture1_slides.html">Point Transformers, Part 1: PTv3, simpler, faster, stronger</a></h4><p>47 slides in the browser, each fitted to the screen: ← → to step, F for fullscreen. When a slide has a lesson or animation, its ▷ link appears at the bottom right (L opens it).</p></div></div>
+  <div class="card"><span class="k">Paper page</span><div><h4><a href="Lectures/Supervise_Learning/PTv3_explainer.html">PTv3 explainer</a></h4><p>A step-by-step walk-through of the paper with a serialization playground, the ablation charts redrawn from the paper's numbers, and a quiz.</p></div></div>
+</div>
+
+<h2><span class="secno">2</span>Lecture 2 · After PTv3: LitePT, superpoints, self-supervision</h2>
+<div class="launch">
+  <div class="card"><span class="k">Slides</span><div><h4><a href="Lectures/Supervise_Learning/PTv3_lecture2_slides.html">Point Transformers, Part 2: six papers in brief, and PointROPE in depth</a></h4><p>Same keys as Lecture 1. Six papers read as changes to PTv3, each in brief (LitePT, Superpoint Transformer and EZ-SP, Sonata, Concerto, Utonia), and PointROPE in depth (slides 9–13). Slides 28–65 are backup slides with the details.</p></div></div>
+  <div class="card pc"><span class="k">Animation</span><div><h4><a href="concepts/gridpatch.html">Grid, cells, patches, attention</a></h4><p>Slide 3 in five steps on a toy slice of a room: grid size and one token per cell, stride and cell size from E0 to E4, Z-order patches, two-head attention inside one patch with every score worked out, and how information crosses patch borders (xCPE, the next curve, pooling).</p></div></div>
+  <div class="card pc"><span class="k">Animation</span><div><h4><a href="concepts/kernel3d.html">The 3×3×3 kernel, channel by channel</a></h4><p>Slide 7 in five steps on a toy room corner: the 27 offsets in x, y, z; one channel at work (a sum done by hand, output only at occupied voxels); three channels, the normal's x, y, z, with one kernel each; a C × C matrix per offset, so 27C² weights; and the count that gives PTv3's 67 %.</p></div></div>
+  <div class="card pc"><span class="k">Animation</span><div><h4><a href="concepts/pointrope.html">PointROPE: position by rotation</a></h4><p>Slides 10–11 in five steps: rotate the query and key by their positions, shift both (the score stays), add a position vector instead (APE: the score drifts), three speeds read like the hands of a clock, and the 6:6:6 split over x, y, z as a heat map.</p></div></div>
+  <div class="card pc"><span class="k">Animation</span><div><h4><a href="concepts/superpoints.html">Superpoints: from points to tokens</a></h4><p>Slide 16 (and backup slides 39, 40, 45) in five steps: the energy on six points with a λ slider over all 32 cuttings, EZ-SP's greedy merging on the row, a room with its embeddings and graph, merging it round by round (learned vs handcrafted features), the hierarchy and the superpoint graph.</p></div></div>
+</div>
+
+<h2><span class="secno">3</span>Concepts · Transformer ↔ Point Transformer</h2>
+<p>Lecture 1's animations, and five lessons that put the GPT-style transformer from the course notebooks next to PTv3, mechanism by mechanism. Read mode shows the whole lesson; <b>Present</b> shows one card per screen (→ to advance, Esc to leave).</p>
+<div class="launch">
+  <div class="card"><span class="k">Map</span><div><h4><a href="concepts/index.html">One transformer, two kinds of tokens</a></h4><p>The full picture first: both architectures end to end, the five questions, the rule for the order.</p></div></div>
+  <div class="card pc"><span class="k">Animation</span><div><h4><a href="concepts/curves.html">From points to a sequence</a></h4><p>Lecture 1, slide 25, in five steps: points with no order, the curve numbers the cells, the points take the numbers, the sorted sequence, the patches. Plus the four curves compared.</p></div></div>
+  <div class="card pc"><span class="k">Animation</span><div><h4><a href="concepts/encoding.html">How a point gets its number</a></h4><p>Lecture 1, slide 26, in six steps: the point, quantize, binary as halving (bit by bit), interleave (the block shrinks bit by bit), the batch index in front, one sort for the whole batch.</p></div></div>
+  <div class="card pc"><span class="k">Animation</span><div><h4><a href="concepts/shiftorder.html">Shift Order: new companions in every layer</a></h4><p>Lecture 1, slide 28, in five steps: fixed patches never widen the view, four curves cut four ways, Shift Order spreads layer by layer, the comparison, and Shuffle Order in the encoder.</p></div></div>
+  <div class="card llm"><span class="k">Lesson 01</span><div><h4><a href="concepts/01_tokenization.html">Tokens and serialization</a></h4><p>How does the input become a sequence of integers? <span class="go">· <a href="concepts/01_tokenization.html#present=1">present</a> · <a href="concepts/01_tokenization.html#try">try it</a></span></p></div></div>
+  <div class="card llm"><span class="k">Lesson 02</span><div><h4><a href="concepts/02_embedding.html">Embedding and position</a></h4><p>How does an integer or a point become a vector, and where is position? <span class="go">· <a href="concepts/02_embedding.html#present=1">present</a> · <a href="concepts/02_embedding.html#try">try it</a></span></p></div></div>
+  <div class="card llm"><span class="k">Lesson 03</span><div><h4><a href="concepts/03_attention.html">Attention</a></h4><p>How does one vector absorb its context? <span class="go">· <a href="concepts/03_attention.html#present=1">present</a> · <a href="concepts/03_attention.html#try">try it</a></span></p></div></div>
+  <div class="card pc"><span class="k">Lesson 04</span><div><h4><a href="concepts/04_mask_interaction.html">Mask and interaction</a></h4><p>What must attention not see, and how do groups exchange information? <span class="go">· <a href="concepts/04_mask_interaction.html#present=1">present</a> · <a href="concepts/04_mask_interaction.html#try">try it</a></span></p></div></div>
+  <div class="card pc"><span class="k">Lesson 05</span><div><h4><a href="concepts/05_block_model.html">Block and model</a></h4><p>How are the pieces stacked into a model, and run? <span class="go">· <a href="concepts/05_block_model.html#present=1">present</a> · <a href="concepts/05_block_model.html#try">try it</a></span></p></div></div>
+</div>
+
+<h2><span class="secno">4</span>Papers</h2>
+<p>The seven papers the lectures are built on, in the order they come up. Lecture 1 is paper 1; Lecture 2 reads papers 2–7 as changes to PTv3. Every number on the slides is taken from these papers, and the table or figure is named under it.</p>
+<ol class="papers">
+  <li><a href="https://arxiv.org/abs/2312.10035">Point Transformer V3: Simpler, Faster, Stronger</a><br><span class="meta">X. Wu, L. Jiang, P.-S. Wang, Z. Liu, X. Liu, Y. Qiao, W. Ouyang, T. He, H. Zhao · CVPR 2024 · <a href="https://github.com/Pointcept/PointTransformerV3">code</a></span></li>
+  <li><a href="https://arxiv.org/abs/2512.13689">LitePT: Lighter Yet Stronger Point Transformer</a><br><span class="meta">Y. Yue, D. Robert, J. Wang, S. Hong, C. Rupprecht, K. Schindler, J. D. Wegner · CVPR 2026 · <a href="https://github.com/prs-eth/LitePT">code</a></span></li>
+  <li><a href="https://arxiv.org/abs/2306.08045">Efficient 3D Semantic Segmentation with Superpoint Transformer</a><br><span class="meta">D. Robert, H. Raguet, L. Landrieu · ICCV 2023 · <a href="https://github.com/drprojects/superpoint_transformer">code</a></span></li>
+  <li><a href="https://arxiv.org/abs/2512.00385">EZ-SP: Fast and Lightweight Superpoint-Based 3D Segmentation</a><br><span class="meta">L. Geist, L. Landrieu, D. Robert · ICRA 2026 · code in the Superpoint Transformer repository</span></li>
+  <li><a href="https://arxiv.org/abs/2503.16429">Sonata: Self-Supervised Learning of Reliable Point Representations</a><br><span class="meta">X. Wu, D. DeTone, D. Frost, T. Shen, C. Xie, N. Yang, J. Engel, R. Newcombe, H. Zhao, J. Straub · CVPR 2025 · <a href="https://github.com/facebookresearch/sonata">code</a></span></li>
+  <li><a href="https://arxiv.org/abs/2510.23607">Concerto: Joint 2D-3D Self-Supervised Learning Emerges Spatial Representations</a><br><span class="meta">Y. Zhang, X. Wu, Y. Lao, C. Wang, Z. Tian, N. Wang, H. Zhao · NeurIPS 2025</span></li>
+  <li><a href="https://arxiv.org/abs/2603.03283">Utonia: Toward One Encoder for All Point Clouds</a><br><span class="meta">Y. Zhang, X. Wu, Y. Yang, X. Fan, H. Li, Y. Zhang, Z. Huang, N. Wang, H. Zhao · arXiv 2026</span></li>
+</ol>
+
+<h2><span class="secno">5</span>Keys</h2>
+<div class="keys">
+  <span><kbd>→</kbd> <kbd>space</kbd> <kbd>PageDown</kbd></span><span>next slide (decks and Present mode)</span>
+  <span><kbd>←</kbd> <kbd>PageUp</kbd></span><span>previous slide</span>
+  <span><kbd>Home</kbd> <kbd>End</kbd></span><span>first / last slide</span>
+  <span><kbd>F</kbd></span><span>fullscreen (decks)</span>
+  <span><kbd>L</kbd></span><span>open the ▷ link of the current slide (decks)</span>
+  <span><kbd>Esc</kbd></span><span>leave Present mode or fullscreen</span>
+</div>
+<p class="small" style="margin-top:0.8rem">A concept card is three slides: what + why, the LLM instance, the point-cloud instance. The bridge to the next card is shown at the bottom. The interactive demos keep working inside Present mode.</p>
+
+<h2><span class="secno">6</span>Figures and credits</h2>
+<div class="credits">
+  <p>Figures reproduced from the papers above appear on the slides for teaching, each with its citation under it; their copyright stays with the authors. Everything else on the slides, the explainer and the lesson pages (the toy examples, the drawn figures, the code and its outputs) was made for this course.</p>
+  <p>The LLM side of the lessons follows S. Raschka, <i>Build a Large Language Model (From Scratch)</i> (Manning, 2024) and the book's open-source notebooks (<a href="https://github.com/rasbt/LLMs-from-scratch">github.com/rasbt/LLMs-from-scratch</a>, Apache 2.0). The book's own figures are not redistributed here: where a lesson shows one, a captioned placeholder stands in its place.</p>
+  <p>Prepared by <a href="/">Pyare Lal Chauhan</a>, teaching assistant for DSE411 at IISER Bhopal.</p>
+</div>
+</div>
+</body>
+</html>

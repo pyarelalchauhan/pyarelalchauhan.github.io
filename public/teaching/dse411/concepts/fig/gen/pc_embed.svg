@@ -1,0 +1,73 @@
+<svg viewBox="0 0 1000 300" width="1000" height="300" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1000" height="300" fill="#ffffff"/>
+<text x="30" y="30" font-size="13" font-weight="700" fill="#1f2430" text-anchor="start">one point's features  @  Wᵀ  +  b  =  its first 4 channels (of 32)</text>
+<text x="150" y="76" font-size="12" font-weight="700" fill="#1f2430" text-anchor="middle">x  [x y z intensity]</text>
+<rect x="30" y="90" width="60" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="60.0" y="109.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.275</text>
+<rect x="90" y="90" width="60" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="120.0" y="109.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.366</text>
+<rect x="150" y="90" width="60" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="180.0" y="109.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.376</text>
+<rect x="210" y="90" width="60" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="240.0" y="109.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.204</text>
+<text x="292" y="112" font-size="22" font-weight="400" fill="#5b6472" text-anchor="middle">@</text>
+<text x="450" y="76" font-size="12" font-weight="700" fill="#0e7490" text-anchor="middle">Wᵀ  [4 in, 4 out]</text>
+<rect x="330" y="90" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="360.0" y="109.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.204</text>
+<rect x="390" y="90" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="420.0" y="109.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.426</text>
+<rect x="450" y="90" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="480.0" y="109.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.316</text>
+<rect x="510" y="90" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="540.0" y="109.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.424</text>
+<rect x="330" y="120" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="360.0" y="139.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.017</text>
+<rect x="390" y="120" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="420.0" y="139.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.367</text>
+<rect x="450" y="120" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="480.0" y="139.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.226</text>
+<rect x="510" y="120" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="540.0" y="139.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.303</text>
+<rect x="330" y="150" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="360.0" y="169.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.248</text>
+<rect x="390" y="150" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="420.0" y="169.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.363</text>
+<rect x="450" y="150" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="480.0" y="169.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.185</text>
+<rect x="510" y="150" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="540.0" y="169.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.184</text>
+<rect x="330" y="180" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="360.0" y="199.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.189</text>
+<rect x="390" y="180" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="420.0" y="199.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.398</text>
+<rect x="450" y="180" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="480.0" y="199.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.187</text>
+<rect x="510" y="180" width="60" height="30" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="540.0" y="199.5" font-size="12" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.098</text>
+<text x="600" y="112" font-size="22" font-weight="400" fill="#5b6472" text-anchor="middle">+</text>
+<text x="750" y="76" font-size="12" font-weight="700" fill="#6d28d9" text-anchor="middle">b  [4]</text>
+<rect x="630" y="90" width="60" height="30" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="660.0" y="109.5" font-size="12" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.140</text>
+<rect x="690" y="90" width="60" height="30" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="720.0" y="109.5" font-size="12" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.395</text>
+<rect x="750" y="90" width="60" height="30" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="780.0" y="109.5" font-size="12" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.202</text>
+<rect x="810" y="90" width="60" height="30" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="840.0" y="109.5" font-size="12" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.131</text>
+<text x="885" y="112" font-size="22" font-weight="400" fill="#5b6472" text-anchor="middle">=</text>
+<text x="940" y="76" font-size="12" font-weight="700" fill="#15803d" text-anchor="middle">out</text>
+<rect x="910" y="90" width="60" height="30" rx="3" fill="#eaf6ee" stroke="#15803d" stroke-width="1.2"/>
+<text x="940.0" y="109.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.035</text>
+<rect x="910" y="120" width="60" height="30" rx="3" fill="#eaf6ee" stroke="#15803d" stroke-width="1.2"/>
+<text x="940.0" y="139.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.195</text>
+<rect x="910" y="150" width="60" height="30" rx="3" fill="#eaf6ee" stroke="#15803d" stroke-width="1.2"/>
+<text x="940.0" y="169.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.237</text>
+<rect x="910" y="180" width="60" height="30" rx="3" fill="#eaf6ee" stroke="#15803d" stroke-width="1.2"/>
+<text x="940.0" y="199.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.185</text>
+<text x="150" y="235" font-size="11" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">[1, 4]</text>
+<text x="450" y="235" font-size="11" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">[4, 4] (shown of [4, 32])</text>
+<text x="750" y="235" font-size="11" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">[4]</text>
+<text x="500.0" y="262" font-size="11.5" font-weight="600" fill="#d97706" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">channel 0 = 0.275·−0.204 + 0.366·0.017 + 0.376·−0.248 + 0.204·0.189 + 0.140 = 0.035</text>
+<text x="500.0" y="284" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle">no table, no lookup: a continuous input is multiplied by a learned matrix</text>
+</svg>

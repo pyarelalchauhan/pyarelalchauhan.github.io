@@ -1,0 +1,1189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Point Transformer V3 Walkthrough</title>
+<meta name="description" content="A step-by-step introduction to Point Transformer V3 (Wu et al., CVPR 2024) for DSE411: serialization, patch attention, xCPE, architecture and results.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a sticky numbered step rail on the left, one reading column (~68ch) on the right,
+   figures and tables allowed to go full column width. Numbers are real: the page is a sequence. */
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #eceff3;
+  --fg: #16202b;
+  --fg-2: #46525f;
+  --muted: #7b8795;
+  --line: #d8dde4;
+  --line-2: #c3cad3;
+  --accent: #1c5cab;
+  --accent-ink: #164a89;
+  --accent-soft: #dbe8f8;
+  --ptv2: #eb6834;
+  --ptv2-soft: #fde6dc;
+  --ok: #008300;
+  --series-1: #2a78d6;  /* PTv3 */
+  --series-2: #eb6834;  /* PTv2 */
+  --series-3: #1baf7a;  /* MinkUNet / sparse conv */
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
+  --seq-100: #cde2fb; --seq-200: #9ec5f4; --seq-300: #6da7ec; --seq-400: #3987e5; --seq-500: #256abf; --seq-600: #184f95;
+  --code-bg: #eef1f5;
+  --shadow: 0 1px 2px rgba(22,32,43,.06), 0 4px 16px rgba(22,32,43,.05);
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Source Sans 3", "Source Sans Pro", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --measure: 68ch;
+  --rail-w: 232px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121519; --surface: #1a1e24; --surface-2: #232931;
+    --fg: #e8ecf1; --fg-2: #b6bec9; --muted: #8b95a3;
+    --line: #2d343e; --line-2: #3b434e;
+    --accent: #5598e7; --accent-ink: #86b6ef; --accent-soft: #1b2f49;
+    --ptv2: #d95926; --ptv2-soft: #3b2219; --ok: #4caf50;
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+    --series-5: #d55181; --series-6: #3f9a3f; --series-7: #9085e9; --series-8: #e66767;
+    --seq-100: #1b2f49; --seq-200: #1c4070; --seq-300: #1f5290; --seq-400: #2a6ab8; --seq-500: #3987e5; --seq-600: #6da7ec;
+    --code-bg: #11151a;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121519; --surface: #1a1e24; --surface-2: #232931;
+  --fg: #e8ecf1; --fg-2: #b6bec9; --muted: #8b95a3;
+  --line: #2d343e; --line-2: #3b434e;
+  --accent: #5598e7; --accent-ink: #86b6ef; --accent-soft: #1b2f49;
+  --ptv2: #d95926; --ptv2-soft: #3b2219; --ok: #4caf50;
+  --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+  --series-5: #d55181; --series-6: #3f9a3f; --series-7: #9085e9; --series-8: #e66767;
+  --seq-100: #1b2f49; --seq-200: #1c4070; --seq-300: #1f5290; --seq-400: #2a6ab8; --seq-500: #3987e5; --seq-600: #6da7ec;
+  --code-bg: #11151a;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 17px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent-ink); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2.4rem, 6vw, 4.2rem); font-weight: 700; letter-spacing: -0.025em; }
+h2 { font-size: clamp(1.55rem, 3vw, 2.05rem); font-weight: 650; }
+h3 { font-size: 1.2rem; font-weight: 600; margin-top: 1.6rem; margin-bottom: .5rem; }
+h4 { font-size: 1rem; font-weight: 600; }
+p { margin: 0 0 1rem; max-width: var(--measure); }
+ul, ol { max-width: var(--measure); padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin-bottom: .35rem; }
+li::marker { color: var(--muted); }
+code, kbd { font-family: var(--font-mono); font-size: .86em; background: var(--code-bg); padding: .08em .35em; border-radius: 4px; }
+pre { font-family: var(--font-mono); font-size: .82rem; line-height: 1.5; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem; overflow-x: auto; margin: 0 0 1rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+.eyebrow { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 600; color: var(--muted); }
+.lede { font-size: 1.15rem; color: var(--fg-2); }
+.math { font-family: var(--font-mono); font-size: .95em; }
+.small { font-size: .9rem; color: var(--fg-2); }
+.tabnum { font-variant-numeric: tabular-nums; }
+strong { font-weight: 600; }
+.swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: .35em; }
+
+/* ---- hero ---- */
+.hero { background: var(--surface); border-bottom: 1px solid var(--line); }
+.hero-inner { max-width: 1180px; margin: 0 auto; padding-block: 2.6rem 2.2rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 1.2rem; }
+.hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.hero h1 span { color: var(--accent); }
+.hero .sub { font-family: var(--font-display); font-size: clamp(1.1rem, 2.2vw, 1.45rem); font-weight: 500; color: var(--fg-2); max-width: 40ch; text-wrap: balance; }
+.hero .meta { color: var(--fg-2); font-size: .95rem; max-width: 80ch; }
+.hero .meta b { color: var(--fg); font-weight: 600; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: .4rem; }
+.tile { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: .85rem 1rem; display: grid; gap: .15rem; }
+.tile .v { font-family: var(--font-display); font-size: 1.75rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile .v small { font-size: .95rem; font-weight: 500; color: var(--fg-2); letter-spacing: 0; }
+.tile .l { font-size: .85rem; color: var(--fg-2); }
+.theme-btn { font: inherit; font-size: .85rem; background: var(--surface-2); color: var(--fg-2); border: 1px solid var(--line); border-radius: 999px; padding: .35rem .8rem; cursor: pointer; }
+.theme-btn:hover { color: var(--fg); border-color: var(--line-2); }
+
+/* ---- page grid ---- */
+.page { max-width: 1180px; margin: 0 auto; padding-block: 2rem 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 2.6rem; align-items: start; }
+.rail { position: sticky; top: 1rem; display: grid; gap: .15rem; }
+.rail .eyebrow { margin-bottom: .5rem; }
+.rail a { display: grid; grid-template-columns: 1.6rem 1fr; gap: .4rem; align-items: baseline; padding: .32rem .5rem; border-radius: 6px; color: var(--fg-2); text-decoration: none; font-size: .92rem; line-height: 1.3; }
+.rail a .n { font-family: var(--font-mono); font-size: .75rem; color: var(--muted); }
+.rail a:hover { background: var(--surface-2); color: var(--fg); }
+.rail a.active { background: var(--accent-soft); color: var(--accent-ink); }
+.rail a.active .n { color: var(--accent-ink); }
+main { min-width: 0; display: grid; gap: 3.4rem; }
+.step { scroll-margin-top: 1.2rem; min-width: 0; }
+.step-head { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: start; margin-bottom: 1.1rem; }
+.step-num { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; color: var(--accent); background: var(--accent-soft); border-radius: 8px; width: 2.4rem; height: 2.4rem; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.step-head .kicker { color: var(--fg-2); margin-top: .3rem; max-width: var(--measure); }
+
+/* ---- callouts ---- */
+.note { border-left: 3px solid var(--accent); background: var(--surface); padding: .8rem 1rem; border-radius: 0 8px 8px 0; margin: 1.2rem 0; max-width: calc(var(--measure) + 2rem); }
+.note .eyebrow { color: var(--accent-ink); margin-bottom: .25rem; display: block; }
+.note p:last-child { margin-bottom: 0; }
+.quote { font-family: var(--font-display); font-size: 1.15rem; font-weight: 500; color: var(--fg); border-left: 3px solid var(--line-2); padding-left: 1rem; margin: 1.2rem 0; max-width: var(--measure); text-wrap: balance; }
+.quote cite { display: block; font-family: var(--font-body); font-style: normal; font-size: .85rem; color: var(--muted); margin-top: .3rem; }
+
+/* ---- figures ---- */
+figure { margin: 1.4rem 0; min-width: 0; }
+figure.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.2rem 1rem; box-shadow: var(--shadow); }
+figcaption { font-size: .9rem; color: var(--fg-2); margin-top: .7rem; max-width: 80ch; }
+figcaption b { color: var(--fg); font-weight: 600; }
+.fig-title { font-family: var(--font-display); font-weight: 600; font-size: 1rem; margin-bottom: .2rem; }
+.fig-sub { font-size: .85rem; color: var(--muted); margin-bottom: .8rem; }
+svg.diagram { display: block; width: 100%; height: auto; max-width: 100%; color: var(--fg); font-family: var(--font-body); }
+svg.diagram text { fill: currentColor; font-size: 12px; }
+svg.diagram .box { fill: var(--surface-2); stroke: var(--line-2); stroke-width: 1; }
+svg.diagram .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+svg.diagram .box-ptv2 { fill: var(--ptv2-soft); stroke: var(--ptv2); stroke-width: 1.2; }
+svg.diagram .box-ghost { fill: none; stroke: var(--line-2); stroke-dasharray: 4 3; }
+svg.diagram .lbl { font-size: 11px; fill: var(--fg-2); }
+svg.diagram .lbl-strong { font-weight: 600; }
+svg.diagram .mono { font-family: var(--font-mono); font-size: 10.5px; }
+svg.diagram .wire { stroke: currentColor; stroke-width: 1.3; fill: none; }
+svg.diagram .wire-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+svg.diagram .wire-ghost { stroke: var(--line-2); stroke-width: 1.3; fill: none; }
+.scroll-x { overflow-x: auto; max-width: 100%; }
+
+/* legend + chart chrome */
+.legend { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: .85rem; color: var(--fg-2); margin: .3rem 0 .6rem; }
+.legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; max-width: 100%; font-family: var(--font-body); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .cat { fill: var(--fg-2); font-size: 12px; }
+.chart .val { fill: var(--fg); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart .valm { fill: var(--fg-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: .8rem; padding: .35rem .55rem; border-radius: 6px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); opacity: 0; transition: opacity .12s; z-index: 5; font-variant-numeric: tabular-nums; }
+.tip.on { opacity: 1; }
+details.tv { margin-top: .6rem; }
+details.tv summary { cursor: pointer; font-size: .85rem; color: var(--accent-ink); }
+.bar100 { display: flex; height: 34px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--surface); }
+.bar100 > div { display: flex; align-items: center; justify-content: center; font-size: .82rem; font-weight: 600; color: #fff; min-width: 0; white-space: nowrap; }
+
+/* ---- tables ---- */
+table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .42rem .6rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--fg-2); font-size: .82rem; text-transform: uppercase; letter-spacing: .06em; }
+td.num, th.num { text-align: right; }
+tbody tr.hl td { background: var(--accent-soft); }
+tbody tr.hl td:first-child { font-weight: 600; }
+td b { font-weight: 600; }
+.tbl-wrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.tbl-wrap table { min-width: 520px; }
+.tbl-wrap th, .tbl-wrap td { white-space: nowrap; }
+.tbl-wrap tbody tr:last-child td { border-bottom: 0; }
+.heat td.h { text-align: center; font-weight: 600; }
+.heat td.h small { display: block; font-weight: 400; color: var(--fg-2); font-size: .72rem; }
+.heat td.h.best { outline: 2px solid var(--accent); outline-offset: -2px; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 1rem 0 1.4rem; }
+.compare .col { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; }
+.compare .col h4 { margin-bottom: .4rem; display: flex; align-items: center; gap: .5rem; }
+.compare .col ul { padding-left: 1.1rem; margin: 0; font-size: .93rem; }
+.compare .col.v2 h4 { color: var(--ptv2); }
+.compare .col.v3 h4 { color: var(--accent-ink); }
+.lineage { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 1rem 0 1.3rem; }
+.lineage .node { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .75rem .9rem; font-size: .9rem; position: relative; }
+.lineage .node .eyebrow { display: block; margin-bottom: .2rem; }
+.lineage .node b { font-family: var(--font-display); font-size: 1.05rem; display: block; margin-bottom: .25rem; }
+.lineage .node.now { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---- playground ---- */
+.pg { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.pg-canvas-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 100%; }
+.pg canvas { width: 100%; height: 100%; display: block; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); touch-action: none; }
+.controls { display: grid; gap: .8rem; font-size: .9rem; }
+.controls .row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.controls label.l { color: var(--fg-2); font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; width: 100%; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { font: inherit; font-size: .85rem; background: none; border: 0; border-right: 1px solid var(--line); padding: .35rem .7rem; color: var(--fg-2); cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.btn { font: inherit; font-size: .85rem; background: var(--surface); color: var(--fg); border: 1px solid var(--line-2); border-radius: 8px; padding: .38rem .8rem; cursor: pointer; }
+.btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { color: #fff; filter: brightness(1.08); }
+.controls input[type="checkbox"] { accent-color: var(--accent); }
+.readout { font-family: var(--font-mono); font-size: .78rem; color: var(--fg-2); background: var(--code-bg); border-radius: 6px; padding: .45rem .6rem; line-height: 1.5; }
+.codes table { font-size: .8rem; }
+.codes th, .codes td { padding: .25rem .45rem; }
+.codes td.mono, .codes th.mono { font-family: var(--font-mono); font-size: .76rem; }
+.codes .pbox { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: .3rem; }
+
+/* ---- strips (patch interaction) ---- */
+.strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.strips .s { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .8rem .9rem; }
+.strips .s h4 { margin-bottom: .2rem; }
+.strips .s p { font-size: .85rem; color: var(--fg-2); margin-bottom: .5rem; }
+.strips svg { display: block; width: 100%; height: auto; }
+
+/* ---- quiz ---- */
+.quiz details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .7rem 1rem; margin-bottom: .6rem; max-width: calc(var(--measure) + 2rem); }
+.quiz summary { cursor: pointer; font-weight: 600; }
+.quiz details p { margin: .6rem 0 0; }
+.glossary dt { font-weight: 600; margin-top: .6rem; }
+.glossary dd { margin: 0; color: var(--fg-2); max-width: var(--measure); }
+.pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 1rem 0; }
+.pipeline .st { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .85rem; font-size: .88rem; }
+.pipeline .st .eyebrow { display: block; margin-bottom: .25rem; }
+.pipeline .st b { display: block; font-family: var(--font-display); font-size: 1rem; margin-bottom: .2rem; }
+.pipeline .st .math { display: block; font-size: .78rem; color: var(--fg-2); margin-top: .3rem; }
+.footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+
+@media (max-width: 900px) {
+  .page { grid-template-columns: 1fr; gap: 1.6rem; }
+  .rail { position: static; display: flex; gap: .3rem; overflow-x: auto; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
+  .rail .eyebrow { display: none; }
+  .rail a { display: inline-flex; gap: .35rem; white-space: nowrap; background: var(--surface); border: 1px solid var(--line); }
+  .pg { grid-template-columns: 1fr; }
+  body { font-size: 16px; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-top">
+      <div class="eyebrow">DSE411 · 3D Deep Learning and Applications · Supervised learning · Paper walkthrough</div>
+      <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle light or dark theme">Theme: auto</button>
+    </div>
+    <h1>Point Transformer <span>V3</span></h1>
+    <div class="sub">A step-by-step introduction to “Simpler, Faster, Stronger”</div>
+    <p class="meta"><b>Xiaoyang Wu, Li Jiang, Peng-Shuai Wang, Zhijian Liu, Xihui Liu, Yu Qiao, Wanli Ouyang, Tong He, Hengshuang Zhao.</b> CVPR 2024 · arXiv:2312.10035v2 · HKU, Shanghai AI Lab, CUHK (Shenzhen), PKU, MIT · Code: <a href="https://github.com/Pointcept/PointTransformerV3">github.com/Pointcept/PointTransformerV3</a></p>
+    <p class="lede">PTv3 is a 3D backbone for point clouds. It does not invent a new attention. Instead it removes the two most expensive habits of earlier point transformers, neighbour search and relative positional encoding, and spends the saved budget on a much larger receptive field and more data. This page walks through that argument one step at a time.</p>
+    <div class="tiles">
+      <div class="tile"><div class="v">16 <small>→</small> 1024 <small>pts</small></div><div class="l">Receptive field of one attention layer, PTv2 → PTv3</div></div>
+      <div class="tile"><div class="v">3.3×</div><div class="l">Faster inference than PTv2 (nuScenes, RTX 4090)</div></div>
+      <div class="tile"><div class="v">10.2×</div><div class="l">Less inference memory than PTv2</div></div>
+      <div class="tile"><div class="v">20+</div><div class="l">Indoor and outdoor tasks where it set the state of the art</div></div>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+  <nav class="rail" aria-label="Steps">
+    <div class="eyebrow">Steps</div>
+    <a href="#s0"><span class="n">00</span>Before you start</a>
+    <a href="#s1"><span class="n">01</span>The bottleneck</a>
+    <a href="#s2"><span class="n">02</span>The scaling principle</a>
+    <a href="#s3"><span class="n">03</span>Serialize the point cloud</a>
+    <a href="#s4"><span class="n">04</span>Patch attention</a>
+    <a href="#s5"><span class="n">05</span>Patch interaction</a>
+    <a href="#s6"><span class="n">06</span>Positional encoding</a>
+    <a href="#s7"><span class="n">07</span>Assemble the network</a>
+    <a href="#s8"><span class="n">08</span>Scale it up</a>
+    <a href="#s9"><span class="n">09</span>Results</a>
+    <a href="#s10"><span class="n">10</span>Limits and outlook</a>
+    <a href="#quiz"><span class="n">✓</span>Check yourself</a>
+  </nav>
+
+  <main>
+
+  <!-- ========== STEP 0 ========== -->
+  <section class="step" id="s0">
+    <div class="step-head">
+      <div class="step-num">0</div>
+      <div>
+        <h2>Before you start</h2>
+        <p class="kicker">Four ideas this paper assumes you already have.</p>
+      </div>
+    </div>
+    <ul>
+      <li><strong>A point cloud is an unordered set.</strong> N points <span class="math">p<sub>i</sub> ∈ ℝ³</span>, each with features (colour, LiDAR intensity, normals). Any order of the rows is the same scene, so classic point networks are built to be <em>permutation invariant</em>. That invariance is exactly what PTv3 chooses to break.</li>
+      <li><strong>Three ways to feed 3D to a network.</strong> Projection (render to images), voxels (3D grid; made fast by <em>sparse convolution</em>, e.g. MinkUNet / SpUNet), and point-based (operate on the points directly, e.g. PointNet++, KPConv, Point Transformers).</li>
+      <li><strong>Attention and receptive field.</strong> <span class="math">Attn(Q,K,V) = softmax(QKᵀ/√d)·V</span>. The number of points one query can attend to is its receptive field. This paper calls it the <em>patch size</em>.</li>
+      <li><strong>The Point Transformer lineage.</strong> PTv1 and PTv2 use <em>vector attention</em> over neighbourhoods found by K-nearest-neighbour (KNN) search, with learned relative positional encodings. Accurate, but every layer pays for a neighbour search.</li>
+    </ul>
+    <div class="lineage">
+      <div class="node"><span class="eyebrow">2017</span><b>PointNet / PointNet++</b>Shared MLP + max pooling on raw points. Permutation invariant by construction.</div>
+      <div class="node"><span class="eyebrow">ICCV 2021</span><b>Point Transformer v1</b>Vector self-attention on KNN neighbourhoods with relative position encoding.</div>
+      <div class="node"><span class="eyebrow">NeurIPS 2022</span><b>Point Transformer v2</b>Grouped vector attention, partition-based <em>grid pooling</em>, KNN use halved. Receptive field 16 points.</div>
+      <div class="node now"><span class="eyebrow">CVPR 2024</span><b>Point Transformer v3</b>Serialized neighbourhoods, plain dot-product patch attention, conv-based positional encoding. Receptive field 1024 points.</div>
+    </div>
+  </section>
+
+  <!-- ========== STEP 1 ========== -->
+  <section class="step" id="s1">
+    <div class="step-head">
+      <div class="step-num">1</div>
+      <div>
+        <h2>The bottleneck: point transformers do not scale</h2>
+        <p class="kicker">Two observations in the paper's pilot study set the whole design.</p>
+      </div>
+    </div>
+    <p>By 2023 the field treated accuracy and efficiency as a trade-off. Point transformers (PTv1, PTv2, Stratified Transformer, Swin3D) chose accuracy: vector attention with learnable relation layers, careful neighbourhoods, complex relative positional encodings. Sparse convolution chose efficiency. The paper's pilot study asks whether that trade-off is real.</p>
+
+    <h3>Observation 1: scale beats intricacy</h3>
+    <p>Sparse convolution is cheap enough to train on several datasets at once. With multi-dataset joint training (Point Prompt Training, PPT), a sparse-conv backbone goes from 72.2 to 77.0 mIoU on ScanNet semantic segmentation. PTv2 trained from scratch scores 75.4. The simpler model wins by 1.6 points, because its efficiency let it eat more data. Point transformers could not join in, since they were too slow and too memory hungry to train at that scale.</p>
+
+    <h3>Observation 2: where PTv2 spends its time</h3>
+    <figure class="card">
+      <div class="fig-title">Share of PTv2 forward time by component</div>
+      <div class="fig-sub">Paper Fig. 2, latency treemap. Two components that exist only to cope with unordered points take more than half of the time.</div>
+      <div class="bar100" id="treemapBar" role="img" aria-label="KNN query 28 percent, relative positional encoding 26 percent, everything else 46 percent"></div>
+      <div class="legend" id="treemapLegend"></div>
+      <figcaption><b>KNN query (28%)</b> finds each point's neighbours. <b>Relative positional encoding (26%)</b> computes pairwise offsets, maps them through learned layers or lookup tables. Images get both for free from the pixel grid. Point clouds pay for them in every layer.</figcaption>
+    </figure>
+
+    <div class="note">
+      <span class="eyebrow">Why this matters</span>
+      <p>Permutation invariance is expensive. Because the points have no order, a network has to rediscover spatial structure at run time: search for neighbours, compute relative positions pairwise. PTv3's whole idea is to pay for structure <em>once</em>, up front, by imposing an order, and then reuse it in every layer.</p>
+    </div>
+  </section>
+
+  <!-- ========== STEP 2 ========== -->
+  <section class="step" id="s2">
+    <div class="step-head">
+      <div class="step-num">2</div>
+      <div>
+        <h2>The scaling principle</h2>
+        <p class="kicker">One sentence of philosophy, then three concrete replacements.</p>
+      </div>
+    </div>
+    <blockquote class="quote">“Model performance is more significantly influenced by scale than by intricate design.”<cite>Wu et al., Sec. 1. The deal: accept a small accuracy loss in mechanisms that matter little after scaling, in exchange for the efficiency that makes scaling possible.</cite></blockquote>
+    <p>Applied to PTv2, the principle produces three swaps. Each removes a cost that grows with neighbourhood size, and each unlocks something the old design could not afford.</p>
+    <div class="compare">
+      <div class="col v2"><h4><span class="swatch" style="background:var(--ptv2)"></span>What PTv2 did</h4>
+        <ul>
+          <li>KNN query for every neighbourhood (28% of time)</li>
+          <li>Neighbourhood / grouped vector attention, high memory</li>
+          <li>Relative positional encoding by pairwise distances (26% of time)</li>
+          <li>Receptive field 16 points; BatchNorm everywhere</li>
+        </ul>
+      </div>
+      <div class="col v3"><h4><span class="swatch" style="background:var(--accent)"></span>What PTv3 does instead</h4>
+        <ul>
+          <li>Serialize points along space-filling curves; neighbours are sequence neighbours (Step 3)</li>
+          <li>Plain multi-head dot-product attention inside fixed-size patches (Step 4), patches mix by changing the order (Step 5)</li>
+          <li>xCPE: one sparse conv with a skip, run before attention (Step 6)</li>
+          <li>Receptive field 1024 points; pre-norm blocks with LayerNorm (Steps 7, 8)</li>
+        </ul>
+      </div>
+    </div>
+    <p>The authors are explicit that the serialized neighbourhood is less precise than KNN. Their claim is that the gap is small, and that attention's own re-weighting can live with slightly wrong neighbours, while the efficiency gain is large. The rest of this page checks that claim mechanism by mechanism.</p>
+  </section>
+
+  <!-- ========== STEP 3 ========== -->
+  <section class="step" id="s3">
+    <div class="step-head">
+      <div class="step-num">3</div>
+      <div>
+        <h2>Serialize the point cloud</h2>
+        <p class="kicker">Turn an unordered set into a 1-D sequence whose neighbours are (mostly) spatial neighbours.</p>
+      </div>
+    </div>
+
+    <h3>3.1 Space-filling curves</h3>
+    <p>A space-filling curve is a path that visits every cell of a discrete grid exactly once. Formally it is a bijection <span class="math">φ : ℤ → ℤⁿ</span> (here n = 3). Its useful property is locality: cells that are close along the curve are usually close in space. PTv3 uses two classic curves and a transposed variant of each, giving four <em>serialization patterns</em>:</p>
+    <div class="pipeline">
+      <div class="st"><span class="eyebrow">Pattern Z</span><b>Z-order (Morton, 1966)</b>Interleave the bits of the x, y, z cell indices. Trivial to compute, but the curve makes long jumps between blocks.</div>
+      <div class="st"><span class="eyebrow">Pattern H</span><b>Hilbert (1891)</b>Recursive U-shaped traversal. Every step moves to an adjacent cell, so locality is better. Slightly more work to compute.</div>
+      <div class="st"><span class="eyebrow">Pattern TZ</span><b>Trans Z-order</b>Same curve, but the axis priority is swapped (y before x). Different cells become sequence neighbours.</div>
+      <div class="st"><span class="eyebrow">Pattern TH</span><b>Trans Hilbert</b>Transposed Hilbert. Together the four patterns give four different views of the same neighbourhood.</div>
+    </div>
+
+    <h3>3.2 Serialized encoding</h3>
+    <p>To sort points by a curve, each point gets an integer code. Quantize the position with grid size <span class="math">g</span>, apply the inverse curve <span class="math">φ⁻¹</span>, and pack the batch index <span class="math">b</span> into the high bits of a 64-bit integer:</p>
+    <pre><code>Encode(p, b, g) = (b &lt;&lt; k) | φ⁻¹( ⌊ p / g ⌋ )
+          ↑                ↑
+   batch index in       curve code in the
+   the leading bits     trailing k bits</code></pre>
+    <p>Sorting all points by this one integer orders them batch by batch, and inside each batch along the chosen curve. Nothing is physically moved. PTv3 stores the resulting permutation (and its inverse) for each of the four patterns, so switching from Z to Hilbert later is just picking a different index array.</p>
+    <div class="note">
+      <span class="eyebrow">Worked example, 2 bits per axis</span>
+      <p>Cell <span class="math">x = 2 = 10₂</span>, <span class="math">y = 1 = 01₂</span>. Z-order interleaves <span class="math">y₁x₁y₀x₀ = 0110₂ = 6</span>. The cell is the 7th visited by the curve. In 3D the same interleave runs over three indices, and PTv3 reserves enough trailing bits for the whole quantized scene.</p>
+    </div>
+
+    <h3>3.3 Try it: serialization playground</h3>
+    <figure class="card">
+      <div class="fig-title">Points on a 16 × 16 grid, sorted along a curve, cut into patches</div>
+      <div class="fig-sub">Hover a point to see its cell, its serialization code and its rank in the sorted sequence. Colour = patch (Step 4). “Shift order” cycles through the four patterns the way PTv3 does across layers (Step 5).</div>
+      <div class="pg">
+        <div>
+          <div class="pg-canvas-wrap">
+            <canvas id="pgCanvas" width="560" height="560" aria-label="Serialization playground: random points connected in serialized order and coloured by patch"></canvas>
+            <div class="tip" id="pgTip"></div>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="row"><label class="l">Serialization pattern</label>
+            <div class="seg" id="pgPattern" role="group" aria-label="Serialization pattern">
+              <button type="button" data-p="Z" aria-pressed="true">Z-order</button>
+              <button type="button" data-p="TZ" aria-pressed="false">Trans Z</button>
+              <button type="button" data-p="H" aria-pressed="false">Hilbert</button>
+              <button type="button" data-p="TH" aria-pressed="false">Trans Hilbert</button>
+            </div>
+          </div>
+          <div class="row"><label class="l">Patch size (points per attention group)</label>
+            <div class="seg" id="pgPatch" role="group" aria-label="Patch size">
+              <button type="button" data-s="6" aria-pressed="false">6</button>
+              <button type="button" data-s="8" aria-pressed="true">8</button>
+              <button type="button" data-s="12" aria-pressed="false">12</button>
+              <button type="button" data-s="16" aria-pressed="false">16</button>
+              <button type="button" data-s="24" aria-pressed="false">24</button>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn primary" id="pgShift">Shift order ▸</button>
+            <button type="button" class="btn" id="pgResample">Resample points</button>
+            <label><input type="checkbox" id="pgCurve" checked> Show full curve</label>
+          </div>
+          <div class="readout" id="pgReadout"></div>
+          <div class="codes" id="pgCodes"></div>
+        </div>
+      </div>
+      <figcaption>Watch what changes when you switch pattern: the sorted path is different, so the patch boundaries fall in different places. A pair of points that is split across two patches under Z-order often shares a patch under Hilbert. The Hilbert path never jumps; the Z-order path does, at every power-of-two block boundary.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ========== STEP 4 ========== -->
+  <section class="step" id="s4">
+    <div class="step-head">
+      <div class="step-num">4</div>
+      <div>
+        <h2>Group into patches and attend</h2>
+        <p class="kicker">The serialized sequence makes attention as simple as it is in a Vision Transformer.</p>
+      </div>
+    </div>
+    <p>Once the points are in a sequence, <strong>patch grouping</strong> is just slicing: cut the sequence into consecutive, non-overlapping patches of a fixed size (1024 by default). If the last patch is short, <strong>pad</strong> it by borrowing points from the neighbouring patch, so every patch has exactly the same length (paper Fig. 4). Reordering and padding are a single indexing operation, which is why this step is almost free.</p>
+    <figure class="card">
+      <div class="fig-title">Patch grouping on the serialized sequence</div>
+      <svg class="diagram" viewBox="0 0 760 150" role="img" aria-label="A row of serialized points is cut into three patches of eight; attention runs inside each patch; the last patch is padded by borrowing from its neighbour">
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+        <text x="8" y="16" class="lbl lbl-strong">sorted by serialization code →</text>
+        <g id="pgStripTokens"></g>
+        <text x="8" y="136" class="lbl">patch 1: attention among these 8</text>
+        <text x="236" y="136" class="lbl">patch 2</text>
+        <text x="464" y="136" class="lbl">patch 3 (padded: last 2 borrowed from patch 2)</text>
+      </svg>
+      <figcaption>Each patch is one attention problem of size 1024 × 1024. All patches in a batch are stacked into one dense tensor, so the whole layer is a few matrix multiplies.</figcaption>
+    </figure>
+    <p>Inside a patch, PTv3 uses the standard <strong>multi-head scaled dot-product attention</strong> of ViT, not the vector attention of PTv1/PTv2. The reason is purely practical: dot-product attention is a matrix multiply, so it benefits from FlashAttention and keeps memory flat even at 1024 points per patch. Vector attention computes a weight vector per pair and cannot be fused the same way.</p>
+    <div class="note">
+      <span class="eyebrow">What is traded</span>
+      <p><strong>Lost:</strong> exact spatial neighbourhoods. A patch boundary can separate two points that are 1 cm apart, and a patch may contain a point from across a jump in the curve. <strong>Gained:</strong> no neighbour search at all, dense tensors, a receptive field 64× larger than PTv2's 16 neighbours, and attention that is still cheap at 4096 points per patch. The paper's line for this is “scaling it up is all we need.”</p>
+    </div>
+  </section>
+
+  <!-- ========== STEP 5 ========== -->
+  <section class="step" id="s5">
+    <div class="step-head">
+      <div class="step-num">5</div>
+      <div>
+        <h2>Let patches talk: patch interaction</h2>
+        <p class="kicker">Non-overlapping patches never exchange information unless something changes between layers.</p>
+      </div>
+    </div>
+    <p>If every layer used the same patch boundaries, a point would see the same 1023 companions forever and the receptive field would never grow beyond one patch. Swin Transformer solves this for images by shifting windows. PTv3 evaluates four options (paper Fig. 5):</p>
+    <div class="strips" id="strips">
+      <div class="s"><h4>Standard</h4><p>Same grouping in every layer. No interaction.</p><svg viewBox="0 0 320 64" data-mode="standard" role="img" aria-label="Four layers with identical patch boundaries"></svg></div>
+      <div class="s"><h4>Shift Dilation</h4><p>Every other layer groups every k-th point, so patches become dilated (from OctFormer).</p><svg viewBox="0 0 320 64" data-mode="dilation" role="img" aria-label="Alternate layers group points at regular intervals"></svg></div>
+      <div class="s"><h4>Shift Patch</h4><p>Offset the boundaries by half a patch in alternate layers (Swin-style). Needs attention masks.</p><svg viewBox="0 0 320 64" data-mode="shiftpatch" role="img" aria-label="Alternate layers shift patch boundaries by half a patch"></svg></div>
+      <div class="s"><h4>Shift Order (default)</h4><p>Cycle the serialization pattern Z → TZ → H → TH across successive layers. Boundaries move for free, because the order was precomputed.</p><svg viewBox="0 0 320 100" data-mode="shiftorder" role="img" aria-label="A four by four grid of cells coloured by patch under Z, trans Z, Hilbert and trans Hilbert orders; the groupings differ"></svg></div>
+    </div>
+    <p style="margin-top:1rem"><strong>Shuffle Order</strong> (marked with an asterisk in the paper, and also a default) adds randomness: before each stage, the sequence of the four patterns is randomly permuted. Each attention layer is then not tied to one pattern, which acts as a regulariser and improves generalisation.</p>
+
+    <figure class="card">
+      <div class="fig-title">Ablation: serialization patterns × patch interaction</div>
+      <div class="fig-sub">Paper Table 2. ScanNet val mIoU (%), with per-forward latency in milliseconds. Shade = mIoU. S.O. = Shift Order, S.D. = Shift Dilation, S.P. = Shift Patch.</div>
+      <div class="tbl-wrap heat"><table id="tbl2"><thead><tr><th>Patterns</th><th class="num">S.O.</th><th class="num">+ S.D.</th><th class="num">+ S.P.</th><th class="num">+ Shuffle O.</th></tr></thead><tbody></tbody></table></div>
+      <figcaption>Two readings. <b>Down a column:</b> more patterns is better, 74.3 → 76.5 with Shift Order alone. <b>Across a row:</b> Shift Dilation and Shift Patch help, but their attention masks cost ~35 ms. Shift Order plus Shuffle Order with all four patterns gives the best score, 77.3, at the lowest cost, 61 ms. In the Z row, + Shuffle O. equals the baseline because a single pattern has nothing to shuffle.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ========== STEP 6 ========== -->
+  <section class="step" id="s6">
+    <div class="step-head">
+      <div class="step-num">6</div>
+      <div>
+        <h2>Positional encoding without the cost</h2>
+        <p class="kicker">Attention ignores position, so position has to be injected. The question is where and how cheaply.</p>
+      </div>
+    </div>
+    <p>Dot-product attention is permutation equivariant: shuffle the inputs and the outputs shuffle the same way. 3D networks therefore add positional information. The paper benchmarks five options:</p>
+    <ul>
+      <li><strong>APE</strong>, absolute positional encoding: embed xyz and add it to the features. Cheap, weak.</li>
+      <li><strong>RPE</strong>, relative positional encoding: for every attended pair compute the offset, map it through a learned layer or lookup table, add to the attention logits. Accurate, and 26% of PTv2's forward time.</li>
+      <li><strong>cRPE</strong>, contextual RPE as in Swin3D: RPE made feature-dependent. Even slower.</li>
+      <li><strong>CPE</strong>, conditional positional encoding (OctFormer): a depthwise sparse convolution on the voxel grid before attention. The kernel offsets encode relative position implicitly.</li>
+      <li><strong>xCPE</strong>, PTv3's variant: a full sparse convolution layer with a skip connection, prepended to the attention block.</li>
+    </ul>
+    <figure class="card">
+      <div class="fig-title">Enhanced conditional positional encoding (xCPE)</div>
+      <svg class="diagram" viewBox="0 0 760 120" role="img" aria-label="Features pass through a sparse convolution and are added back to themselves before layer norm and attention">
+        <defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+        <text x="14" y="66" class="lbl lbl-strong">x</text>
+        <line x1="30" y1="62" x2="96" y2="62" class="wire" marker-end="url(#arr2)"/>
+        <rect x="98" y="40" width="130" height="44" rx="8" class="box-accent"/>
+        <text x="163" y="58" text-anchor="middle" class="lbl lbl-strong">Sparse conv 3×3×3</text>
+        <text x="163" y="74" text-anchor="middle" class="lbl">over the voxel grid</text>
+        <line x1="228" y1="62" x2="286" y2="62" class="wire" marker-end="url(#arr2)"/>
+        <circle cx="300" cy="62" r="12" class="box"/>
+        <text x="300" y="66" text-anchor="middle" class="lbl lbl-strong">+</text>
+        <path d="M 60 62 C 60 14, 300 14, 300 48" class="wire-accent" marker-end="url(#arr2)"/>
+        <text x="180" y="24" text-anchor="middle" class="lbl">skip connection</text>
+        <line x1="312" y1="62" x2="372" y2="62" class="wire" marker-end="url(#arr2)"/>
+        <rect x="374" y="40" width="96" height="44" rx="8" class="box"/>
+        <text x="422" y="66" text-anchor="middle" class="lbl lbl-strong">LayerNorm</text>
+        <line x1="470" y1="62" x2="528" y2="62" class="wire" marker-end="url(#arr2)"/>
+        <rect x="530" y="40" width="120" height="44" rx="8" class="box"/>
+        <text x="590" y="58" text-anchor="middle" class="lbl lbl-strong">Patch attention</text>
+        <text x="590" y="74" text-anchor="middle" class="lbl">no RPE inside</text>
+        <line x1="650" y1="62" x2="720" y2="62" class="wire" marker-end="url(#arr2)"/>
+        <text x="730" y="66" class="lbl lbl-strong">…</text>
+        <text x="163" y="108" text-anchor="middle" class="lbl">x ← x + SparseConv(x)</text>
+      </svg>
+      <figcaption>A convolution on the voxel grid already knows the geometry: each kernel weight belongs to a fixed relative offset. One cheap conv therefore injects relative position for the whole patch. Because it runs <b>before</b> attention, the attention itself stays plain and FlashAttention-compatible.</figcaption>
+    </figure>
+    <figure class="card">
+      <div class="fig-title">Ablation: positional encoding</div>
+      <div class="fig-sub">Paper Table 3. ScanNet val mIoU (%) with per-forward latency.</div>
+      <div class="chart" id="peChart"></div>
+      <details class="tv"><summary>Show as table</summary>
+        <table class="tabnum"><thead><tr><th>Encoding</th><th class="num">mIoU</th><th class="num">Latency</th></tr></thead>
+        <tbody><tr><td>APE</td><td class="num">72.1</td><td class="num">50 ms</td></tr><tr><td>RPE</td><td class="num">75.9</td><td class="num">72 ms</td></tr><tr><td>cRPE</td><td class="num">76.8</td><td class="num">101 ms</td></tr><tr><td>CPE</td><td class="num">76.6</td><td class="num">58 ms</td></tr><tr class="hl"><td>xCPE</td><td class="num">77.3</td><td class="num">61 ms</td></tr></tbody></table>
+      </details>
+      <figcaption>cRPE matches xCPE within half a point but costs 40 ms more per forward. xCPE is a few milliseconds slower than CPE for +0.7 mIoU, which the authors judge worth it.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ========== STEP 7 ========== -->
+  <section class="step" id="s7">
+    <div class="step-head">
+      <div class="step-num">7</div>
+      <div>
+        <h2>Assemble the network</h2>
+        <p class="kicker">Block, pooling, and the U-Net macro structure. Each choice is backed by an ablation.</p>
+      </div>
+    </div>
+
+    <h3>7.1 The block</h3>
+    <p>PTv3 adopts the modern <strong>pre-norm</strong> Transformer block and replaces BatchNorm with <strong>LayerNorm</strong> inside the block. BatchNorm statistics depend on batch size, which varies badly across point cloud tasks. Written out, one block is:</p>
+    <pre><code>x = x + SparseConv(x)          # xCPE
+x = x + Attention(LN(x))       # multi-head dot-product attention inside each patch
+x = x + MLP(LN(x))             # MLP ratio 4, GELU</code></pre>
+    <div class="compare">
+      <div class="col"><h4>Block structure (paper Table 18)</h4>
+        <ul><li>Traditional (op → norm → act): 76.6</li><li>Post-norm: 72.3</li><li><strong>Pre-norm: 77.3</strong></li></ul></div>
+      <div class="col"><h4>Normalization (paper Table 17)</h4>
+        <ul><li>BN in block, BN in pooling: 76.7</li><li>LN in block, LN in pooling: 76.1</li><li>BN in block, LN in pooling: 75.6</li><li><strong>LN in block, BN in pooling: 77.3</strong></li></ul></div>
+    </div>
+
+    <h3>7.2 Pooling between stages</h3>
+    <p>PTv3 keeps PTv2's <strong>grid pooling</strong>: coarsen the voxel grid by ×2, and pool all points that fall into one coarse cell into a single point. <strong>BatchNorm stays here</strong>; the ablation above shows it is essential for stabilising the feature distribution during pooling. <strong>Shuffle Order</strong> is also applied at pooling time, since the pooled points need a fresh serialization anyway.</p>
+
+    <h3>7.3 Macro architecture</h3>
+    <figure class="card">
+      <div class="fig-title">Overall architecture (paper Fig. 6)</div>
+      <div class="scroll-x">
+      <svg class="diagram" viewBox="0 0 980 230" style="min-width:720px" role="img" aria-label="Point cloud goes through serialization and embedding, then four encoder stages each made of grid pooling, shuffle orders, and N blocks of xCPE, layer norm, attention, layer norm and MLP, followed by a decoder">
+        <defs><marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+        <!-- initialization group -->
+        <rect x="10" y="30" width="262" height="110" rx="10" class="box-ghost"/>
+        <text x="22" y="22" class="lbl lbl-strong">Initialization (once)</text>
+        <rect x="24" y="62" width="70" height="46" rx="8" class="box"/>
+        <text x="59" y="82" text-anchor="middle" class="lbl lbl-strong">Point</text><text x="59" y="96" text-anchor="middle" class="lbl lbl-strong">cloud</text>
+        <line x1="94" y1="85" x2="108" y2="85" class="wire" marker-end="url(#arr3)"/>
+        <rect x="110" y="62" width="70" height="46" rx="8" class="box-accent"/>
+        <text x="145" y="82" text-anchor="middle" class="lbl lbl-strong">Serialize</text><text x="145" y="96" text-anchor="middle" class="lbl">4 orders</text>
+        <line x1="180" y1="85" x2="194" y2="85" class="wire" marker-end="url(#arr3)"/>
+        <rect x="196" y="62" width="64" height="46" rx="8" class="box"/>
+        <text x="228" y="82" text-anchor="middle" class="lbl lbl-strong">Embed</text><text x="228" y="96" text-anchor="middle" class="lbl">32 ch</text>
+        <line x1="260" y1="85" x2="296" y2="85" class="wire" marker-end="url(#arr3)"/>
+        <!-- encoder stage group -->
+        <rect x="298" y="30" width="590" height="180" rx="10" class="box-ghost"/>
+        <text x="310" y="22" class="lbl lbl-strong">Encoder stage, × 4   (channels 64 → 128 → 256 → 512)</text>
+        <rect x="312" y="62" width="62" height="46" rx="8" class="box"/>
+        <text x="343" y="82" text-anchor="middle" class="lbl lbl-strong">Grid</text><text x="343" y="96" text-anchor="middle" class="lbl lbl-strong">pool ×2</text>
+        <line x1="374" y1="85" x2="388" y2="85" class="wire" marker-end="url(#arr3)"/>
+        <rect x="390" y="62" width="66" height="46" rx="8" class="box-accent"/>
+        <text x="423" y="82" text-anchor="middle" class="lbl lbl-strong">Shuffle</text><text x="423" y="96" text-anchor="middle" class="lbl lbl-strong">orders</text>
+        <line x1="456" y1="85" x2="470" y2="85" class="wire" marker-end="url(#arr3)"/>
+        <!-- block group -->
+        <rect x="472" y="44" width="404" height="150" rx="10" class="box-ghost"/>
+        <text x="484" y="60" class="lbl lbl-strong">Block, × N   (N = 2, 2, 6, 2)</text>
+        <rect x="484" y="70" width="60" height="40" rx="8" class="box-accent"/>
+        <text x="514" y="94" text-anchor="middle" class="lbl lbl-strong">xCPE</text>
+        <line x1="544" y1="90" x2="556" y2="90" class="wire" marker-end="url(#arr3)"/>
+        <rect x="558" y="70" width="54" height="40" rx="8" class="box"/>
+        <text x="585" y="94" text-anchor="middle" class="lbl">LN</text>
+        <line x1="612" y1="90" x2="624" y2="90" class="wire" marker-end="url(#arr3)"/>
+        <rect x="626" y="70" width="78" height="40" rx="8" class="box-accent"/>
+        <text x="665" y="88" text-anchor="middle" class="lbl lbl-strong">Attention</text><text x="665" y="102" text-anchor="middle" class="lbl">patch 1024</text>
+        <line x1="704" y1="90" x2="716" y2="90" class="wire" marker-end="url(#arr3)"/>
+        <rect x="718" y="70" width="54" height="40" rx="8" class="box"/>
+        <text x="745" y="94" text-anchor="middle" class="lbl">LN</text>
+        <line x1="772" y1="90" x2="784" y2="90" class="wire" marker-end="url(#arr3)"/>
+        <rect x="786" y="70" width="60" height="40" rx="8" class="box"/>
+        <text x="816" y="94" text-anchor="middle" class="lbl lbl-strong">MLP</text>
+        <!-- residuals -->
+        <path d="M 550 110 C 550 136, 708 136, 708 110" class="wire-ghost" marker-end="url(#arr3)"/>
+        <path d="M 712 110 C 712 136, 850 136, 850 110" class="wire-ghost" marker-end="url(#arr3)"/>
+        <path d="M 478 110 C 478 136, 548 136, 548 110" class="wire-ghost" marker-end="url(#arr3)"/>
+        <text x="630" y="152" text-anchor="middle" class="lbl">residual (skip) connections</text>
+        <text x="674" y="178" text-anchor="middle" class="lbl">order used by this block = Shift Order: cycle Z → TZ → H → TH</text>
+        <line x1="876" y1="85" x2="950" y2="85" class="wire" marker-end="url(#arr3)"/>
+        <text x="940" y="72" text-anchor="end" class="lbl">to decoder</text>
+        <text x="20" y="222" class="lbl">Decoder: 4 stages, mirror of the encoder, 2 blocks each, unpool + skip from the matching encoder stage.</text>
+      </svg>
+      </div>
+      <figcaption>The whole network is a U-Net. Serialization happens once at the start; every stage re-serializes its pooled points cheaply because the codes of the coarser cells follow from the original codes.</figcaption>
+    </figure>
+
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Stage</th><th class="num">Grid stride</th><th class="num">Depth</th><th class="num">Channels</th><th class="num">Heads</th><th class="num">Patch size</th></tr></thead>
+      <tbody>
+        <tr><td>Embedding</td><td class="num">1×</td><td class="num">2</td><td class="num">32</td><td class="num">–</td><td class="num">–</td></tr>
+        <tr><td>Encoder 1</td><td class="num">2×</td><td class="num">2</td><td class="num">64</td><td class="num">4</td><td class="num">1024</td></tr>
+        <tr><td>Encoder 2</td><td class="num">4×</td><td class="num">2</td><td class="num">128</td><td class="num">8</td><td class="num">1024</td></tr>
+        <tr><td>Encoder 3</td><td class="num">8×</td><td class="num">6</td><td class="num">256</td><td class="num">16</td><td class="num">1024</td></tr>
+        <tr><td>Encoder 4</td><td class="num">16×</td><td class="num">2</td><td class="num">512</td><td class="num">32</td><td class="num">1024</td></tr>
+        <tr><td>Decoder 4 → 1</td><td class="num">16× → 2×</td><td class="num">1 each</td><td class="num">256, 128, 64, 64</td><td class="num">16, 8, 4, 4</td><td class="num">1024</td></tr>
+      </tbody></table></div>
+    <p class="small" style="margin-top:.6rem">Paper Table 15. Other defaults: MLP ratio 4, QKV bias on, drop path 0.3, serialization Z + TZ + H + TH, patch interaction Shift Order + Shuffle Order, positional encoding xCPE. Total 46.2 M parameters.</p>
+
+    <h3>7.4 The forward pass in pseudo-code</h3>
+    <pre><code># Simplified PTv3 forward pass (semantic segmentation)
+def ptv3_forward(xyz, feats, batch, grid=0.02):
+    # Step 3 -- serialize once: one permutation per pattern
+    cells  = floor(xyz / grid)
+    orders = [argsort((batch &lt;&lt; k) | curve(cells))
+              for curve in (z_order, trans_z, hilbert, trans_hilbert)]
+
+    x = embedding(feats)                       # 32 channels
+    skips = []
+    for s in range(4):                         # encoder stages, depth [2, 2, 6, 2]
+        x, xyz, orders = grid_pool(x, xyz, orders, stride=2)   # BatchNorm inside
+        orders = shuffle(orders)               # Step 5 -- Shuffle Order
+        for i in range(depth[s]):
+            order = orders[i % 4]              # Step 5 -- Shift Order
+            x   = x + sparse_conv(x)           # Step 6 -- xCPE
+            seq = pad_to_patches(x[order], patch=1024)         # Step 4 -- grouping
+            seq = seq + attention(layernorm(seq), heads=heads[s])  # dot-product
+            x   = unpad(seq)[inverse(order)]
+            x   = x + mlp(layernorm(x))
+        skips.append((x, xyz))
+    for s in reversed(range(4)):               # decoder, 2 blocks per stage (released code; Table 15 prints 1)
+        x = unpool(x) + skips[s].x
+        for b in range(2): x = block(x)
+    return seg_head(x)                         # per-point class logits</code></pre>
+
+    <h3>7.5 Training recipe</h3>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Setting</th><th>Indoor (ScanNet, S3DIS)</th><th>Outdoor (nuScenes, SemanticKITTI, Waymo)</th></tr></thead>
+      <tbody>
+        <tr><td>Optimizer / schedule</td><td>AdamW, cosine</td><td>AdamW, cosine</td></tr>
+        <tr><td>Loss</td><td>Cross-entropy + Lovász</td><td>Cross-entropy + Lovász</td></tr>
+        <tr><td>Learning rate / weight decay</td><td class="tabnum">5e-3 / 5e-2</td><td class="tabnum">2e-3 / 5e-3</td></tr>
+        <tr><td>Block LR scaler</td><td class="tabnum">0.1</td><td class="tabnum">0.1</td></tr>
+        <tr><td>Batch size / epochs</td><td class="tabnum">12 / 800 (warm-up 40)</td><td class="tabnum">12 / 50 (warm-up 2)</td></tr>
+        <tr><td>Grid size g</td><td class="tabnum">0.02 m</td><td class="tabnum">0.05 m</td></tr>
+        <tr><td>Augmentation</td><td>rotate, scale, flip, jitter, elastic distort, colour jitter, grid sampling, sphere crop</td><td>rotate (z), scale, flip, jitter, grid sampling</td></tr>
+        <tr><td>Joint training (PPT)</td><td>ScanNet ×2, S3DIS ×1, Structured3D ×4; batch 24, 120k iters</td><td>nuScenes, SemanticKITTI, Waymo ×1 each; batch 24, 180k iters</td></tr>
+      </tbody></table></div>
+    <p class="small" style="margin-top:.6rem">Paper Tables 12, 13, 16. Implementation in Pointcept; outdoor detection uses OpenPCDet with a CenterPoint head. Notably PTv3 needs no point-range clipping, which most outdoor models rely on.</p>
+  </section>
+
+  <!-- ========== STEP 8 ========== -->
+  <section class="step" id="s8">
+    <div class="step-head">
+      <div class="step-num">8</div>
+      <div>
+        <h2>Scale it up</h2>
+        <p class="kicker">The payoff of Steps 3 to 7: a receptive field that can grow without the cost growing with it.</p>
+      </div>
+    </div>
+    <figure class="card">
+      <div class="fig-title">Patch size vs. accuracy</div>
+      <div class="fig-sub">Paper Table 4. ScanNet val mIoU (%), mean ± std over runs. Patch size = points per attention group = receptive field of one layer.</div>
+      <div class="chart" id="patchChart"></div>
+      <details class="tv"><summary>Show as table</summary>
+        <table class="tabnum"><thead><tr><th>Patch size</th><th class="num">16</th><th class="num">32</th><th class="num">64</th><th class="num">128</th><th class="num">256</th><th class="num">1024</th><th class="num">4096</th></tr></thead>
+        <tbody><tr><td>mIoU</td><td class="num">75.0</td><td class="num">75.6</td><td class="num">76.3</td><td class="num">76.6</td><td class="num">76.8</td><td class="num"><b>77.3</b></td><td class="num">77.1</td></tr>
+        <tr><td>Std</td><td class="num">0.15</td><td class="num">0.22</td><td class="num">0.32</td><td class="num">0.36</td><td class="num">0.28</td><td class="num">0.22</td><td class="num">0.39</td></tr></tbody></table>
+      </details>
+      <figcaption>Accuracy rises monotonically from 16 (PTv2's setting) to 1024, then flattens. The paper picks 1024. At 4096 the mean dips slightly and the variance grows, which the paper reports without explaining.</figcaption>
+    </figure>
+
+    <figure class="card">
+      <div class="fig-title">Inference cost vs. receptive field, outdoor (nuScenes)</div>
+      <div class="fig-sub">Paper Table 1. Batch size 1, RTX 4090. The number after “/” is the sparse-conv kernel size for MinkUNet and the patch size for PTv2 / PTv3.</div>
+      <div class="legend"><span><i class="swatch" style="background:var(--series-3)"></i>MinkUNet (sparse conv)</span><span><i class="swatch" style="background:var(--series-2)"></i>PTv2</span><span><i class="swatch" style="background:var(--series-1)"></i>PTv3</span></div>
+      <div class="compare" style="margin-top:0">
+        <div class="col"><h4>Inference latency (ms)</h4><div class="chart" id="latChart"></div></div>
+        <div class="col"><h4>Inference memory (GB)</h4><div class="chart" id="memChart"></div></div>
+      </div>
+      <details class="tv"><summary>Show as table (with training cost and parameters)</summary>
+        <div class="tbl-wrap"><table class="tabnum"><thead><tr><th>Model</th><th class="num">Params</th><th class="num">Train latency</th><th class="num">Train memory</th><th class="num">Infer latency</th><th class="num">Infer memory</th></tr></thead>
+        <tbody>
+          <tr><td>MinkUNet / 3</td><td class="num">37.9 M</td><td class="num">163 ms</td><td class="num">3.3 G</td><td class="num">48 ms</td><td class="num">1.7 G</td></tr>
+          <tr><td>MinkUNet / 5</td><td class="num">170.3 M</td><td class="num">455 ms</td><td class="num">5.6 G</td><td class="num">145 ms</td><td class="num">2.1 G</td></tr>
+          <tr><td>MinkUNet / 7</td><td class="num">465.0 M</td><td class="num">1120 ms</td><td class="num">12.4 G</td><td class="num">337 ms</td><td class="num">2.8 G</td></tr>
+          <tr><td>PTv2 / 16</td><td class="num">12.8 M</td><td class="num">213 ms</td><td class="num">10.3 G</td><td class="num">146 ms</td><td class="num">12.3 G</td></tr>
+          <tr><td>PTv2 / 24</td><td class="num">12.8 M</td><td class="num">308 ms</td><td class="num">17.6 G</td><td class="num">180 ms</td><td class="num">15.2 G</td></tr>
+          <tr><td>PTv2 / 32</td><td class="num">12.8 M</td><td class="num">354 ms</td><td class="num">21.5 G</td><td class="num">213 ms</td><td class="num">19.4 G</td></tr>
+          <tr class="hl"><td>PTv3 / 256</td><td class="num">46.2 M</td><td class="num">120 ms</td><td class="num">3.3 G</td><td class="num">44 ms</td><td class="num">1.2 G</td></tr>
+          <tr class="hl"><td>PTv3 / 1024</td><td class="num">46.2 M</td><td class="num">119 ms</td><td class="num">3.3 G</td><td class="num">44 ms</td><td class="num">1.2 G</td></tr>
+          <tr class="hl"><td>PTv3 / 4096</td><td class="num">46.2 M</td><td class="num">125 ms</td><td class="num">3.3 G</td><td class="num">45 ms</td><td class="num">1.2 G</td></tr>
+        </tbody></table></div>
+      </details>
+      <figcaption>The shape of the bars is the point. MinkUNet's cost explodes with kernel size (parameters go 38 M → 465 M). PTv2's memory climbs with patch size and is already 12 GB at 16. PTv3 is flat: patch 256, 1024 and 4096 all run in 44–45 ms and 1.2 GB, because FlashAttention never materialises the attention matrix. The headline numbers (3.3× faster, 10.2× less memory) are PTv3/1024 against PTv2/16.</figcaption>
+    </figure>
+    <p>Indoor (ScanNet, paper Table 11) tells the same story: PTv3 infers in 61 ms / 5.2 GB against PTv2's 191 ms / 18.2 GB, Swin3D's 456 ms / 8.8 GB and OctFormer's 86 ms / 12.5 GB, while MinkUNet is 90 ms / 4.7 GB.</p>
+    <div class="note">
+      <span class="eyebrow">Scaling the data too</span>
+      <p>Efficiency is what makes the second kind of scaling affordable. With Point Prompt Training the same architecture is trained jointly on several datasets (indoor: ScanNet, S3DIS, Structured3D; outdoor: nuScenes, SemanticKITTI, Waymo). Rows marked ● in Step 9 use this; rows marked ○ are trained from scratch on one dataset.</p>
+    </div>
+  </section>
+
+  <!-- ========== STEP 9 ========== -->
+  <section class="step" id="s9">
+    <div class="step-head">
+      <div class="step-num">9</div>
+      <div>
+        <h2>What it achieves</h2>
+        <p class="kicker">Highest reported numbers per benchmark. ○ trained from scratch, ● multi-dataset joint training (PPT).</p>
+      </div>
+    </div>
+    <h3>Semantic segmentation (mIoU %)</h3>
+    <div class="tbl-wrap"><table class="tabnum">
+      <thead><tr><th>Method</th><th class="num">ScanNet val</th><th class="num">ScanNet test</th><th class="num">ScanNet200 val</th><th class="num">ScanNet200 test</th><th class="num">S3DIS Area 5</th><th class="num">S3DIS 6-fold</th></tr></thead>
+      <tbody>
+        <tr><td>○ MinkUNet</td><td class="num">72.2</td><td class="num">73.6</td><td class="num">25.0</td><td class="num">25.3</td><td class="num">65.4</td><td class="num">65.4</td></tr>
+        <tr><td>○ OctFormer</td><td class="num">75.7</td><td class="num">76.6</td><td class="num">32.6</td><td class="num">32.6</td><td class="num">–</td><td class="num">–</td></tr>
+        <tr><td>○ Swin3D</td><td class="num">76.4</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">72.5</td><td class="num">76.9</td></tr>
+        <tr><td>○ PTv2</td><td class="num">75.4</td><td class="num">74.2</td><td class="num">30.2</td><td class="num">–</td><td class="num">71.6</td><td class="num">73.5</td></tr>
+        <tr class="hl"><td>○ PTv3</td><td class="num">77.5</td><td class="num">77.9</td><td class="num">35.2</td><td class="num">37.8</td><td class="num">73.4</td><td class="num">77.7</td></tr>
+        <tr class="hl"><td>● PTv3 + PPT</td><td class="num"><b>78.6</b></td><td class="num"><b>79.4</b></td><td class="num"><b>36.0</b></td><td class="num"><b>39.3</b></td><td class="num"><b>74.7</b></td><td class="num"><b>80.8</b></td></tr>
+      </tbody></table></div>
+    <div style="height:.9rem"></div>
+    <div class="tbl-wrap"><table class="tabnum">
+      <thead><tr><th>Method</th><th class="num">nuScenes val</th><th class="num">nuScenes test</th><th class="num">SemanticKITTI val</th><th class="num">SemanticKITTI test</th><th class="num">Waymo val mIoU</th><th class="num">Waymo val mAcc</th></tr></thead>
+      <tbody>
+        <tr><td>○ MinkUNet</td><td class="num">73.3</td><td class="num">–</td><td class="num">63.8</td><td class="num">–</td><td class="num">65.9</td><td class="num">76.6</td></tr>
+        <tr><td>○ SphereFormer</td><td class="num">78.4</td><td class="num">81.9</td><td class="num">67.8</td><td class="num">74.8</td><td class="num">69.9</td><td class="num">–</td></tr>
+        <tr><td>○ PTv2</td><td class="num">80.2</td><td class="num">82.6</td><td class="num">70.3</td><td class="num">72.6</td><td class="num">70.6</td><td class="num">80.2</td></tr>
+        <tr class="hl"><td>○ PTv3</td><td class="num">80.4</td><td class="num">82.7</td><td class="num">70.8</td><td class="num">74.2</td><td class="num">71.3</td><td class="num">80.5</td></tr>
+        <tr class="hl"><td>● PTv3 + PPT</td><td class="num"><b>81.2</b></td><td class="num"><b>83.0</b></td><td class="num"><b>72.3</b></td><td class="num"><b>75.5</b></td><td class="num"><b>72.1</b></td><td class="num"><b>81.3</b></td></tr>
+      </tbody></table></div>
+    <p class="small" style="margin-top:.6rem">Paper Tables 5 and 7. From scratch, PTv3 beats PTv2 by 3.7 on the ScanNet test set and 4.2 on S3DIS 6-fold; with joint training the margins widen to 5.2 and 7.3. Outdoors it beats SphereFormer by 2.0 (nuScenes) and 3.0 (SemanticKITTI) on validation.</p>
+
+    <h3>Other tasks</h3>
+    <div class="tbl-wrap"><table class="tabnum">
+      <thead><tr><th>Task</th><th>Benchmark · metric</th><th class="num">Best prior in table</th><th class="num">○ PTv3</th><th class="num">● PTv3 + PPT</th></tr></thead>
+      <tbody>
+        <tr><td>Instance segmentation (PointGroup head)</td><td>ScanNet · mAP</td><td class="num">38.3 (PTv2)</td><td class="num">40.9</td><td class="num"><b>42.1</b></td></tr>
+        <tr><td>Instance segmentation (PointGroup head)</td><td>ScanNet200 · mAP</td><td class="num">21.4 (PTv2)</td><td class="num">23.1</td><td class="num"><b>24.0</b></td></tr>
+        <tr><td>3D object detection (CenterPoint head)</td><td>Waymo val, 1 frame · mean L2 mAPH</td><td class="num">67.2 (FlatFormer)</td><td class="num"><b>70.5</b></td><td class="num">–</td></tr>
+        <tr><td>3D object detection (CenterPoint head)</td><td>Waymo val, 3 frames · mean L2 mAPH</td><td class="num">72.0 (FlatFormer)</td><td class="num"><b>73.0</b></td><td class="num">–</td></tr>
+        <tr><td>Data efficiency</td><td>ScanNet, 1% of scenes · mIoU</td><td class="num">26.0 (MinkUNet)</td><td class="num">25.8</td><td class="num"><b>31.3</b></td></tr>
+        <tr><td>Data efficiency</td><td>ScanNet, 20 labelled points per scene · mIoU</td><td class="num">58.4 (PTv2)</td><td class="num">60.1</td><td class="num"><b>62.4</b></td></tr>
+      </tbody></table></div>
+    <p class="small" style="margin-top:.6rem">Paper Tables 8, 9, 10. The backbone is dropped into existing task frameworks (PointGroup, CenterPoint) without task-specific changes, which is the practical meaning of “backbone”.</p>
+  </section>
+
+  <!-- ========== STEP 10 ========== -->
+  <section class="step" id="s10">
+    <div class="step-head">
+      <div class="step-num">10</div>
+      <div>
+        <h2>Limits and outlook</h2>
+        <p class="kicker">What the authors flag, and what to take away.</p>
+      </div>
+    </div>
+    <ul>
+      <li><strong>Attention mechanism.</strong> Plain dot-product attention converges more slowly than vector attention, and scaling depth further runs into the “attention sink” problem seen in language models. The authors see this as an open problem, not a solved one.</li>
+      <li><strong>Parameter scaling.</strong> PTv3 scales the receptive field and the data, not the parameter count (46 M). The paper argues current point transformers are already over-capacity for existing datasets, and that model scale should grow together with data, tasks and modalities.</li>
+      <li><strong>Other modalities.</strong> Serialization turns any n-D grid into a 1-D sequence, so images can be fed through the same backbone. The authors suggest this as a route to joint 2D–3D pre-training.</li>
+    </ul>
+    <h3>Takeaways for this course</h3>
+    <ol>
+      <li>Permutation invariance is a cost, not just a property. Breaking it with a fixed serialization removes neighbour search entirely.</li>
+      <li>A space-filling curve plus sorting gives approximate neighbourhoods that attention can tolerate, provided the patch boundaries change between layers (Shift Order) and across training (Shuffle Order).</li>
+      <li>Relative position can be supplied by one sparse convolution before attention (xCPE) instead of pairwise computation inside attention.</li>
+      <li>Once attention is a plain matrix multiply, hardware tricks like FlashAttention make the receptive field almost free: 256 to 4096 points cost the same.</li>
+      <li>The resulting efficiency is what allows multi-dataset training, and that, more than any single module, is where the final accuracy comes from.</li>
+    </ol>
+  </section>
+
+  <!-- ========== QUIZ ========== -->
+  <section class="step quiz" id="quiz">
+    <div class="step-head">
+      <div class="step-num">✓</div>
+      <div>
+        <h2>Check yourself</h2>
+        <p class="kicker">Six questions. Open each one to see the answer the paper supports.</p>
+      </div>
+    </div>
+    <details><summary>1. Why is KNN expensive in PTv2, and how does PTv3 avoid it?</summary><p>Because the points are unordered, every layer must search for each point's K nearest neighbours (28% of the forward time). PTv3 sorts the points once along a space-filling curve and treats sequence neighbours as spatial neighbours, so neighbourhoods become index slices and no search is needed.</p></details>
+    <details><summary>2. In <code>Encode(p, b, g) = (b &lt;&lt; k) | φ⁻¹(⌊p/g⌋)</code>, what are the roles of <code>b</code>, <code>g</code> and <code>k</code>?</summary><p><code>g</code> is the grid size used to quantize the continuous position into a cell index. <code>φ⁻¹</code> maps the cell to its position along the curve, stored in the trailing <code>k</code> bits. <code>b</code> is the batch index shifted into the leading bits, so a single sort orders points by batch first and by curve position second.</p></details>
+    <details><summary>3. Why does a single serialization pattern limit the receptive field, and what fixes it at no extra cost?</summary><p>With fixed patches a point only ever attends to the same 1023 companions, so stacking layers does not enlarge its receptive field. Shift Order cycles through Z, TZ, H and TH across layers; each pattern draws the patch boundaries differently, and since all four permutations were precomputed, switching costs nothing (61 ms vs. 97–99 ms for mask-based Shift Patch / Shift Dilation).</p></details>
+    <details><summary>4. Why is xCPE both cheaper and about as accurate as RPE?</summary><p>RPE computes an encoding for every attended pair inside attention, which is quadratic in the patch and blocks fused kernels. xCPE is one sparse convolution before attention; its kernel offsets already encode relative geometry, so position is injected in a single linear-cost pass and attention stays FlashAttention-compatible. In the ablation xCPE scores 77.3 at 61 ms versus RPE's 75.9 at 72 ms.</p></details>
+    <details><summary>5. Where does PTv3 keep BatchNorm, and why?</summary><p>Inside the grid pooling layers only. Attention blocks use LayerNorm (pre-norm) because batch statistics are unreliable across tasks with varying batch size, but the ablation shows BatchNorm is needed to stabilise the feature distribution when points are pooled. The mix scores 77.3; all-LN scores 76.1.</p></details>
+    <details><summary>6. Patch size 4096 is slightly worse than 1024 and more variable. Suggest a reason.</summary><p>The paper reports the numbers without an explanation, so any answer is a hypothesis. A reasonable one: the larger the patch, the more of it lies across a jump in the curve, so more attended points are far away in space and act as noise; and at 4096 points per patch the number of patches per scene is small, so the Shift and Shuffle mechanisms have fewer distinct groupings to mix.</p></details>
+  </section>
+
+  <section class="step" id="glossary">
+    <div class="step-head">
+      <div class="step-num">A</div>
+      <div>
+        <h2>Glossary and reference</h2>
+      </div>
+    </div>
+    <dl class="glossary">
+      <dt>mIoU</dt><dd>Mean intersection-over-union across classes, the standard semantic segmentation metric.</dd>
+      <dt>mAP, mAPH</dt><dd>Mean average precision for instance segmentation and detection; mAPH weights by heading accuracy (Waymo).</dd>
+      <dt>Sparse convolution</dt><dd>3D convolution evaluated only at occupied voxels (MinkowskiEngine, spconv). The backbone family PTv3 compares against, and the operator inside xCPE and the embedding.</dd>
+      <dt>FlashAttention</dt><dd>A fused GPU kernel for dot-product attention that never stores the full attention matrix, so memory stays linear in sequence length.</dd>
+      <dt>PPT (Point Prompt Training)</dt><dd>Multi-dataset joint training with dataset-specific prompts and normalisation, from the same group (Wu et al., CVPR 2024).</dd>
+      <dt>Grid pooling</dt><dd>PTv2's downsampling: voxelise at a coarser grid and pool the points in each cell into one.</dd>
+    </dl>
+    <p class="small" style="margin-top:1rem"><strong>Cite as:</strong> Xiaoyang Wu, Li Jiang, Peng-Shuai Wang, Zhijian Liu, Xihui Liu, Yu Qiao, Wanli Ouyang, Tong He, Hengshuang Zhao. <em>Point Transformer V3: Simpler, Faster, Stronger.</em> CVPR 2024. arXiv:2312.10035.</p>
+    <p class="footer">All figures and tables on this page are redrawn from the paper's reported numbers (PTv3.pdf, arXiv v2, 25 Mar 2024). Latencies are per forward pass on a single RTX 4090 at batch size 1. Prepared for DSE411, supervised learning module.</p>
+  </section>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const root = document.documentElement;
+  const css = () => getComputedStyle(root);
+  const tok = (name) => css().getPropertyValue(name).trim();
+  const SERIES = () => [1,2,3,4,5,6,7,8].map(i => tok('--series-' + i));
+
+  /* ---------- theme toggle ---------- */
+  const themeBtn = document.getElementById('themeBtn');
+  const states = ['auto', 'light', 'dark'];
+  let ti = 0;
+  try { const saved = localStorage.getItem('ptv3-theme'); if (saved && states.includes(saved)) ti = states.indexOf(saved); } catch (e) {}
+  function applyTheme() {
+    const s = states[ti];
+    if (s === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', s);
+    themeBtn.textContent = 'Theme: ' + s;
+    try { localStorage.setItem('ptv3-theme', s); } catch (e) {}
+    redrawAll();
+  }
+  themeBtn.addEventListener('click', () => { ti = (ti + 1) % states.length; applyTheme(); });
+  if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => redrawAll()); } catch (e) {} }
+
+  /* ---------- rail highlight ---------- */
+  const railLinks = Array.from(document.querySelectorAll('.rail a'));
+  const sections = railLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(en => { if (en.isIntersecting) { railLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id)); } });
+    }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+    sections.forEach(s => io.observe(s));
+  }
+
+  /* ---------- tooltip helper ---------- */
+  function makeTip(container) {
+    let tip = container.querySelector('.tip');
+    if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; container.appendChild(tip); }
+    return {
+      show(x, y, html) { tip.innerHTML = html; tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.classList.add('on'); },
+      hide() { tip.classList.remove('on'); }
+    };
+  }
+  const svgNS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) { const e = document.createElementNS(svgNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function txt(parent, x, y, s, cls, anchor) { const t = el('text', { x, y, 'class': cls || '' }, parent); if (anchor) t.setAttribute('text-anchor', anchor); t.textContent = s; return t; }
+
+  /* ---------- Step 1: 100% bar ---------- */
+  function drawTreemap() {
+    const bar = document.getElementById('treemapBar'), leg = document.getElementById('treemapLegend');
+    const parts = [
+      { l: 'KNN query', v: 28, c: tok('--series-2') },
+      { l: 'Relative positional encoding', v: 26, c: tok('--series-4') },
+      { l: 'Everything else (QKV, attention, MLP, pooling, indexing)', v: 46, c: tok('--line-2') }
+    ];
+    bar.innerHTML = ''; leg.innerHTML = '';
+    parts.forEach((p, i) => {
+      const d = document.createElement('div'); d.style.flex = p.v + ' 0 0'; d.style.background = p.c; d.textContent = p.v + '%';
+      if (i === 2) d.style.color = tok('--fg');
+      bar.appendChild(d);
+      const s = document.createElement('span'); s.innerHTML = '<i class="swatch" style="background:' + p.c + '"></i>' + p.l + ' · ' + p.v + '%'; leg.appendChild(s);
+    });
+  }
+
+  /* ---------- Step 3: playground ---------- */
+  const N_GRID = 16, BITS = 4, N_PTS = 48;
+  const PATTERNS = ['Z', 'TZ', 'H', 'TH'];
+  const PNAME = { Z: 'Z-order', TZ: 'Trans Z-order', H: 'Hilbert', TH: 'Trans Hilbert' };
+  function morton(x, y) { let c = 0; for (let i = 0; i < BITS; i++) { c |= ((x >> i) & 1) << (2 * i); c |= ((y >> i) & 1) << (2 * i + 1); } return c; }
+  function hilbert(x, y) { let d = 0; for (let s = N_GRID >> 1; s > 0; s >>= 1) { const rx = (x & s) > 0 ? 1 : 0, ry = (y & s) > 0 ? 1 : 0; d += s * s * ((3 * rx) ^ ry); if (ry === 0) { if (rx === 1) { x = N_GRID - 1 - x; y = N_GRID - 1 - y; } const t = x; x = y; y = t; } } return d; }
+  function codeOf(p, x, y) { return p === 'Z' ? morton(x, y) : p === 'TZ' ? morton(y, x) : p === 'H' ? hilbert(x, y) : hilbert(y, x); }
+  const pg = { pattern: 'Z', patch: 8, showCurve: true, pts: [], hover: -1 };
+  const canvas = document.getElementById('pgCanvas');
+  const ctx = canvas.getContext('2d');
+  const pgTip = makeTip(canvas.parentElement);
+  let rng = mulberry32(7);
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function samplePoints() {
+    const cells = new Set(); const pts = [];
+    while (pts.length < N_PTS) {
+      const x = Math.floor(rng() * N_GRID), y = Math.floor(rng() * N_GRID); const key = x * 64 + y;
+      if (cells.has(key)) continue; cells.add(key);
+      pts.push({ x, y, jx: 0.25 + rng() * 0.5, jy: 0.25 + rng() * 0.5 });
+    }
+    pg.pts = pts;
+  }
+  function serialized() {
+    const arr = pg.pts.map((p, i) => ({ i, code: codeOf(pg.pattern, p.x, p.y) }));
+    arr.sort((a, b) => a.code - b.code);
+    const rank = new Array(pg.pts.length);
+    arr.forEach((a, r) => { rank[a.i] = r; });
+    return { order: arr, rank };
+  }
+  function cssSize() { const r = canvas.getBoundingClientRect(); return { w: r.width, h: r.height }; }
+  function drawPG() {
+    const dpr = window.devicePixelRatio || 1; const { w, h } = cssSize(); if (!w) return;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pad = 10, size = Math.min(w, h) - 2 * pad, cell = size / N_GRID;
+    const ox = (w - size) / 2, oy = (h - size) / 2;
+    const C = SERIES(), line = tok('--line'), fg2 = tok('--fg-2'), surface = tok('--surface'), muted = tok('--muted');
+    ctx.clearRect(0, 0, w, h);
+    // grid
+    ctx.strokeStyle = line; ctx.lineWidth = 1;
+    for (let i = 0; i <= N_GRID; i++) { const p = Math.round(ox + i * cell) + 0.5; ctx.beginPath(); ctx.moveTo(p, oy); ctx.lineTo(p, oy + size); ctx.stroke(); const q = Math.round(oy + i * cell) + 0.5; ctx.beginPath(); ctx.moveTo(ox, q); ctx.lineTo(ox + size, q); ctx.stroke(); }
+    // full curve
+    if (pg.showCurve) {
+      const cellsSorted = []; for (let x = 0; x < N_GRID; x++) for (let y = 0; y < N_GRID; y++) cellsSorted.push({ x, y, c: codeOf(pg.pattern, x, y) });
+      cellsSorted.sort((a, b) => a.c - b.c);
+      ctx.strokeStyle = muted; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.beginPath();
+      cellsSorted.forEach((c, k) => { const px = ox + (c.x + 0.5) * cell, py = oy + size - (c.y + 0.5) * cell; if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+      ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    const { order, rank } = serialized();
+    const pos = pg.pts.map(p => ({ x: ox + (p.x + p.jx) * cell, y: oy + size - (p.y + p.jy) * cell }));
+    // sorted path, coloured by patch segment
+    ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+    for (let k = 1; k < order.length; k++) {
+      const a = pos[order[k - 1].i], b = pos[order[k].i];
+      const pa = Math.floor((k - 1) / pg.patch), pb = Math.floor(k / pg.patch);
+      ctx.strokeStyle = pa === pb ? C[pa % 8] : fg2; ctx.globalAlpha = pa === pb ? 0.9 : 0.45;
+      if (pa !== pb) ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    // points
+    const r = Math.max(4.5, cell * 0.22);
+    pg.pts.forEach((p, i) => {
+      const patch = Math.floor(rank[i] / pg.patch);
+      ctx.beginPath(); ctx.arc(pos[i].x, pos[i].y, r + 2, 0, Math.PI * 2); ctx.fillStyle = surface; ctx.fill();
+      ctx.beginPath(); ctx.arc(pos[i].x, pos[i].y, r, 0, Math.PI * 2); ctx.fillStyle = C[patch % 8]; ctx.fill();
+      if (i === pg.hover) { ctx.lineWidth = 2; ctx.strokeStyle = tok('--fg'); ctx.stroke(); }
+    });
+    // start marker
+    if (order.length) { const s = pos[order[0].i]; ctx.fillStyle = fg2; ctx.font = '600 11px ' + tok('--font-body'); ctx.fillText('start', s.x + r + 4, s.y - r - 2); const e = pos[order[order.length - 1].i]; ctx.fillText('end', e.x + r + 4, e.y - r - 2); }
+    pg._pos = pos; pg._rank = rank; pg._order = order;
+    // readout + codes
+    const nPatch = Math.ceil(N_PTS / pg.patch);
+    document.getElementById('pgReadout').textContent = N_PTS + ' points · pattern ' + PNAME[pg.pattern] + ' · patch size ' + pg.patch + ' → ' + nPatch + ' patches · grid 16×16, k = 8 bits';
+    const rows = order.slice(0, 8).map((o, k) => { const p = pg.pts[o.i]; const patch = Math.floor(k / pg.patch); return '<tr><td class="mono">' + k + '</td><td class="mono">(' + p.x + ', ' + p.y + ')</td><td class="mono">' + o.code.toString(2).padStart(8, '0') + ' = ' + o.code + '</td><td><i class="pbox" style="background:' + C[patch % 8] + '"></i>' + (patch + 1) + '</td></tr>'; }).join('');
+    document.getElementById('pgCodes').innerHTML = '<table><thead><tr><th>rank</th><th>cell (x, y)</th><th>code φ⁻¹</th><th>patch</th></tr></thead><tbody>' + rows + '</tbody></table><div class="small" style="margin-top:.3rem">First 8 of ' + N_PTS + ' points after sorting. Code shown without the batch bits.</div>';
+  }
+  function pgHit(ev) {
+    if (!pg._pos) return -1; const r = canvas.getBoundingClientRect(); const x = ev.clientX - r.left, y = ev.clientY - r.top; let best = -1, bd = 14 * 14;
+    pg._pos.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = i; } }); return best;
+  }
+  canvas.addEventListener('pointermove', (ev) => {
+    const i = pgHit(ev); if (i !== pg.hover) { pg.hover = i; drawPG(); }
+    if (i >= 0) { const p = pg.pts[i], code = codeOf(pg.pattern, p.x, p.y), rk = pg._rank[i]; pgTip.show(pg._pos[i].x, pg._pos[i].y - 6, 'cell (' + p.x + ', ' + p.y + ') · code ' + code + ' = ' + code.toString(2).padStart(8, '0') + '₂<br>rank ' + rk + ' of ' + N_PTS + ' · patch ' + (Math.floor(rk / pg.patch) + 1)); } else pgTip.hide();
+  });
+  canvas.addEventListener('pointerleave', () => { pg.hover = -1; pgTip.hide(); drawPG(); });
+  function segButtons(id, attr, onPick) {
+    const g = document.getElementById(id);
+    g.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); onPick(b.dataset[attr]); });
+    return g;
+  }
+  const patGroup = segButtons('pgPattern', 'p', (v) => { pg.pattern = v; drawPG(); });
+  segButtons('pgPatch', 's', (v) => { pg.patch = parseInt(v, 10); drawPG(); });
+  document.getElementById('pgShift').addEventListener('click', () => { const i = (PATTERNS.indexOf(pg.pattern) + 1) % 4; pg.pattern = PATTERNS[i]; patGroup.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === pg.pattern ? 'true' : 'false')); drawPG(); });
+  document.getElementById('pgResample').addEventListener('click', () => { samplePoints(); drawPG(); });
+  document.getElementById('pgCurve').addEventListener('change', (e) => { pg.showCurve = e.target.checked; drawPG(); });
+  samplePoints();
+
+  /* ---------- Step 4: token strip ---------- */
+  function drawTokenStrip() {
+    const g = document.getElementById('pgStripTokens'); g.innerHTML = '';
+    const C = SERIES(); const n = 24, w = 24, gap = 3, x0 = 8, y0 = 30;
+    const pal = [C[0], C[1], C[2]];
+    for (let i = 0; i < n; i++) {
+      const patch = Math.floor(i / 8); const x = x0 + i * (w + gap) + patch * 12;
+      el('rect', { x, y: y0, width: w, height: 30, rx: 5, fill: pal[patch] }, g);
+      txt(g, x + w / 2, y0 + 20, String(i), 'mono', 'middle').style.fill = '#fff';
+    }
+    // padding: borrowed tokens 14, 15 appended to patch 3
+    const xb = x0 + 24 * (w + gap) + 2 * 12;
+    [14, 15].forEach((t, k) => { const x = xb + k * (w + gap); el('rect', { x, y: y0, width: w, height: 30, rx: 5, fill: pal[2], opacity: 0.45 }, g); el('rect', { x, y: y0, width: w, height: 30, rx: 5, fill: 'none', stroke: pal[2], 'stroke-dasharray': '3 2' }, g); txt(g, x + w / 2, y0 + 20, String(t), 'mono', 'middle'); });
+    // attention arcs within patch 1
+    for (let i = 0; i < 3; i++) { const xa = x0 + i * (w + gap) + w / 2, xbp = x0 + (i + 3 + i) * (w + gap) + w / 2; el('path', { d: 'M ' + xa + ' ' + y0 + ' C ' + xa + ' ' + (y0 - 14) + ', ' + xbp + ' ' + (y0 - 14) + ', ' + xbp + ' ' + y0, 'class': 'wire-ghost' }, g); }
+    const brk = txt(g, x0 + 8 * (w + gap) + 12 - 8, y0 + 46, '| patch boundary', 'lbl'); brk.setAttribute('font-size', '10');
+    const brk2 = txt(g, x0 + 16 * (w + gap) + 24 - 8, y0 + 46, '| patch boundary', 'lbl'); brk2.setAttribute('font-size', '10');
+    const l = txt(g, xb + w + gap / 2, y0 + 46, 'padding', 'lbl', 'middle'); l.setAttribute('font-size', '10');
+  }
+
+  /* ---------- Step 5: interaction strips ---------- */
+  function drawStrips() {
+    const C = SERIES();
+    document.querySelectorAll('#strips svg').forEach(svg => {
+      svg.innerHTML = ''; const mode = svg.dataset.mode;
+      if (mode === 'shiftorder') {
+        const n = 4, cs = 16, gapG = 12; const pats = ['Z', 'TZ', 'H', 'TH'];
+        pats.forEach((p, gi) => {
+          const gx = 8 + gi * (n * cs + gapG), gy = 10;
+          const cells = []; for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) cells.push({ x, y, c: p === 'Z' ? m2(x, y) : p === 'TZ' ? m2(y, x) : p === 'H' ? h2(x, y) : h2(y, x) });
+          cells.sort((a, b) => a.c - b.c);
+          cells.forEach((c, k) => { el('rect', { x: gx + c.x * cs, y: gy + (n - 1 - c.y) * cs, width: cs - 2, height: cs - 2, rx: 3, fill: C[Math.floor(k / 4) % 8] }, svg); });
+          txt(svg, gx + (n * cs) / 2 - 1, gy + n * cs + 12, 'layer ' + (gi + 1) + ': ' + p, 'lbl', 'middle').setAttribute('font-size', '10');
+        });
+        return;
+      }
+      const n = 16, w = 15, gap = 2, x0 = 44, rowH = 13;
+      for (let L = 0; L < 4; L++) {
+        const y = 6 + L * rowH; txt(svg, 4, y + 9, 'layer ' + (L + 1), 'lbl').setAttribute('font-size', '9');
+        for (let i = 0; i < n; i++) {
+          let patch;
+          if (mode === 'standard') patch = Math.floor(i / 4);
+          else if (mode === 'shiftpatch') patch = (L % 2 === 0) ? Math.floor(i / 4) : Math.floor(((i + 2) % n) / 4);
+          else patch = (L % 2 === 0) ? Math.floor(i / 4) : (i % 4);
+          el('rect', { x: x0 + i * (w + gap) - (w + gap) * 0, y, width: w - 1, height: rowH - 3, rx: 2, fill: C[patch % 8] }, svg);
+        }
+      }
+    });
+    function m2(x, y) { let c = 0; for (let i = 0; i < 2; i++) { c |= ((x >> i) & 1) << (2 * i); c |= ((y >> i) & 1) << (2 * i + 1); } return c; }
+    function h2(x, y) { const N = 4; let d = 0; for (let s = N >> 1; s > 0; s >>= 1) { const rx = (x & s) > 0 ? 1 : 0, ry = (y & s) > 0 ? 1 : 0; d += s * s * ((3 * rx) ^ ry); if (ry === 0) { if (rx === 1) { x = N - 1 - x; y = N - 1 - y; } const t = x; x = y; y = t; } } return d; }
+  }
+
+  /* ---------- Step 5: Table 2 heat table ---------- */
+  function drawTable2() {
+    const rows = [
+      ['Z', [74.3, 54], [75.5, 89], [75.8, 86], [74.3, 54]],
+      ['Z + TZ', [76.0, 55], [76.3, 92], [76.1, 89], [76.9, 55]],
+      ['H + TH', [76.2, 60], [76.1, 98], [76.2, 94], [76.8, 60]],
+      ['Z + TZ + H + TH', [76.5, 61], [76.8, 99], [76.6, 97], [77.3, 61]]
+    ];
+    const steps = ['--seq-100', '--seq-200', '--seq-300', '--seq-400', '--seq-500', '--seq-600'].map(tok);
+    const lo = 74.3, hi = 77.3;
+    const tb = document.querySelector('#tbl2 tbody'); tb.innerHTML = '';
+    rows.forEach(r => {
+      const tr = document.createElement('tr'); tr.innerHTML = '<td>' + r[0] + '</td>';
+      r.slice(1).forEach(([v, ms]) => {
+        const t = (v - lo) / (hi - lo); const si = Math.min(5, Math.floor(t * 5.999)); const td = document.createElement('td');
+        td.className = 'h' + (v === 77.3 ? ' best' : ''); td.style.background = steps[si];
+        const dark = si >= 3; const isDarkTheme = root.getAttribute('data-theme') === 'dark' || (!root.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        const inkMain = isDarkTheme ? (si >= 5 ? '#0b0b0b' : '#f0efec') : (dark ? '#ffffff' : '#0b0b0b');
+        td.style.color = inkMain; td.innerHTML = v.toFixed(1) + '<small style="color:' + inkMain + ';opacity:.8">' + ms + ' ms</small>'; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  }
+
+  /* ---------- Step 6: dot strip chart ---------- */
+  function drawPE() {
+    const host = document.getElementById('peChart'); host.innerHTML = '';
+    const rows = [['APE', 72.1, 50], ['RPE', 75.9, 72], ['cRPE', 76.8, 101], ['CPE', 76.6, 58], ['xCPE', 77.3, 61]];
+    const W = 640, rowH = 30, top = 22, left = 60, right = 110, H = top + rows.length * rowH + 26;
+    const svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Dot chart of mIoU per positional encoding; xCPE highest at 77.3' }, host);
+    const xmin = 71, xmax = 78, sx = v => left + (v - xmin) / (xmax - xmin) * (W - left - right);
+    for (let v = 71; v <= 78; v++) { el('line', { x1: sx(v), x2: sx(v), y1: top - 6, y2: top + rows.length * rowH, 'class': 'grid' }, svg); txt(svg, sx(v), H - 6, v.toFixed(0), 'axis', 'middle'); }
+    txt(svg, W - right + 14, top - 10, 'latency', 'axis');
+    const tip = makeTip(host);
+    rows.forEach((r, i) => {
+      const y = top + i * rowH + rowH / 2; const isBest = r[0] === 'xCPE';
+      txt(svg, left - 10, y + 4, r[0], 'cat', 'end');
+      el('line', { x1: sx(xmin), x2: sx(xmax), y1: y, y2: y, 'class': 'grid' }, svg);
+      el('circle', { cx: sx(r[1]), cy: y, r: 7, fill: tok('--surface') }, svg);
+      const dot = el('circle', { cx: sx(r[1]), cy: y, r: 5, fill: isBest ? tok('--series-1') : tok('--muted') }, svg);
+      txt(svg, sx(r[1]) + 10, y + 4, r[1].toFixed(1), isBest ? 'val' : 'valm');
+      txt(svg, W - right + 14, y + 4, r[2] + ' ms', 'valm');
+      const hit = el('rect', { x: left, y: y - rowH / 2, width: W - left - right, height: rowH, fill: 'transparent' }, svg);
+      hit.addEventListener('pointerenter', () => { const b = host.getBoundingClientRect(), s = svg.getBoundingClientRect(); const k = s.width / W; tip.show((sx(r[1])) * k + (s.left - b.left), y * k + (s.top - b.top), r[0] + ': ' + r[1].toFixed(1) + ' mIoU · ' + r[2] + ' ms'); dot.setAttribute('r', 6); });
+      hit.addEventListener('pointerleave', () => { tip.hide(); dot.setAttribute('r', 5); });
+    });
+  }
+
+  /* ---------- Step 8: patch size line chart ---------- */
+  function drawPatch() {
+    const host = document.getElementById('patchChart'); host.innerHTML = '';
+    const data = [[16, 75.0, 0.15], [32, 75.6, 0.22], [64, 76.3, 0.32], [128, 76.6, 0.36], [256, 76.8, 0.28], [1024, 77.3, 0.22], [4096, 77.1, 0.39]];
+    const W = 680, H = 250, left = 44, right = 20, top = 18, bottom = 44;
+    const svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Line chart of ScanNet mIoU against patch size, rising from 75.0 at 16 to 77.3 at 1024 and 77.1 at 4096' }, host);
+    const ymin = 74.5, ymax = 78; const sx = i => left + i / (data.length - 1) * (W - left - right); const sy = v => top + (ymax - v) / (ymax - ymin) * (H - top - bottom);
+    for (let v = 75; v <= 78; v++) { el('line', { x1: left, x2: W - right, y1: sy(v), y2: sy(v), 'class': 'grid' }, svg); txt(svg, left - 8, sy(v) + 4, v.toFixed(0), 'axis', 'end'); }
+    txt(svg, left - 8, top - 6, 'mIoU %', 'axis', 'end');
+    data.forEach((d, i) => txt(svg, sx(i), H - bottom + 18, String(d[0]), 'cat', 'middle'));
+    txt(svg, (left + W - right) / 2, H - 6, 'patch size (points per attention group)', 'axis', 'middle');
+    const c1 = tok('--series-1');
+    el('path', { d: data.map((d, i) => (i ? 'L' : 'M') + sx(i) + ' ' + sy(d[1])).join(' '), fill: 'none', stroke: c1, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    const tip = makeTip(host);
+    data.forEach((d, i) => {
+      el('line', { x1: sx(i), x2: sx(i), y1: sy(d[1] - d[2]), y2: sy(d[1] + d[2]), stroke: c1, 'stroke-width': 1.2, opacity: 0.6 }, svg);
+      el('line', { x1: sx(i) - 4, x2: sx(i) + 4, y1: sy(d[1] - d[2]), y2: sy(d[1] - d[2]), stroke: c1, 'stroke-width': 1.2, opacity: 0.6 }, svg);
+      el('line', { x1: sx(i) - 4, x2: sx(i) + 4, y1: sy(d[1] + d[2]), y2: sy(d[1] + d[2]), stroke: c1, 'stroke-width': 1.2, opacity: 0.6 }, svg);
+      el('circle', { cx: sx(i), cy: sy(d[1]), r: 6.5, fill: tok('--surface') }, svg);
+      const dot = el('circle', { cx: sx(i), cy: sy(d[1]), r: 4.5, fill: c1 }, svg);
+      if (d[0] === 16 || d[0] === 1024) txt(svg, sx(i) + (d[0] === 16 ? 10 : 0), sy(d[1]) - 12, d[1].toFixed(1), 'val', d[0] === 16 ? 'start' : 'middle');
+      const hit = el('rect', { x: sx(i) - 24, y: top, width: 48, height: H - top - bottom, fill: 'transparent' }, svg);
+      hit.addEventListener('pointerenter', () => { const b = host.getBoundingClientRect(), s = svg.getBoundingClientRect(); const k = s.width / W; tip.show(sx(i) * k + (s.left - b.left), sy(d[1]) * k + (s.top - b.top), 'patch ' + d[0] + ': ' + d[1].toFixed(1) + ' ± ' + d[2].toFixed(2)); dot.setAttribute('r', 5.5); });
+      hit.addEventListener('pointerleave', () => { tip.hide(); dot.setAttribute('r', 4.5); });
+    });
+  }
+
+  /* ---------- Step 8: efficiency bars ---------- */
+  function hbars(hostId, rows, unit, max, ticks, fmt) {
+    const host = document.getElementById(hostId); host.innerHTML = '';
+    const W = 420, rowH = 24, left = 92, right = 58, top = 8, H = top + rows.length * rowH + 24;
+    const svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Horizontal bars of ' + unit + ' per model' }, host);
+    const sx = v => left + v / max * (W - left - right);
+    ticks.forEach(t => { el('line', { x1: sx(t), x2: sx(t), y1: top, y2: top + rows.length * rowH, 'class': 'grid' }, svg); txt(svg, sx(t), H - 6, fmt(t), 'axis', 'middle'); });
+    const tip = makeTip(host); const cols = { Mink: tok('--series-3'), PTv2: tok('--series-2'), PTv3: tok('--series-1') };
+    rows.forEach((r, i) => {
+      const y = top + i * rowH; const fam = r[0].startsWith('Mink') ? 'Mink' : r[0].startsWith('PTv2') ? 'PTv2' : 'PTv3';
+      txt(svg, left - 8, y + 16, r[0], 'cat', 'end');
+      const w = Math.max(2, sx(r[1]) - left);
+      const bar = el('path', { d: 'M' + left + ' ' + (y + 3) + ' h' + (w - 4) + ' a4 4 0 0 1 4 4 v10 a4 4 0 0 1 -4 4 h-' + (w - 4) + ' z', fill: cols[fam] }, svg);
+      txt(svg, left + w + 6, y + 16, fmt(r[1]), fam === 'PTv3' ? 'val' : 'valm');
+      bar.addEventListener('pointerenter', () => { const b = host.getBoundingClientRect(), s = svg.getBoundingClientRect(); const k = s.width / W; tip.show((left + w / 2) * k + (s.left - b.left), (y + 3) * k + (s.top - b.top), r[0] + ': ' + fmt(r[1]) + ' ' + unit); });
+      bar.addEventListener('pointerleave', () => tip.hide());
+    });
+  }
+  function drawEff() {
+    const lat = [['MinkUNet / 3', 48], ['MinkUNet / 5', 145], ['MinkUNet / 7', 337], ['PTv2 / 16', 146], ['PTv2 / 24', 180], ['PTv2 / 32', 213], ['PTv3 / 256', 44], ['PTv3 / 1024', 44], ['PTv3 / 4096', 45]];
+    const mem = [['MinkUNet / 3', 1.7], ['MinkUNet / 5', 2.1], ['MinkUNet / 7', 2.8], ['PTv2 / 16', 12.3], ['PTv2 / 24', 15.2], ['PTv2 / 32', 19.4], ['PTv3 / 256', 1.2], ['PTv3 / 1024', 1.2], ['PTv3 / 4096', 1.2]];
+    hbars('latChart', lat, 'ms', 350, [0, 100, 200, 300], v => String(v));
+    hbars('memChart', mem, 'GB', 20, [0, 5, 10, 15, 20], v => Number.isInteger(v) ? String(v) : v.toFixed(1));
+  }
+
+  function redrawAll() { drawTreemap(); drawPG(); drawTokenStrip(); drawStrips(); drawTable2(); drawPE(); drawPatch(); drawEff(); }
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawPG, 120); });
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(() => drawPG()); }
+  applyTheme();
+})();
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@ import News from "./components/News";
 import Publications from "./components/Publications";
 import OpenSource from "./components/OpenSource";
 import Experience from "./components/Experience";
+import Teaching from "./components/Teaching";
 import Venture from "./components/Venture";
 import Education from "./components/Education";
 import Skills from "./components/Skills";
@@ -20,6 +21,7 @@ export default function Home() {
       <Publications />
       <OpenSource />
       <Experience />
+      <Teaching />
       <Venture />
       <Education />
       <Skills />

@@ -1,0 +1,41 @@
+<svg viewBox="0 0 1000 250" width="1000" height="250" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1000" height="250" fill="#ffffff"/>
+<text x="30" y="26" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="start">grid pooling: every point that falls into one coarser cell is merged into a single point (mean of its features)</text>
+<rect x="40" y="50" width="150" height="110" rx="6" fill="#fff" stroke="#0e7490" stroke-width="1.3" stroke-dasharray="6 4"/>
+<circle cx="70" cy="80" r="5" fill="#6b7280"/>
+<circle cx="110" cy="95" r="5" fill="#6b7280"/>
+<circle cx="150" cy="85" r="5" fill="#6b7280"/>
+<circle cx="90" cy="135" r="5" fill="#6b7280"/>
+<circle cx="140" cy="140" r="5" fill="#6b7280"/>
+<text x="115" y="180" font-size="11" font-weight="400" fill="#5b6472" text-anchor="middle">5 points in one 10 cm cell</text>
+<path d="M200,105 L250,105" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<circle cx="280" cy="105" r="8" fill="#15803d"/>
+<text x="280" y="180" font-size="11" font-weight="400" fill="#5b6472" text-anchor="middle">1 pooled point</text>
+<rect x="380" y="60" width="110" height="56" rx="6" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.3"/>
+<text x="435" y="82" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="middle">24 949 pts</text>
+<text x="435" y="102" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">0.05 m cells · 32 ch</text>
+<path d="M490,88 L500,88" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="495" y="80" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">×2</text>
+<rect x="502" y="60" width="110" height="56" rx="6" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.3"/>
+<text x="557" y="82" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="middle">2 009 pts</text>
+<text x="557" y="102" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">0.10 m cells · 64 ch</text>
+<path d="M612,88 L622,88" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="617" y="80" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">×2</text>
+<rect x="624" y="60" width="110" height="56" rx="6" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.3"/>
+<text x="679" y="82" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="middle">501 pts</text>
+<text x="679" y="102" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">0.20 m cells · 128 ch</text>
+<path d="M734,88 L744,88" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="739" y="80" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">×2</text>
+<rect x="746" y="60" width="110" height="56" rx="6" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.3"/>
+<text x="801" y="82" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="middle">116 pts</text>
+<text x="801" y="102" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">0.40 m cells · 256 ch</text>
+<path d="M856,88 L866,88" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="861" y="80" font-size="9.5" font-weight="400" fill="#5b6472" text-anchor="middle">×2</text>
+<rect x="868" y="60" width="110" height="56" rx="6" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.3"/>
+<text x="923" y="82" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="middle">29 pts</text>
+<text x="923" y="102" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">0.80 m cells · 512 ch</text>
+<text x="690" y="150" font-size="11.5" font-weight="400" fill="#1f2430" text-anchor="middle">the car: 24 949 points become 29 cells after four poolings; a 64-point patch at the last stage covers the whole object</text>
+<text x="690" y="176" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle">BatchNorm lives here (paper Table 17), LayerNorm lives in the blocks</text>
+<text x="500.0" y="228" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-style="italic">the LLM has no counterpart: GPT keeps (batch, tokens, 768) through all 12 blocks</text>
+</svg>

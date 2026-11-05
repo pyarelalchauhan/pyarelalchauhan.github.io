@@ -1,0 +1,157 @@
+<svg viewBox="0 0 1000 380" width="1000" height="380" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1000" height="380" fill="#ffffff"/>
+<text x="30" y="26" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="start">three points of patch 150:  x⁽ⁱ⁾ = [x y z intensity] (centred on the patch)   →  q, k, v  with W_q, W_k, W_v  [4, 2]</text>
+<text x="40" y="58" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">point 6578   xyz = (0.10, 0.96, 0.98)</text>
+<rect x="40" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="65.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.01</text>
+<rect x="90" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="115.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.10</text>
+<rect x="140" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="165.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.12</text>
+<rect x="190" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="215.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.31</text>
+<text x="248" y="87" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">x⁽¹⁾  [4]</text>
+<line x1="140" y1="96" x2="140" y2="112" stroke="#5b6472" stroke-width="1.2"/>
+<line x1="70" y1="112" x2="210" y2="112" stroke="#5b6472" stroke-width="1.2"/>
+<path d="M70,112 L70,130" fill="none" stroke="#5b6472" stroke-width="1" marker-end="url(#ah)"/>
+<text x="70" y="146" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">@ W_q</text>
+<rect x="40" y="152" width="30" height="26" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="55.0" y="169.5" font-size="10.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.03</text>
+<rect x="70" y="152" width="30" height="26" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="85.0" y="169.5" font-size="10.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.18</text>
+<text x="70" y="194" font-size="11" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">q⁽¹⁾</text>
+<path d="M140,112 L140,130" fill="none" stroke="#5b6472" stroke-width="1" marker-end="url(#ah)"/>
+<text x="140" y="146" font-size="10.5" font-weight="400" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">@ W_k</text>
+<rect x="110" y="152" width="30" height="26" rx="3" fill="#dff1f5" stroke="#0e7490" stroke-width="1.2"/>
+<text x="125.0" y="169.5" font-size="10.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.09</text>
+<rect x="140" y="152" width="30" height="26" rx="3" fill="#dff1f5" stroke="#0e7490" stroke-width="1.2"/>
+<text x="155.0" y="169.5" font-size="10.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.08</text>
+<text x="140" y="194" font-size="11" font-weight="400" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">k⁽¹⁾</text>
+<path d="M210,112 L210,130" fill="none" stroke="#5b6472" stroke-width="1" marker-end="url(#ah)"/>
+<text x="210" y="146" font-size="10.5" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">@ W_v</text>
+<rect x="180" y="152" width="30" height="26" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="195.0" y="169.5" font-size="10.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.25</text>
+<rect x="210" y="152" width="30" height="26" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="225.0" y="169.5" font-size="10.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.25</text>
+<text x="210" y="194" font-size="11" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">v⁽¹⁾</text>
+<text x="360" y="58" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">point 7554   xyz = (0.13, 0.96, 0.97)</text>
+<rect x="360" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="385.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.04</text>
+<rect x="410" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="435.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.11</text>
+<rect x="460" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="485.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.11</text>
+<rect x="510" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="535.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.76</text>
+<text x="568" y="87" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">x⁽²⁾  [4]</text>
+<line x1="460" y1="96" x2="460" y2="112" stroke="#5b6472" stroke-width="1.2"/>
+<line x1="390" y1="112" x2="530" y2="112" stroke="#5b6472" stroke-width="1.2"/>
+<path d="M390,112 L390,130" fill="none" stroke="#5b6472" stroke-width="1" marker-end="url(#ah)"/>
+<text x="390" y="146" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">@ W_q</text>
+<rect x="360" y="152" width="30" height="26" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="375.0" y="169.5" font-size="10.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.13</text>
+<rect x="390" y="152" width="30" height="26" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="405.0" y="169.5" font-size="10.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.46</text>
+<text x="390" y="194" font-size="11" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">q⁽²⁾</text>
+<path d="M460,112 L460,130" fill="none" stroke="#5b6472" stroke-width="1" marker-end="url(#ah)"/>
+<text x="460" y="146" font-size="10.5" font-weight="400" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">@ W_k</text>
+<rect x="430" y="152" width="30" height="26" rx="3" fill="#dff1f5" stroke="#0e7490" stroke-width="1.2"/>
+<text x="445.0" y="169.5" font-size="10.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.29</text>
+<rect x="460" y="152" width="30" height="26" rx="3" fill="#dff1f5" stroke="#0e7490" stroke-width="1.2"/>
+<text x="475.0" y="169.5" font-size="10.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.27</text>
+<text x="460" y="194" font-size="11" font-weight="400" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">k⁽²⁾</text>
+<path d="M530,112 L530,130" fill="none" stroke="#5b6472" stroke-width="1" marker-end="url(#ah)"/>
+<text x="530" y="146" font-size="10.5" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">@ W_v</text>
+<rect x="500" y="152" width="30" height="26" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="515.0" y="169.5" font-size="10.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.60</text>
+<rect x="530" y="152" width="30" height="26" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="545.0" y="169.5" font-size="10.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.57</text>
+<text x="530" y="194" font-size="11" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">v⁽²⁾</text>
+<text x="680" y="58" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">point 7561   xyz = (0.12, 0.96, 0.98)</text>
+<rect x="680" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="705.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.03</text>
+<rect x="730" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="755.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">−0.10</text>
+<rect x="780" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="805.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.12</text>
+<rect x="830" y="68" width="50" height="28" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="855.0" y="86.5" font-size="11" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.66</text>
+<text x="888" y="87" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">x⁽³⁾  [4]</text>
+<line x1="780" y1="96" x2="780" y2="112" stroke="#5b6472" stroke-width="1.2"/>
+<line x1="710" y1="112" x2="850" y2="112" stroke="#5b6472" stroke-width="1.2"/>
+<path d="M710,112 L710,130" fill="none" stroke="#5b6472" stroke-width="1" marker-end="url(#ah)"/>
+<text x="710" y="146" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">@ W_q</text>
+<rect x="680" y="152" width="30" height="26" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="695.0" y="169.5" font-size="10.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.11</text>
+<rect x="710" y="152" width="30" height="26" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="725.0" y="169.5" font-size="10.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.41</text>
+<text x="710" y="194" font-size="11" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">q⁽³⁾</text>
+<path d="M780,112 L780,130" fill="none" stroke="#5b6472" stroke-width="1" marker-end="url(#ah)"/>
+<text x="780" y="146" font-size="10.5" font-weight="400" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">@ W_k</text>
+<rect x="750" y="152" width="30" height="26" rx="3" fill="#dff1f5" stroke="#0e7490" stroke-width="1.2"/>
+<text x="765.0" y="169.5" font-size="10.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.25</text>
+<rect x="780" y="152" width="30" height="26" rx="3" fill="#dff1f5" stroke="#0e7490" stroke-width="1.2"/>
+<text x="795.0" y="169.5" font-size="10.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.23</text>
+<text x="780" y="194" font-size="11" font-weight="400" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">k⁽³⁾</text>
+<path d="M850,112 L850,130" fill="none" stroke="#5b6472" stroke-width="1" marker-end="url(#ah)"/>
+<text x="850" y="146" font-size="10.5" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">@ W_v</text>
+<rect x="820" y="152" width="30" height="26" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="835.0" y="169.5" font-size="10.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.53</text>
+<rect x="850" y="152" width="30" height="26" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="865.0" y="169.5" font-size="10.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.50</text>
+<text x="850" y="194" font-size="11" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">v⁽³⁾</text>
+<text x="30" y="236" font-size="12" font-weight="700" fill="#1f2430" text-anchor="start">the three projection matrices (seed 7, shared by every point of every patch):</text>
+<text x="110" y="258" font-size="11" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">W_q  [4, 2]</text>
+<rect x="60" y="264" width="50" height="18" rx="2" fill="#fff" stroke="#1f2430" stroke-width="1"/>
+<text x="85.0" y="277.5" font-size="9.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.53</text>
+<rect x="110" y="264" width="50" height="18" rx="2" fill="#fff" stroke="#1f2430" stroke-width="1"/>
+<text x="135.0" y="277.5" font-size="9.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.20</text>
+<rect x="60" y="282" width="50" height="18" rx="2" fill="#fff" stroke="#1f2430" stroke-width="1"/>
+<text x="85.0" y="295.5" font-size="9.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.66</text>
+<rect x="110" y="282" width="50" height="18" rx="2" fill="#fff" stroke="#1f2430" stroke-width="1"/>
+<text x="135.0" y="295.5" font-size="9.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.66</text>
+<rect x="60" y="300" width="50" height="18" rx="2" fill="#fff" stroke="#1f2430" stroke-width="1"/>
+<text x="85.0" y="313.5" font-size="9.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.23</text>
+<rect x="110" y="300" width="50" height="18" rx="2" fill="#fff" stroke="#1f2430" stroke-width="1"/>
+<text x="135.0" y="313.5" font-size="9.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.43</text>
+<rect x="60" y="318" width="50" height="18" rx="2" fill="#fff" stroke="#1f2430" stroke-width="1"/>
+<text x="85.0" y="331.5" font-size="9.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.21</text>
+<rect x="110" y="318" width="50" height="18" rx="2" fill="#fff" stroke="#1f2430" stroke-width="1"/>
+<text x="135.0" y="331.5" font-size="9.5" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.63</text>
+<text x="410" y="258" font-size="11" font-weight="400" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">W_k  [4, 2]</text>
+<rect x="360" y="264" width="50" height="18" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="385.0" y="277.5" font-size="9.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.37</text>
+<rect x="410" y="264" width="50" height="18" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="435.0" y="277.5" font-size="9.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.85</text>
+<rect x="360" y="282" width="50" height="18" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="385.0" y="295.5" font-size="9.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.85</text>
+<rect x="410" y="282" width="50" height="18" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="435.0" y="295.5" font-size="9.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.55</text>
+<rect x="360" y="300" width="50" height="18" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="385.0" y="313.5" font-size="9.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.29</text>
+<rect x="410" y="300" width="50" height="18" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="435.0" y="313.5" font-size="9.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.21</text>
+<rect x="360" y="318" width="50" height="18" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="385.0" y="331.5" font-size="9.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.45</text>
+<rect x="410" y="318" width="50" height="18" rx="2" fill="#dff1f5" stroke="#0e7490" stroke-width="1"/>
+<text x="435.0" y="331.5" font-size="9.5" font-weight="500" fill="#0e7490" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.36</text>
+<text x="710" y="258" font-size="11" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">W_v  [4, 2]</text>
+<rect x="660" y="264" width="50" height="18" rx="2" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1"/>
+<text x="685.0" y="277.5" font-size="9.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.72</text>
+<rect x="710" y="264" width="50" height="18" rx="2" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1"/>
+<text x="735.0" y="277.5" font-size="9.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.07</text>
+<rect x="660" y="282" width="50" height="18" rx="2" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1"/>
+<text x="685.0" y="295.5" font-size="9.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.97</text>
+<rect x="710" y="282" width="50" height="18" rx="2" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1"/>
+<text x="735.0" y="295.5" font-size="9.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.11</text>
+<rect x="660" y="300" width="50" height="18" rx="2" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1"/>
+<text x="685.0" y="313.5" font-size="9.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.88</text>
+<rect x="710" y="300" width="50" height="18" rx="2" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1"/>
+<text x="735.0" y="313.5" font-size="9.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.41</text>
+<rect x="660" y="318" width="50" height="18" rx="2" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1"/>
+<text x="685.0" y="331.5" font-size="9.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.76</text>
+<rect x="710" y="318" width="50" height="18" rx="2" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1"/>
+<text x="735.0" y="331.5" font-size="9.5" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.69</text>
+<text x="500.0" y="366" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle">exactly Figure 3.14 with points instead of words: the input differs, the projections are the same three matrix multiplications</text>
+</svg>

@@ -522,6 +522,30 @@ export const experience: Experience[] = [
   },
 ];
 
+export interface LectureLink {
+  label: string;
+  href: string;
+}
+
+export interface LecturePart {
+  label: string;
+  title: string;
+  links: LectureLink[];
+}
+
+// A lecture (or lecture series) published on the site. The pages themselves are static
+// HTML under public/teaching/, copied in by scripts/teaching/build-*.sh.
+export interface Lecture {
+  course: string;
+  title: string;
+  when: string;
+  summary: string;
+  url: string;
+  parts: LecturePart[];
+}
+
+const dse411 = "/teaching/dse411";
+
 export const teaching = {
   role: "Teaching Assistant, IISER Bhopal",
   courses: [
@@ -529,8 +553,40 @@ export const teaching = {
     { name: "Spatial Data Science (DSE416)" },
     { name: "Accelerated Applied AI" },
     { name: "Applied Optimization" },
-    { name: "3D Deep Learning and Applications" },
+    { name: "3D Deep Learning and Applications (DSE411)", url: `${dse411}/` },
   ] as { name: string; url?: string }[],
+  lectures: [
+    {
+      course: "DSE411 · 3D Deep Learning and Applications, IISER Bhopal",
+      title: "Point Transformers",
+      when: "Oct 2026",
+      summary:
+        "Two lectures for the supervised-learning module. Lecture 1 reads Point Transformer V3 from the ground up; Lecture 2 reads six later papers (LitePT, Superpoint Transformer, EZ-SP, Sonata, Concerto, Utonia) as changes to it, with PointROPE in depth. The slides run in the browser, and each ▷ link on a slide opens a step-by-step animation or an interactive lesson that puts the GPT transformer next to PTv3.",
+      url: `${dse411}/`,
+      parts: [
+        {
+          label: "Lecture 1",
+          title: "Point Transformer V3: simpler, faster, stronger",
+          links: [
+            { label: "Slides", href: `${dse411}/Lectures/Supervise_Learning/PTv3_lecture1_slides.html` },
+            { label: "Paper explainer", href: `${dse411}/Lectures/Supervise_Learning/PTv3_explainer.html` },
+          ],
+        },
+        {
+          label: "Lecture 2",
+          title: "After PTv3: LitePT, superpoints, self-supervision",
+          links: [
+            { label: "Slides", href: `${dse411}/Lectures/Supervise_Learning/PTv3_lecture2_slides.html` },
+          ],
+        },
+        {
+          label: "Lessons",
+          title: "Transformer ↔ Point Transformer: five lessons and seven animations",
+          links: [{ label: "Open", href: `${dse411}/concepts/index.html` }],
+        },
+      ],
+    },
+  ] as Lecture[],
   workshops: [
     "Led the two-day workshop “3D Modeling: Exploring LiDAR and Point Cloud Data for the Future,” IISER Bhopal (Oct 2024).",
   ],

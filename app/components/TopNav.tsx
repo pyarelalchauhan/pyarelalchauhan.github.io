@@ -14,6 +14,7 @@ const links = [
   { href: "/#publications", id: "publications", label: "Publications" },
   { href: "/#code", id: "code", label: "Code" },
   { href: "/#experience", id: "experience", label: "Experience" },
+  { href: "/#teaching", id: "teaching", label: "Teaching" },
   { href: "/#venture", id: "venture", label: "Venture" },
   { href: "/blog", id: null, label: "Blog" },
   { href: "/#contact", id: "contact", label: "Contact" },

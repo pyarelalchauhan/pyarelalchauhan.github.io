@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Lesson 02 · Embedding and position</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="assets/tutorial.css">
+<script src="assets/common.js"></script>
+
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Lessons">
+  <a href="index.html">Map</a><span class="sep">·</span>
+  <a href="01_tokenization.html">01 Tokens</a>
+  <a href="02_embedding.html">02 Embedding &amp; position</a>
+  <a href="03_attention.html">03 Attention</a>
+  <a href="04_mask_interaction.html">04 Mask &amp; interaction</a>
+  <a href="05_block_model.html">05 Block &amp; model</a><span class="sep">·</span>
+  <a href="FLOW.md">FLOW.md</a>
+  <button class="layout" type="button" id="layoutBtn">Layout: stacked</button>
+  <button class="layout" type="button" id="presentBtn" title="One card per screen · → ← to step · Esc to leave">Present</button>
+</nav>
+
+
+<header class="step-head">
+  <span class="step-badge">Lesson 02 · Embedding and position</span>
+  <h1>An Id Becomes a Vector, and Position Has to Be Added</h1>
+  <p class="lede">Lesson 1 left us with integers. Integers are labels: id 5 is not between id 4 and id 6. The network needs a dense vector per unit that training can shape, and because attention (lesson 3) is blind to order, it also needs to know <em>where</em> each unit sits. The LLM solves both with lookup tables. The point cloud has nothing to look up.</p>
+  <p class="crumbs"><a href="index.html">map</a> · <a href="FLOW.md">flow</a> · code: <code>code/llm/c02_embedding.py</code>, <code>code/pc/c02_embedding.py</code> · book: chapter 2, sections 2.7 and 2.8</p>
+</header>
+
+<div class="figure">
+  <img src="fig/gen/roadmap_02.svg" alt="The five lessons; lesson 02 highlighted">
+  <img src="fig/gen/pipeline_02.svg" alt="Both pipelines; the embedding rows are marked" style="margin-top:0.8rem">
+  <p class="figcap"><b>Where we are.</b> This lesson builds the rows inside the dashed box: ids → vectors, plus position. The question: <em>how does an integer or a point become a vector, and where is position?</em></p>
+</div>
+
+<h2><span class="secno">1</span>The chain of this lesson</h2>
+
+<div class="box term">
+  <span class="box-tag">Definition · embedding (vector per unit)</span>
+  An <span class="term-name">embedding</span> is the dense vector the model uses in place of a unit. For an id it is a row of a trainable matrix of shape (vocab_size, emb_dim): <code>nn.Embedding</code> returns row <em>id</em>, which is the same as one-hot × matrix. For a point, whose features are already numbers, it is a small linear map from (x, y, z, intensity) to 32 channels.
+  <p class="whyline"><b>Why we need it:</b> every later layer adds, multiplies and compares vectors, so similar units must be able to <em>become</em> similar vectors. An id cannot; a trained row can (book Figure 2.3 shows "cat" and "dog" ending up close). Four raw coordinates cannot either: they have no channels for the network to write features into.</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <img src="fig/book/ch02_2.2_converting_raw_embedding_example.png" alt="Book Figure 2.2: an embedding model converts raw input into a vector representation">
+      <p>A 6-row table with 3 dimensions, seed 123, and the lookup of ids [2, 3, 5, 1]:</p>
+      <pre class="out">embedding table (6 ids x 3 dims):
+Parameter containing:
+tensor([[ 0.3374, -0.1778, -0.1690],
+        [ 0.9178,  1.5810,  1.3010],
+        [ 1.2753, -0.2010, -0.1606],
+        [-0.4015,  0.9666, -1.1481],
+        [-1.1589,  0.3255, -0.6315],
+        [-2.8400, -0.7849, -1.4096]], requires_grad=True)
+lookup of ids [2, 3, 5, 1]:
+tensor([[ 1.2753, -0.2010, -0.1606],
+        [-0.4015,  0.9666, -1.1481],
+        [-2.8400, -0.7849, -1.4096],
+        [ 0.9178,  1.5810,  1.3010]], grad_fn=&lt;EmbeddingBackward0&gt;)</pre>
+      <div class="pyref">⚙ <code>nn.Embedding(6, 3)(torch.tensor([2, 3, 5, 1]))</code> · <code>c02_embedding.py</code> § tiny</div>
+      <details class="more"><summary>code</summary><pre><code>vocab_size, output_dim = 6, 3
+torch.manual_seed(123)
+embedding_layer = nn.Embedding(vocab_size, output_dim)
+print(&quot;embedding table (6 ids x 3 dims):&quot;)
+print(embedding_layer.weight)
+input_ids = torch.tensor([2, 3, 5, 1])
+print(&quot;lookup of ids [2, 3, 5, 1]:&quot;)
+print(embedding_layer(input_ids))</code></pre></details>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <img src="fig/gen/pc_embed.svg" alt="One real point's four features multiplied by the first four rows of the embedding weight plus bias, giving its first four channels">
+      <pre class="out">input features: (2500, 4)  = (points, [x, y, z, intensity])
+embedded       : (2500, 32)  = (points, channels)
+no nn.Embedding(table) here: the input is continuous, there is nothing to look up</pre>
+      <div class="pyref">⚙ <code>nn.Linear(4, 32)(feats)</code> · <code>c02_embedding.py</code> § embed (the paper uses a small sparse-conv stem for the same job)</div>
+      <details class="more"><summary>code</summary><pre><code>coords, intensity = load_car(n_sub=2500, seed=0)
+feats = torch.tensor(np.c_[coords, intensity / intensity.max()], dtype=torch.float32)   # (N, 4): x y z intensity
+print(&quot;input features:&quot;, tuple(feats.shape), &quot; = (points, [x, y, z, intensity])&quot;)
+embedding = nn.Linear(4, 32)          # PTv3 embeds with a small conv/linear stem to 32 channels
+x = embedding(feats)
+print(&quot;embedded       :&quot;, tuple(x.shape), &quot; = (points, channels)&quot;)
+print(&quot;no nn.Embedding(table) here: the input is continuous, there is nothing to look up&quot;)</code></pre></details>
+    </div>
+  </div>
+</div>
+<p class="bridge">↓ the same lookup for the same id, wherever it appears — the embedding does not know where it is</p>
+
+<div class="box term">
+  <span class="box-tag">Definition · order blindness</span>
+  Both embeddings are <span class="term-name">applied per unit</span>: permute the units and the output rows are permuted the same way, nothing else changes. The vector of "the" at position 0 equals the vector of "the" at position 2; the vector of a point does not depend on which patch it will land in.
+  <p class="whyline"><b>Why we need it:</b> this is not a defect to fix here, it is the fact that forces the next card. Attention (lesson 3) is order-blind as well, so if position is not put into the vectors now, nothing downstream will ever know it.</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <pre class="out">embed([5,1,3]) rows == embed([3,5,1]) rows, just permuted: True
+-&gt; the embedding alone carries no information about WHERE a token sits</pre>
+      <div class="pyref">⚙ <code>torch.equal(emb(ids)[[2,0,1]], emb(ids[[2,0,1]]))</code> · <code>c02_embedding.py</code> § order</div>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <pre class="out">embed(points[perm]) == embed(points)[perm]: True
+-&gt; like the token table, the point embedding is blind to order; and here there is no position table to add</pre>
+      <div class="pyref">⚙ <code>torch.allclose(embedding(feats[perm]), embedding(feats)[perm])</code> · <code>c02_embedding.py</code> § order</div>
+    </div>
+  </div>
+</div>
+<p class="bridge">↓ so position must be added — and here the two sides part ways</p>
+
+<div class="box term">
+  <span class="box-tag">Definition · position (absolute table · relative conv)</span>
+  <span class="term-name">Absolute position embedding</span>: a second table of shape (context_length, emb_dim); row <em>t</em> is added to whatever token sits at position <em>t</em>. <span class="term-name">xCPE</span> (PTv3): before every attention, run one sparse 3×3×3 convolution over the occupied cells and add the result back, <code>x ← x + SparseConv(x)</code>. Each kernel weight belongs to one <em>relative</em> offset, so the output encodes "what sits at which offset around me".
+  <p class="whyline"><b>Why we need it:</b> the LLM has a fixed, integer position axis, so a table works and costs one addition per token. The point cloud has neither a fixed length nor integer positions, and a table indexed by cell would need about 10<sup>7</sup> rows for one room and never see most of them. What attention actually needs is <em>relative</em> geometry; a convolution supplies it in one pass. PTv1/PTv2 computed it per attended pair instead, which cost PTv2 26 % of its forward time.</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <img src="fig/book/ch03_3.0.png" alt="Book Figure 3.0: token ids become token embeddings, positional embeddings are added, the sum is the input embedding">
+      <pre class="out">Token IDs:
+ tensor([[   40,   367,  2885,  1464],
+        [ 1807,  3619,   402,   271],
+        [10899,  2138,   257,  7026],
+        [15632,   438,  2016,   257],
+        [  922,  5891,  1576,   438],
+        [  568,   340,   373,   645],
+        [ 1049,  5975,   284,   502],
+        [  284,  3285,   326,    11]])
+Inputs shape: torch.Size([8, 4])
+token_embeddings.shape: torch.Size([8, 4, 256])
+pos_embeddings.shape: torch.Size([4, 256])  (one vector per POSITION 0..3, shared by every sequence)
+input_embeddings.shape: torch.Size([8, 4, 256])</pre>
+      <pre class="out">same token id 464 at positions 0 and 2:
+  token vectors equal?       True
+  input vectors equal?       False
+  their difference is exactly pos[2]-pos[0]: True
+context_length = 1024 -&gt; the position table has 1024 rows; a 1025th token has no row</pre>
+      <div class="pyref">⚙ <code>tok_emb(ids) + pos_emb(torch.arange(T))</code> · <code>c02_embedding.py</code> § gpt2, § position</div>
+      <details class="more"><summary>code</summary><pre><code>with open(VERDICT, &quot;r&quot;, encoding=&quot;utf-8&quot;) as f:
+    raw_text = f.read()
+vocab_size, output_dim, max_length = 50257, 256, 4
+token_embedding_layer = nn.Embedding(vocab_size, output_dim)
+dataloader = create_dataloader_v1(raw_text, batch_size=8, max_length=max_length, stride=max_length, shuffle=False)
+inputs, targets = next(iter(dataloader))
+print(&quot;Token IDs:\n&quot;, inputs)
+print(&quot;Inputs shape:&quot;, inputs.shape)
+token_embeddings = token_embedding_layer(inputs)
+print(&quot;token_embeddings.shape:&quot;, token_embeddings.shape)
+pos_embedding_layer = nn.Embedding(max_length, output_dim)
+pos_embeddings = pos_embedding_layer(torch.arange(max_length))
+print(&quot;pos_embeddings.shape:&quot;, pos_embeddings.shape, &quot; (one vector per POSITION 0..3, shared by every sequence)&quot;)
+input_embeddings = token_embeddings + pos_embeddings
+print(&quot;input_embeddings.shape:&quot;, input_embeddings.shape)</code></pre></details>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <pre class="out">why not an absolute position table?
+  points per scene: 2500 here, up to ~10^6 in a building -&gt; no fixed &#x27;context length&#x27;
+  coordinates are continuous: x in [0, 1.64] m; at 2 cm there are 82 x-cells alone
+  a table indexed by (x,y,z) cell would have ~10^7 rows for a room and never see most of them</pre>
+      <img src="fig/gen/pc_xcpe.svg" alt="The 3 by 3 by 3 stencil of xCPE drawn as three slices; occupied neighbours contribute their feature through the weight of their offset, empty cells are skipped">
+      <pre class="out">grid 0.2 m: 356 occupied cells; a 3x3x3 kernel finds on average 11.6 of 27 neighbours (the rest are empty space)
+output: (356, 32) -&gt; one &#x27;position-aware&#x27; vector per cell, added back to the features (x &lt;- x + conv(x))</pre>
+      <pre class="out">translate the entire scene by (3, 5, 1) cells -&gt; conv output unchanged: True
+-&gt; the conv encodes RELATIVE position (which neighbour sits at which offset), never absolute coordinates
+   that is exactly what attention lacks, and it costs one pass over the voxels, not one pass per pair</pre>
+      <div class="pyref">⚙ toy: <code>out[i] += cell_feat[j] @ W[offset]</code> over the occupied neighbours j · <code>c02_embedding.py</code> § xcpe_toy, § relative (the real layer is <code>spconv.SubMConv3d</code>)</div>
+      <details class="more"><summary>code</summary><pre><code>GRID = 0.20
+cells = quantize_to_grid(coords, GRID)
+cell_key = {tuple(c): i for i, c in enumerate(np.unique(cells, axis=0))}
+owner = np.array([cell_key[tuple(c)] for c in cells])
+n_cells = len(cell_key)
+# pool point features into cells (mean), as the sparse conv sees one feature per occupied voxel
+cell_feat = torch.zeros(n_cells, 32).index_add_(0, torch.as_tensor(owner), x) / torch.bincount(torch.as_tensor(owner), minlength=n_cells)[:, None]
+offsets = [(dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)]
+W = nn.Parameter(torch.randn(27, 32, 32) * 0.05)       # one weight matrix per RELATIVE offset
+def sparse_conv(cell_feat, cell_key):
+    out = torch.zeros_like(cell_feat); found = 0
+    for key, i in cell_key.items():
+        for o, off in enumerate(offsets):
+            j = cell_key.get((key[0] + off[0], key[1] + off[1], key[2] + off[2]))
+            if j is not None:
+                out[i] += cell_feat[j] @ W[o]; found += 1
+    return out, found / len(cell_key)
+y, avg_nb = sparse_conv(cell_feat, cell_key)
+print(f&quot;grid {GRID} m: {n_cells} occupied cells; a 3x3x3 kernel finds on average {avg_nb:.1f} of 27 neighbours (the rest are empty space)&quot;)
+print(&quot;output:&quot;, tuple(y.shape), &quot;-&gt; one &#x27;position-aware&#x27; vector per cell, added back to the features (x &lt;- x + conv(x))&quot;)</code></pre></details>
+    </div>
+  </div>
+</div>
+<p class="bridge">↓ every unit is now a vector that knows its position — lesson 3 lets the vectors look at each other</p>
+
+<h2 id="try"><span class="secno">2</span>Try it</h2>
+<div class="viz"><h4>LLM · a lookup, then an addition</h4>
+  <label class="l">Token ids (hover to pick a row)</label>
+  <div class="chips" id="idChips" style="margin:0.4rem 0"></div>
+  <table class="emb-table" id="embTable"></table>
+  <div class="readout" id="embRead" style="margin-top:0.5rem"></div>
+  <label class="l" style="margin-top:0.6rem">Add the position row (illustrative numbers)</label>
+  <div class="readout" id="posRead"></div>
+  <p class="figcap">The table is the real 6 × 3 embedding from the output above (seed 123). The same token at positions 0 and 2 gets two input vectors that differ by exactly pos[2] − pos[0].</p>
+</div>
+
+<h2><span class="secno">3</span>What this lesson established</h2>
+<ul>
+  <li>An embedding is a lookup for ids and a linear map for continuous features; both are blind to order.</li>
+  <li>GPT-2 adds an absolute position table with 1 024 rows, which is also why it cannot read a 1 025-token prompt.</li>
+  <li>PTv3 adds relative position with one sparse convolution before each attention (xCPE); the toy shows it is translation-invariant and touches only the occupied neighbours (about 12 of 27 on the car).</li>
+</ul>
+<div class="quiz">
+  <details><summary>Why can GPT-2 not read a 1 025-token prompt?</summary><p>Its absolute position embedding has 1 024 rows; position 1 024 has no vector to add. Relative schemes (RoPE, ALiBi) remove this limit.</p></details>
+  <details><summary>The point embedding already contains x, y, z. Why add position again with xCPE?</summary><p>Attention compares projected features of pairs; it has no notion of "offset between i and j" unless the features encode it. The conv mixes each cell with its specific neighbours by offset, so after it a point's feature knows its local arrangement, and only the relative part.</p></details>
+  <details><summary>Why is xCPE cheaper than PTv1's relative encoding?</summary><p>PTv1 evaluates an MLP for every (i, j) pair inside every neighbourhood: cost grows with pairs. The conv touches each occupied cell once with at most 27 neighbours: cost grows with points.</p></details>
+</div>
+
+<nav class="stepnav">
+  <a href="01_tokenization.html">← Lesson 01 · Tokens</a>
+  <a href="03_attention.html">Next: Lesson 03 · Attention →</a>
+</nav>
+</div>
+
+<script>
+(function () {
+  const D = {"table": [[0.33739998936653137, -0.1777999997138977, -0.16899999976158142], [0.9178000092506409, 1.5809999704360962, 1.3009999990463257], [1.2753000259399414, -0.20100000500679016, -0.16060000658035278], [-0.40149998664855957, 0.9666000008583069, -1.1481000185012817], [-1.1589000225067139, 0.3255000114440918, -0.6315000057220459], [-2.8399999141693115, -0.7849000096321106, -1.409600019454956]], "ids": [2, 3, 5, 1]};
+  const table = document.getElementById('embTable'), chips = document.getElementById('idChips'), read = document.getElementById('embRead'), posRead = document.getElementById('posRead');
+  const POS = [[0.10, -0.20, 0.05], [-0.30, 0.15, 0.25], [0.20, 0.40, -0.10], [0.05, -0.05, 0.30]];
+  table.innerHTML = '<tr><th>id</th><th>dim 0</th><th>dim 1</th><th>dim 2</th></tr>' + D.table.map((r, i) => `<tr data-id="${i}"><td>${i}</td>${r.map(v => `<td>${v.toFixed(4)}</td>`).join('')}</tr>`).join('');
+  let sel = 0;
+  function render() {
+    chips.innerHTML = '';
+    D.ids.forEach((id, t) => { const c = document.createElement('button'); c.type = 'button'; c.className = 'chip' + (t === sel ? ' special' : ''); c.innerHTML = `<span>id ${id}</span><small>position ${t}</small>`; c.addEventListener('mouseenter', () => { sel = t; render(); }); chips.appendChild(c); });
+    const id = D.ids[sel]; table.querySelectorAll('tr[data-id]').forEach(tr => tr.classList.toggle('hi', Number(tr.dataset.id) === id));
+    const row = D.table[id]; read.textContent = `tok_emb[${id}] = [${row.map(v => v.toFixed(4)).join(', ')}]   <- row ${id} of the table, copied`;
+    const p = POS[sel]; const s = row.map((v, k) => v + p[k]);
+    posRead.textContent = `pos_emb[${sel}] = [${p.map(v => v.toFixed(4)).join(', ')}]\ninput[${sel}]   = tok_emb[${id}] + pos_emb[${sel}] = [${s.map(v => v.toFixed(4)).join(', ')}]`;
+  }
+  render();
+})();
+</script>
+</body>
+</html>

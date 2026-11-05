@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shift Order, step by step</title>
+<link rel="stylesheet" href="assets/tutorial.css">
+<style>
+  .wrap { max-width: 1180px; }
+  .step-head { margin-bottom: 0.8rem; }
+  .story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+  @media (max-width: 900px) { .story { grid-template-columns: 1fr; } }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; }
+  .stage svg { width: 100%; height: auto; display: block; max-height: calc(100vh - 300px); min-height: 300px; }
+  .stage .hint { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 0.2rem; }
+  .steps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.8rem; }
+  .steps button { font: inherit; font-size: 0.86rem; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; }
+  .steps button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .steps button.done { color: var(--ink); border-color: var(--accent); }
+  .caption { background: var(--card); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 0.7rem 1rem; font-size: 1rem; line-height: 1.5; }
+  .caption .n { display: block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin: 0.6rem 0; }
+  .ctrl .big { font-size: 1rem; padding: 0.45rem 1.1rem; }
+  .ctrl .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .ctrl .tick { font-size: 0.85rem; color: var(--muted); }
+  .work { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 1rem 0.6rem; font-size: 0.95rem; }
+  .work .lab { font: 700 0.72rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0.5rem 0 0.3rem; display: block; }
+  .work .lab:first-child { margin-top: 0.1rem; }
+  .work .quiet { color: var(--muted); font-size: 0.86rem; }
+  .layers { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .layer { border: 2px solid var(--line); border-radius: 8px; padding: 0.15rem 0.55rem; font-size: 0.85rem; color: var(--muted); background: #fff; }
+  .layer b { color: var(--ink); }
+  .layer.on { border-color: #d97706; background: #fff3c4; color: var(--ink); font-weight: 600; }
+  .layer.done { border-color: var(--accent); color: var(--ink); }
+  .strip { display: grid; gap: 3px; }
+  .prow { display: flex; align-items: center; gap: 4px; }
+  .prow .pl { width: 4.2rem; font-size: 0.75rem; color: var(--muted); }
+  .prow.off { opacity: 0.28; }
+  .chip { width: 1.1rem; height: 1.1rem; border-radius: 50%; display: inline-grid; place-items: center; font: 800 0.7rem/1 -apple-system, sans-serif; color: #fff; }
+  .chip.knew { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1f2430; }
+  .chip.new { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #d97706; animation: pop .45s ease-out; }
+  @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.2); opacity: 1; } 100% { transform: none; } }
+  svg .pop { animation: pop .45s ease-out; transform-box: fill-box; transform-origin: center; }
+  table.reach { border-collapse: collapse; font-size: 0.88rem; width: 100%; }
+  table.reach th, table.reach td { padding: 0.1rem 0.35rem; border-bottom: 1px solid var(--line); text-align: center; }
+  table.reach th:first-child, table.reach td:first-child { text-align: left; }
+  table.reach th { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+  table.reach td.now { background: #fff3c4; font-weight: 700; }
+  table.reach td.blank { color: #c9ccd1; }
+  .best { font-weight: 800; color: var(--accent); }
+  .key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; font-size: 0.75rem; color: var(--muted); margin-top: 0.4rem; }
+  .key span { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .ring { width: 0.9rem; height: 0.9rem; border-radius: 50%; display: inline-block; background: #9aa1ab; }
+  .ring.k { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #1f2430; } .ring.n { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #d97706; }
+  kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Lessons">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture1_slides.html#p=28">← slide 28</a><span class="sep">·</span>
+  <a href="index.html">Map</a>
+  <a href="try/04.html">The same on the real car (lesson 04)</a>
+</nav>
+
+<header class="step-head">
+  <span class="step-badge">Slide 28 · Patch interaction</span>
+  <h1>Shift Order: New Companions in Every Layer</h1>
+  <p class="lede">Follow point P through four layers. <b>Next</b> or <kbd>→</kbd> to step; <b>click a point</b> to follow it instead.</p>
+</header>
+
+<div class="steps" id="steps">
+  <button type="button" data-s="1">1 · Fixed patches</button>
+  <button type="button" data-s="2">2 · Four cuts</button>
+  <button type="button" data-s="3">3 · Shift Order</button>
+  <button type="button" data-s="4">4 · Compare</button>
+  <button type="button" data-s="5">5 · Shuffle Order</button>
+</div>
+
+<div class="story">
+  <div class="stage">
+    <svg id="board" viewBox="0 0 460 460" role="img" aria-label="Points coloured by patch"></svg>
+    <div class="hint" id="hint">click a point to follow it</div>
+  </div>
+  <div>
+    <div class="caption" id="caption"></div>
+    <div class="ctrl">
+      <button class="btn big" type="button" id="back">‹ Back</button>
+      <button class="btn big primary" type="button" id="next">Next ›</button>
+      <button class="btn big" type="button" id="play" hidden>▶ Play the layers</button>
+      <button class="btn big" type="button" id="shuffle" hidden>↻ Shuffle again</button>
+      <span class="tick" id="tick"></span>
+    </div>
+    <div class="work" id="work"></div>
+  </div>
+</div>
+
+<div class="box note" style="margin-top:1.4rem">
+  <span class="box-tag">Why scattered points?</span>
+  On a full regular grid with patch sizes that are powers of two, all four curves cut the space into the same aligned blocks, so Shift Order would not help much. A real scan is irregular: the number of points per region varies, so patch boundaries fall at different places along each curve and the cuts really differ. That is the case shown here, and on the real car in lesson 04 (one point reaches 64, 86, 112, 130 points after 1 to 4 blocks; 64 forever without Shift Order).
+</div>
+
+<nav class="stepnav">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture1_slides.html#p=28">← back to slide 28</a>
+  <a href="try/04.html">Next: the same on the real car (lesson 04) →</a>
+</nav>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ---- data: 48 scattered points on a 16 x 16 grid, patches of 8 -----------------------
+  const n = 16, BITS = 4, NP = 48, PS = 8, NPATCH = NP / PS, SEED = 3, LAYERS = 4;
+  const morton = (x, y) => { let c = 0; for (let i = 0; i < BITS; i++) c |= (((x >> i) & 1) << (2 * i)) | (((y >> i) & 1) << (2 * i + 1)); return c; };
+  const hilbert = (x, y, m) => { let d = 0; for (let s = m >> 1; s > 0; s >>= 1) { const rx = (x & s) > 0 ? 1 : 0, ry = (y & s) > 0 ? 1 : 0; d += s * s * ((3 * rx) ^ ry); if (ry === 0) { if (rx === 1) { x = m - 1 - x; y = m - 1 - y; } const t = x; x = y; y = t; } } return d; };
+  const CODE = { z: (x, y) => morton(x, y), tz: (x, y) => morton(y, x), h: (x, y) => hilbert(x, y, n), th: (x, y) => hilbert(y, x, n) };
+  const NAME = { z: 'Z-order', tz: 'Trans Z', h: 'Hilbert', th: 'Trans Hilbert' }, SHORT = { z: 'Z', tz: 'TZ', h: 'H', th: 'TH' };
+  const CCOL = { z: '#0e7490', tz: '#15803d', h: '#6d28d9', th: '#be123c' };                 // one colour per curve (step 5)
+  const PCOL = ['#0e7490', '#d97706', '#6d28d9', '#15803d', '#be123c', '#2563eb'];            // one colour per patch
+  const SHIFT = ['z', 'tz', 'h', 'th'], FIXED = ['z', 'z', 'z', 'z'];
+  const rng = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const PTS = (() => {      // a loose blob, denser in the middle, like an object in a scan
+    const r = rng(SEED), used = new Set(), pts = [];
+    while (pts.length < NP) { const x = Math.floor(r() * n), y = Math.floor(r() * n), dx = (x - 7.5) / 8, dy = (y - 7.5) / 8; if (r() > 1.15 - (dx * dx + dy * dy)) continue; const k = x + ',' + y; if (used.has(k)) continue; used.add(k); pts.push({ x, y }); }
+    return pts;
+  })();
+  const CUT = {};          // per curve: points in curve order, and the patch of every point
+  for (const c of SHIFT) {
+    const seq = PTS.map((_, i) => i).sort((a, b) => CODE[c](PTS[a].x, PTS[a].y) - CODE[c](PTS[b].x, PTS[b].y));
+    const pid = new Array(NP); seq.forEach((i, r) => { pid[i] = Math.floor(r / PS); });
+    CUT[c] = { seq, pid };
+  }
+  // who knows about P after each layer: a layer shares within every patch that holds someone who knows
+  function spread(P, orders) {
+    const S = [new Set([P])];
+    orders.forEach((c, l) => { const act = new Set([...S[l]].map(i => CUT[c].pid[i])); S.push(new Set(PTS.map((_, i) => i).filter(i => act.has(CUT[c].pid[i])))); });
+    return S;
+  }
+
+  // ---- state ------------------------------------------------------------------------
+  let step = 1, t = 0, P = 25, timer = null, last = null, popShuffle = false;
+  const STAGES = [2, 2, 6, 2];                     // PTv3 encoder: blocks per stage
+  let shuffled = STAGES.map((_, s) => { const r = rng(11 + s), a = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; });
+  const isLayers = () => step === 1 || step === 3;
+  const orders = () => (step === 1 ? FIXED : SHIFT);
+
+  // ---- svg helpers ------------------------------------------------------------------
+  const board = document.getElementById('board'), work = document.getElementById('work'), caption = document.getElementById('caption');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (p || board).appendChild(e); return e; };
+  const txt = (s, a, p) => { const e = el('text', a, p); e.textContent = s; return e; };
+  const halo = { stroke: '#fff', 'stroke-width': 3.5, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+  const W = 460, MAIN = { ox: 20, oy: 20, w: 420 };
+  const at = (fr, i) => { const c = fr.w / n, q = PTS[i]; return [fr.ox + (q.x + 0.5) * c, fr.oy + (n - 1 - q.y + 0.5) * c]; };
+  function grid(fr, title) {
+    const c = fr.w / n, g = el('g', { stroke: '#eceae4' });
+    for (let i = 0; i <= n; i++) { el('line', { x1: fr.ox + i * c, y1: fr.oy, x2: fr.ox + i * c, y2: fr.oy + fr.w }, g); el('line', { x1: fr.ox, y1: fr.oy + i * c, x2: fr.ox + fr.w, y2: fr.oy + i * c }, g); }
+    el('rect', { x: fr.ox, y: fr.oy, width: fr.w, height: fr.w, fill: 'none', stroke: '#d9d5cc' });
+    if (title) txt(title, { x: fr.ox + fr.w / 2, y: fr.oy - 8, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: '#1f2430' });
+  }
+  function curveLine(fr, c, fade, onlyPatch) {
+    const { seq, pid } = CUT[c];
+    for (let r = 1; r < seq.length; r++) {
+      const a = seq[r - 1], b = seq[r], same = pid[a] === pid[b];
+      if (onlyPatch !== undefined && !(same && pid[a] === onlyPatch)) continue;
+      const [x1, y1] = at(fr, a), [x2, y2] = at(fr, b), dim = fade && fade(pid[a]) && (!same || true) ? 0.18 : 1;
+      el('line', same ? { x1, y1, x2, y2, stroke: PCOL[pid[a]], 'stroke-width': 2, opacity: 0.55 * dim } : { x1, y1, x2, y2, stroke: '#9aa1ab', 'stroke-width': 1.1, 'stroke-dasharray': '3 3', opacity: 0.6 * dim });
+    }
+  }
+
+  // ---- step 1 and 3: one layer at a time --------------------------------------------
+  function drawLayer(fwd) {
+    const ord = orders(), c = ord[Math.max(0, t - 1)], S = spread(P, ord), pid = CUT[c].pid;
+    const act = t > 0 ? new Set([...S[t - 1]].map(i => pid[i])) : null;
+    grid(MAIN);
+    curveLine(MAIN, c, act ? (k) => !act.has(k) : null);
+    PTS.forEach((_, i) => {
+      const [x, y] = at(MAIN, i), on = !act || act.has(pid[i]);
+      el('circle', { cx: x, cy: y, r: 7.5, fill: PCOL[pid[i]], opacity: on ? 1 : 0.25, stroke: '#fff', 'stroke-width': 1.5 });
+      if (S[t].has(i)) {
+        const isNew = t > 0 && !S[t - 1].has(i);
+        el('circle', { cx: x, cy: y, r: 11.5, fill: 'none', stroke: isNew ? '#d97706' : '#1f2430', 'stroke-width': isNew ? 3 : 2.2, class: isNew && fwd ? 'pop' : '' });
+      }
+    });
+    const [px, py] = at(MAIN, P);
+    txt('P', { x: px + 12, y: py - 11, 'font-size': 16, 'font-weight': 800, fill: '#1f2430', ...halo });
+    txt(`${t ? `layer ${t}: ` : 'before layer 1: '}patches along ${NAME[c]}`, { x: W / 2, y: 452, 'text-anchor': 'middle', 'font-size': 12, fill: '#5b6472' });
+  }
+
+  // ---- step 2: the four cuts side by side -------------------------------------------
+  function drawCuts() {
+    const frames = [{ ox: 20, oy: 26, w: 200 }, { ox: 240, oy: 26, w: 200 }, { ox: 20, oy: 252, w: 200 }, { ox: 240, oy: 252, w: 200 }];
+    const zm = PTS.map((_, i) => i).filter(i => CUT.z.pid[i] === CUT.z.pid[P]);
+    SHIFT.forEach((c, k) => {
+      const fr = frames[k], pid = CUT[c].pid, mine = pid[P];
+      grid(fr, NAME[c]);
+      curveLine(fr, c, null, mine);
+      PTS.forEach((_, i) => {
+        const [x, y] = at(fr, i), inP = pid[i] === mine;
+        el('circle', { cx: x, cy: y, r: inP ? 4.6 : 3.6, fill: inP ? PCOL[mine] : '#c9ccd1', stroke: inP && c !== 'z' && !zm.includes(i) ? '#d97706' : 'none', 'stroke-width': 2 });
+      });
+      const [px, py] = at(fr, P);
+      el('circle', { cx: px, cy: py, r: 7.5, fill: 'none', stroke: '#1f2430', 'stroke-width': 2 });
+      txt('P', { x: px + 8, y: py - 7, 'font-size': 12, 'font-weight': 800, fill: '#1f2430', ...halo });
+    });
+  }
+
+  // ---- step 4: four layers, fixed vs Shift Order ------------------------------------
+  function drawCompare() {
+    const L = { ox: 14, oy: 60, w: 208 }, Rr = { ox: 238, oy: 60, w: 208 };
+    [[L, FIXED, 'same patches 4 times'], [Rr, SHIFT, 'Shift Order: Z, TZ, H, TH']].forEach(([fr, ord, title]) => {
+      const S = spread(P, ord)[LAYERS];
+      grid(fr, title);
+      PTS.forEach((_, i) => { const [x, y] = at(fr, i); el('circle', { cx: x, cy: y, r: 4.6, fill: S.has(i) ? '#1f2430' : '#d4d7dc' }); });
+      const [px, py] = at(fr, P);
+      el('circle', { cx: px, cy: py, r: 8, fill: 'none', stroke: '#d97706', 'stroke-width': 2.5 });
+      txt('P', { x: px + 9, y: py - 8, 'font-size': 12, 'font-weight': 800, fill: '#1f2430', ...halo });
+      txt(`${S.size} of ${NP}`, { x: fr.ox + fr.w / 2, y: fr.oy + fr.w + 40, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 800, fill: ord === SHIFT ? '#0e7490' : '#5b6472' });
+      txt('points know about P after 4 layers', { x: fr.ox + fr.w / 2, y: fr.oy + fr.w + 60, 'text-anchor': 'middle', 'font-size': 11, fill: '#5b6472' });
+    });
+    txt('same cost per layer, different reach', { x: W / 2, y: 26, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: '#1f2430' });
+  }
+
+  // ---- step 5: the order of curves in the encoder -----------------------------------
+  function drawShuffle() {
+    const bx = 92, bw = 54, gap = 6, bh = 26;
+    const block = (x, y, c, pop) => {
+      const g = el('g', pop ? { class: 'pop' } : {});
+      el('rect', { x, y, width: bw, height: bh, rx: 6, fill: CCOL[c], opacity: 0.9 }, g);
+      txt(SHORT[c], { x: x + bw / 2, y: y + 17.5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 800, fill: '#fff' }, g);
+    };
+    const panel = (y0, title, listFor, pop) => {
+      txt(title, { x: 14, y: y0, 'font-size': 14, 'font-weight': 800, fill: '#1f2430' });
+      STAGES.forEach((d, s) => {
+        const y = y0 + 16 + s * (bh + 10), list = listFor(s);
+        txt(`stage ${s + 1}`, { x: 14, y: y + 17.5, 'font-size': 12, fill: '#5b6472' });
+        txt(`(${d} blocks)`, { x: 14, y: y + 30, 'font-size': 9.5, fill: '#a3a9b2' });
+        for (let b = 0; b < d; b++) block(bx + b * (bw + gap), y, list[b % 4], pop);
+      });
+    };
+    panel(30, 'Shift Order: the same list in every stage', () => SHIFT, false);
+    panel(250, 'Shuffle Order: the list is shuffled in each stage', (s) => shuffled[s].map(k => SHIFT[k]), popShuffle);
+    txt('each block uses the next curve of its stage\'s list, starting again after the fourth', { x: W / 2, y: 452, 'text-anchor': 'middle', 'font-size': 11, fill: '#5b6472' });
+  }
+
+  // ---- captions -----------------------------------------------------------------------
+  function captionText() {
+    if (step === 1) {
+      const head = `<span class="n">Step 1 · the problem: fixed patches (layer ${t}/4)</span>`;
+      if (t === 0) return head + `48 points, sorted along the Z-order curve and cut into 6 patches of 8: one colour per patch, the thin line is the curve. In every layer a point mixes information <b>only with its own patch</b>. Follow point P. Press <b>Next layer</b>.`;
+      if (t === 1) return head + `Layer 1: P shares with its 7 patch-mates (amber rings). Now <b>8 of 48</b> points know about P.`;
+      if (t < 4) return head + `Layer ${t}: the same patches again. Everyone who knows about P sits in the same patch, so nobody new is reached: still <b>8 of 48</b>.`;
+      return head + `After 4 layers: still <b>8 of 48</b>. Stacking layers does not widen the view. In PTv3 terms: the same 1023 companions in every layer.`;
+    }
+    if (step === 2) return `<span class="n">Step 2 · four curves, four ways to cut</span>The same 48 points sorted along each of slide 25's four curves and cut into patches of 8. P's patch (coloured) is different every time; amber outlines mark companions P did <b>not</b> have in its Z-order patch. The four orders were computed once (slide 26), so switching costs nothing.`;
+    if (step === 3) {
+      const head = `<span class="n">Step 3 · Shift Order: the next curve in each layer (layer ${t}/4)</span>`;
+      if (t === 0) return head + `Now each layer cuts along the next curve: <b>Z, Trans Z, Hilbert, Trans Hilbert</b>. A point that already knows about P shares it with its <b>new</b> patch-mates. Press <b>Next layer</b> and watch the rings spread.`;
+      const S = spread(P, SHIFT), c = SHIFT[t - 1], fresh = S[t].size - S[t - 1].size;
+      let s = head + `Layer ${t} cuts along <b>${NAME[c]}</b>. Every patch holding someone who already knows (dark ring) shares with the whole patch: <b>${fresh} new</b> (amber). <b>${S[t].size} of 48</b> know about P.`;
+      if (t === 4) s += ` With fixed patches it was ${spread(P, FIXED)[4].size}.`;
+      return s;
+    }
+    if (step === 4) { const a = spread(P, FIXED)[4].size, b = spread(P, SHIFT)[4].size; return `<span class="n">Step 4 · compare</span>Each layer costs the same: patches of 8, plain attention. Only the cut changes. After 4 layers: <b>${a} of 48</b> with fixed patches, <b>${b} of 48</b> with Shift Order. The paper measures what that buys: 74.3 mIoU with one curve, 76.5 with four, at almost the same speed.`; }
+    return `<span class="n">Step 5 · Shuffle Order</span>With Shift Order, the first block of every stage always uses Z, the second always Trans Z, and so on. <b>Shuffle Order</b> shuffles the list of four curves in each stage, so no block is tied to one curve and the network cannot get used to one fixed order. Same cost, and in the paper 76.5 becomes <b>77.3</b> mIoU. Press <b>Shuffle again</b>.`;
+  }
+
+  // ---- the panel ----------------------------------------------------------------------
+  function reachTable(nowRow) {
+    const rows = [['fixed patches (Z every layer)', FIXED, 1], ['Shift Order (Z, TZ, H, TH)', SHIFT, 3]];
+    let h = `<table class="reach"><tr><th>who knows about P</th><th>start</th><th>layer 1</th><th>2</th><th>3</th><th>4</th></tr>`;
+    rows.forEach(([label, ord, s]) => {
+      const S = spread(P, ord), shown = step > s || step >= 4 ? LAYERS : step === s ? t : -1;
+      h += `<tr><td>${label}</td>${S.map((x, l) => `<td class="${l > shown ? 'blank' : (nowRow === s && l === t ? 'now' : '')}">${l > shown ? '·' : x.size}</td>`).join('')}</tr>`;
+    });
+    return h + '</table>';
+  }
+  function renderWork(fwd) {
+    let h = '';
+    if (isLayers()) {
+      const ord = orders(), c = ord[Math.max(0, t - 1)], S = spread(P, ord), pid = CUT[c].pid;
+      const act = t > 0 ? new Set([...S[t - 1]].map(i => pid[i])) : null;
+      h += `<div class="layers"><span class="quiet">curve per layer:</span>${ord.map((cc, l) => `<span class="layer${l + 1 === t ? ' on' : l + 1 < t ? ' done' : ''}">layer ${l + 1}: <b>${SHORT[cc]}</b></span>`).join('')}</div>`;
+      h += `<span class="lab">the ${NAME[c]} sequence, cut into patches of 8 (one row = one patch)</span><div class="strip">`;
+      for (let k = 0; k < NPATCH; k++) {
+        const row = CUT[c].seq.slice(k * PS, (k + 1) * PS);
+        h += `<div class="prow${act && !act.has(k) ? ' off' : ''}"><span class="pl">patch ${k + 1}</span>${row.map(i => { const knows = S[t].has(i), isNew = t > 0 && knows && !S[t - 1].has(i); return `<span class="chip${isNew ? ' new' : knows ? ' knew' : ''}" style="background:${PCOL[pid[i]]}${isNew && !fwd ? ';animation:none' : ''}">${i === P ? 'P' : ''}</span>`; }).join('')}</div>`;
+      }
+      h += `</div><div class="key"><span><i class="ring k"></i>knew about P before this layer</span><span><i class="ring n"></i>reached in this layer</span><span>faded: nobody in the patch knows yet</span></div>`;
+      h += `<span class="lab">count</span>${reachTable(step)}`;
+    }
+    if (step === 2) {
+      const zm = PTS.map((_, i) => i).filter(i => CUT.z.pid[i] === CUT.z.pid[P]);
+      h += `<span class="lab">P's patch along each curve</span><table class="reach"><tr><th>curve</th><th>patch-mates of P</th><th>not in its Z-order patch</th></tr>`;
+      SHIFT.forEach(c => { const m = PTS.map((_, i) => i).filter(i => i !== P && CUT[c].pid[i] === CUT[c].pid[P]); h += `<tr><td>${NAME[c]}</td><td>${m.length}</td><td>${c === 'z' ? '·' : m.filter(i => !zm.includes(i)).length}</td></tr>`; });
+      h += `</table><p class="quiet" style="margin:0.5rem 0 0">A patch is always a run of 8 consecutive points along the curve, but each curve walks through the points differently, so the runs differ.</p>`;
+    }
+    if (step === 4) {
+      h += `<span class="lab">who knows about P, layer by layer</span>${reachTable(0)}`;
+      h += `<span class="lab">the paper (ScanNet, Table 2)</span><table class="reach"><tr><th>setup</th><th>mIoU</th><th>time per forward pass</th></tr>
+        <tr><td>one curve (Z), fixed patches</td><td>74.3</td><td>54 ms</td></tr>
+        <tr><td>four curves, Shift Order</td><td>76.5</td><td>61 ms</td></tr>
+        <tr><td>+ Shift Dilation or Shift Patch (masks)</td><td>76.6–76.8</td><td>97–99 ms</td></tr>
+        <tr><td>+ Shuffle Order (step 5)</td><td class="best">77.3</td><td>61 ms</td></tr></table>
+        <p class="quiet" style="margin:0.5rem 0 0">mIoU: mean intersection over union, the segmentation score.</p>`;
+    }
+    if (step === 5) {
+      h += `<span class="lab">this shuffle</span>${shuffled.map((a, s) => `stage ${s + 1}: <b>${a.map(k => SHORT[SHIFT[k]]).join(', ')}</b>`).join('<br>')}`;
+      h += `<p class="quiet" style="margin:0.6rem 0 0">In PTv3 the list is shuffled at the start and again after every pooling, so each stage gets its own order. Stage 3 has 6 blocks, so it uses its list once and then the first two curves again. Think of it as data augmentation for the order: the model sees many orders and leans on none.</p>`;
+    }
+    work.innerHTML = h;
+  }
+
+  function draw() {
+    board.innerHTML = '';
+    const fwd = !!(last && last.step === step && last.t === t - 1 && last.P === P);
+    if (isLayers()) drawLayer(fwd); else if (step === 2) drawCuts(); else if (step === 4) drawCompare(); else drawShuffle();
+    renderWork(fwd);
+    caption.innerHTML = captionText();
+    last = { step, t, P }; popShuffle = false;
+    document.querySelectorAll('#steps button').forEach(b => { const s = Number(b.dataset.s); b.classList.toggle('on', s === step); b.classList.toggle('done', s < step); });
+    document.getElementById('back').disabled = step === 1 && t === 0;
+    document.getElementById('next').textContent = isLayers() && t < LAYERS ? 'Next layer ›' : step === 5 ? 'Start over ↺' : 'Next ›';
+    const play = document.getElementById('play'); play.hidden = !isLayers(); play.textContent = timer ? '❚❚ Pause' : (t === LAYERS ? '↺ Play the layers again' : '▶ Play the layers');
+    document.getElementById('shuffle').hidden = step !== 5;
+    document.getElementById('tick').textContent = isLayers() ? `layer ${t} of 4` : '';
+    document.getElementById('hint').style.visibility = isLayers() ? 'visible' : 'hidden';
+  }
+
+  // ---- navigation ---------------------------------------------------------------------
+  function stop() { clearTimeout(timer); timer = null; }
+  function next() { stop(); if (isLayers() && t < LAYERS) t++; else if (step === 5) { step = 1; t = 0; } else { step++; t = 0; } draw(); }
+  function back() { stop(); if (isLayers() && t > 0) t--; else if (step > 1) { step--; t = isLayers() ? LAYERS : 0; } draw(); }
+  function play() {
+    if (timer) { stop(); draw(); return; }
+    if (t === LAYERS) { t = 0; last = null; }
+    const tick = () => { if (!isLayers() || t >= LAYERS) { stop(); draw(); return; } t++; timer = setTimeout(tick, 1500); draw(); };
+    timer = setTimeout(tick, 400); draw();
+  }
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('back').addEventListener('click', back);
+  document.getElementById('play').addEventListener('click', play);
+  document.getElementById('shuffle').addEventListener('click', () => {
+    shuffled = shuffled.map(() => { const a = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; });
+    popShuffle = true; draw();
+  });
+  document.getElementById('steps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stop(); step = Number(b.dataset.s); t = 0; draw(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') back(); });
+  board.addEventListener('click', (ev) => {
+    if (!isLayers()) return;
+    const pt = board.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(board.getScreenCTM().inverse());
+    let best = -1, bd = 18 * 18;
+    PTS.forEach((_, i) => { const [x, y] = at(MAIN, i), d = (x - q.x) ** 2 + (y - q.y) ** 2; if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) { P = best; draw(); }
+  });
+  const hs = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(kv => kv.split('=')));
+  if (hs.s) step = Math.max(1, Math.min(5, Number(hs.s)) || 1);
+  if (hs.t !== undefined) t = Math.max(0, Math.min(LAYERS, Number(hs.t) || 0));
+  if (hs.p !== undefined && Number(hs.p) >= 0 && Number(hs.p) < NP) P = Number(hs.p);
+  draw();
+})();
+</script>
+</body>
+</html>

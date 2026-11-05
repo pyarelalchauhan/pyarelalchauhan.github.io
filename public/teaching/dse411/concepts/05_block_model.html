@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Lesson 05 · Block and model</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="assets/tutorial.css">
+<script src="assets/common.js"></script>
+
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Lessons">
+  <a href="index.html">Map</a><span class="sep">·</span>
+  <a href="01_tokenization.html">01 Tokens</a>
+  <a href="02_embedding.html">02 Embedding &amp; position</a>
+  <a href="03_attention.html">03 Attention</a>
+  <a href="04_mask_interaction.html">04 Mask &amp; interaction</a>
+  <a href="05_block_model.html">05 Block &amp; model</a><span class="sep">·</span>
+  <a href="FLOW.md">FLOW.md</a>
+  <button class="layout" type="button" id="layoutBtn">Layout: stacked</button>
+  <button class="layout" type="button" id="presentBtn" title="One card per screen · → ← to step · Esc to leave">Present</button>
+</nav>
+
+
+<header class="step-head">
+  <span class="step-badge">Lesson 05 · Block and model</span>
+  <h1>The Pieces Are Stacked Into a Model, and Run</h1>
+  <p class="lede">Attention with heads is one sub-layer. A model is many of them, and a deep stack needs normalisation, residual paths, a per-unit MLP and, for point clouds, a hierarchy of resolutions. This lesson assembles both models and runs them: GPT-2 small on four tokens, a PTv3-style U-Net on the whole car.</p>
+  <p class="crumbs"><a href="index.html">map</a> · <a href="FLOW.md">flow</a> · code: <code>code/llm/c05_block_gpt.py</code>, <code>code/pc/c05_ptv3_block.py</code> · book: chapter 4</p>
+</header>
+
+<div class="figure">
+  <img src="fig/gen/roadmap_05.svg" alt="The five lessons; lesson 05 highlighted">
+  <img src="fig/gen/pipeline_05.svg" alt="Both pipelines; the block stack and head rows are marked" style="margin-top:0.8rem">
+  <p class="figcap"><b>Where we are.</b> The last rows: the block, the stack, the head. Book Figure 4.3 lists the order in which chapter 4 builds the pieces; we follow it.</p>
+</div>
+<div class="figure"><img class="book" src="fig/book/ch04_4.3.png" alt="Book Figure 4.3: the order of building blocks: GPT backbone, layer normalisation, GELU, feed forward, shortcut connections, transformer block, final GPT architecture"><p class="figcap"><b>Book Figure 4.3.</b> The chapter's chain; the cards below are its items 2 to 7, each with the point-cloud instance beside it. Item 1, the backbone's overall shape, is the pipeline figure above.</p></div>
+
+<h2><span class="secno">1</span>The chain of this lesson</h2>
+
+<div class="box term">
+  <span class="box-tag">Definition · layer normalisation</span>
+  <span class="term-name">LayerNorm</span> rescales one unit's vector to zero mean and unit variance over its channels, then applies a learned scale and shift: norm(x) = (x − mean) / √(var + ε) · scale + shift. The statistics are per unit, so they do not depend on the batch.
+  <p class="whyline"><b>Why we need it:</b> stacking twelve attention + MLP layers without it lets the activations' scale drift layer by layer and the gradients vanish or explode. Per-unit statistics are the point for point clouds too: batches of scenes vary wildly in size, which is why PTv3 moved from BatchNorm to LayerNorm inside the blocks (and kept BatchNorm only in pooling, where the ablation says it helps).</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <img src="fig/book/ch04_4.5.png" alt="Book Figure 4.5: six layer outputs are normalised to zero mean and unit variance">
+      <pre class="out">activations:
+ tensor([[0.2260, 0.3470, 0.0000, 0.2216, 0.0000, 0.0000],
+        [0.2133, 0.2394, 0.0000, 0.5198, 0.3297, 0.0000]],
+       grad_fn=&lt;ReluBackward0&gt;)
+mean per row: [0.1324, 0.217]  var per row: [0.0192, 0.0332]
+after LayerNorm: mean [0.0, -0.0]  var [0.9995, 0.9997]</pre>
+      <div class="pyref">⚙ <code>LayerNorm(emb_dim)(x)</code> (Listing 4.2), <code>x.var(dim=-1, unbiased=False)</code> · <code>c05_block_gpt.py</code> § layernorm</div>
+      <details class="more"><summary>code (LayerNorm)</summary><pre><code>class LayerNorm(nn.Module):
+    def __init__(self,emb_dim):
+        super().__init__()
+        self.eps = 1e-5
+        self.scale = nn.Parameter(torch.ones(emb_dim))
+        self.shift = nn.Parameter(torch.zeros(emb_dim))
+
+    def forward(self,x):
+        mean = x.mean(dim=-1, keepdim=True)
+        var = x.var(dim=-1, keepdim=True, unbiased=False)
+
+        norm_x = (x-mean)/torch.sqrt(var + self.eps)
+
+        return self.scale*norm_x + self.shift</code></pre></details>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <p>The same layer, applied per point: <code>nn.LayerNorm(32)</code> on a (24 949, 32) tensor normalises each row over its 32 channels. The paper's Table 17: LayerNorm in blocks + BatchNorm in pooling scores 77.3 mIoU; LayerNorm everywhere 76.1; BatchNorm everywhere 76.7.</p>
+      <div class="pyref">⚙ <code>self.norm1 = nn.LayerNorm(dim)</code> inside <code>PTv3Block</code> · <code>common_pc.py</code> § block</div>
+    </div>
+  </div>
+</div>
+<p class="bridge">↓ normalised vectors go through a per-unit nonlinearity — which one, and how wide?</p>
+
+<div class="box term">
+  <span class="box-tag">Definition · GELU and the feed-forward network</span>
+  The <span class="term-name">feed-forward network</span> is two linear layers with a nonlinearity between them, applied to each unit on its own: 768 → 3 072 → 768 in GPT-2 (expand ×4, then contract). The nonlinearity is <span class="term-name">GELU</span>, x · Φ(x), a smooth version of ReLU that keeps a small gradient for negative inputs.
+  <p class="whyline"><b>Why we need it:</b> attention only mixes vectors linearly (a weighted sum of values); without a nonlinearity the whole stack would collapse to one linear map. The ×4 expansion gives each unit room to compute features before compressing back. Two thirds of a block's parameters live here. PTv3's MLP is the same, ratio 4, GELU.</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <img src="fig/book/ch04_4.9.png" alt="Book Figure 4.9: the feed forward network expands 768 to 3072 and contracts back, shapes shown">
+      <pre class="out">x      : [-3.0, -1.0, -0.5, 0.0, 0.5, 1.0, 3.0]
+GELU(x): [-0.0036, -0.1588, -0.1543, 0.0, 0.3457, 0.8412, 2.9964]
+ReLU(x): [0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 3.0]</pre>
+      <pre class="out">FeedForward: (2, 3, 768) -&gt; (2, 3, 768)  (expand to 3072 then back); parameters: 4,722,432</pre>
+      <div class="pyref">⚙ <code>FeedForward(GPT_CONFIG_124M)(torch.rand(2, 3, 768))</code> (Listings 4.3, 4.4) · <code>c05_block_gpt.py</code> § gelu, § ffn</div>
+      <details class="more"><summary>code (GELU, FeedForward)</summary><pre><code>class GELU(nn.Module):
+    def __init__(self):
+        super().__init__()
+
+    def forward(self,x):
+        return 0.5 * x *(1+ torch.tanh(
+            torch.sqrt(torch.tensor(2.0/torch.pi))*
+            (x + 0.044715* torch.pow(x,3))
+        ))
+
+class FeedForward(nn.Module):
+    def __init__(self,cfg):
+        super().__init__()
+        self.layers = nn.Sequential(
+            nn.Linear(cfg[&quot;emb_dim&quot;], 4*cfg[&quot;emb_dim&quot;]),
+            GELU(),
+            nn.Linear(4*cfg[&quot;emb_dim&quot;],cfg[&quot;emb_dim&quot;]))
+
+    def forward(self,x):
+        return self.layers(x)</code></pre></details>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <p>Identical: <code>nn.Sequential(nn.Linear(C, 4C), nn.GELU(), nn.Linear(4C, C))</code> per point. Nothing about points changes the MLP, because the MLP never looks at more than one unit.</p>
+      <div class="pyref">⚙ <code>self.mlp</code> inside <code>PTv3Block</code> · <code>common_pc.py</code> § block</div>
+    </div>
+  </div>
+</div>
+<p class="bridge">↓ deep stacks lose the gradient on the way back — give it a shortcut</p>
+
+<div class="box term">
+  <span class="box-tag">Definition · shortcut (residual) connection</span>
+  A <span class="term-name">shortcut</span> adds a sub-layer's input to its output: x ← x + f(x). The sub-layer learns a correction to x instead of a replacement, and the gradient has a path straight through the addition.
+  <p class="whyline"><b>Why we need it:</b> the book's experiment (Figure 4.12) shows the mean gradient in the first layer of a five-layer network: 0.0002 without shortcuts, 0.22 with them. Both models use two shortcuts per block, and PTv3 adds a third around xCPE. Lesson 3's softmax weights summing to 1 is what keeps the attention output on the scale of x, so the addition is well behaved.</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <img src="fig/book/ch04_4.12.png" alt="Book Figure 4.12: gradients vanish in a deep network without shortcut connections and stay healthy with them">
+      <div class="pyref">⚙ <code>x = x + shortcut</code> twice in <code>TransformerBlock.forward</code> (Listing 4.6)</div>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <p>Three shortcuts per block: around xCPE (<code>x + SparseConv(x)</code>), around attention, around the MLP. The U-Net adds a fourth kind between resolutions: the decoder concatenates each encoder stage's output (the skip in the U figure below).</p>
+      <div class="pyref">⚙ <code>seq = seq + self.attn(self.norm1(seq)); x = seq + self.mlp(self.norm2(seq))</code> · <code>common_pc.py</code> § block</div>
+    </div>
+  </div>
+</div>
+<p class="bridge">↓ normalisation, attention, shortcut, normalisation, MLP, shortcut — that is one block</p>
+
+<div class="box term">
+  <span class="box-tag">Definition · the transformer block</span>
+  One <span class="term-name">block</span> is: x ← x + Attention(LN(x)); x ← x + MLP(LN(x)), the pre-norm form. The input and output have the same shape, so blocks can be stacked. PTv3's block prepends x ← x + SparseConv(x) (xCPE, lesson 2) and its attention runs inside patches with the order of lesson 4's Shift Order.
+  <p class="whyline"><b>Why we need it:</b> one repeatable unit of computation whose shape never changes is what makes "depth" a single knob. Pre-norm (normalise before each sub-layer) is what keeps 12 or 24 stacked blocks trainable; the paper's Table 18: pre-norm 77.3, post-norm 72.3.</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <img src="fig/book/ch04_4.13.png" alt="Book Figure 4.13: the transformer block: layer norm, masked multi-head attention, dropout, shortcut, layer norm, feed forward, dropout, shortcut">
+      <pre class="out">Input shape: (2, 4, 768)  Output shape: (2, 4, 768)
+one block = 7,085,568 parameters (attention 2,360,064 + FFN 4,722,432 + norms)</pre>
+      <div class="pyref">⚙ <code>TransformerBlock(GPT_CONFIG_124M)(torch.rand(2, 4, 768))</code> (Listing 4.6) · <code>c05_block_gpt.py</code> § block</div>
+      <details class="more"><summary>code (TransformerBlock)</summary><pre><code>class TransformerBlock(nn.Module):
+    def __init__(self,cfg):
+        super().__init__()
+        self.att = MultiHeadAttention(
+            d_in = cfg[&quot;emb_dim&quot;],
+            d_out = cfg[&quot;emb_dim&quot;],
+            context_length = cfg[&quot;context_length&quot;],
+            num_heads = cfg[&quot;n_heads&quot;],
+            dropout = cfg[&quot;drop_rate&quot;],
+            qkv_bias = cfg[&quot;qkv_bias&quot;])
+
+        self.ff = FeedForward(cfg)
+        self.norm1 = LayerNorm(cfg[&quot;emb_dim&quot;])
+        self.norm2 = LayerNorm(cfg[&quot;emb_dim&quot;])
+        self.drop_shortcut = nn.Dropout(cfg[&quot;drop_rate&quot;])
+
+    def forward(self,x):
+        # Shortcut connection for attention block
+        shortcut = x
+        x= self.norm1(x) # Pre-LayerNorm
+        x= self.att(x) # Shape [batch_size, num_toekens, emb_size]
+        x= self.drop_shortcut(x)
+        x= x + shortcut # add original input back
+
+        # shortcut connection for feed forward block
+        shortcut = x
+        x= self.norm2(x) #  Pre-LayerNorm
+        x=self.ff(x)
+        x= self.drop_shortcut(x)
+        x= x + shortcut
+
+        return x</code></pre></details>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <img src="fig/gen/pc_block.svg" alt="One GPT block and one PTv3 block drawn as rows of boxes; PTv3 adds xCPE at the front and attends inside patches">
+      <pre class="out">block input : (24949, 32) (points, channels) in original order
+inside      : serialize -&gt; pad -&gt; 390 patches x 64 -&gt; LN -&gt; attention -&gt; +x -&gt; unserialize -&gt; LN -&gt; MLP -&gt; +x
+block output: (24949, 32)  parameters: 12,704
+missing vs. the paper: xCPE (a sparse conv with skip before LN), which needs spconv/MinkowskiEngine</pre>
+      <div class="pyref">⚙ <code>PTv3Block(dim=32, num_heads=4)(x, order, inverse, patch_size=64)</code> · <code>c05_ptv3_block.py</code> § block</div>
+      <details class="more"><summary>code (PTv3Block, no xCPE)</summary><pre><code>class PTv3Block(nn.Module):
+    def __init__(self, dim, num_heads, mlp_ratio=4):
+        super().__init__()
+        self.norm1 = nn.LayerNorm(dim)
+        self.attn = PatchAttention(dim, num_heads)
+        self.norm2 = nn.LayerNorm(dim)
+        self.mlp = nn.Sequential(nn.Linear(dim, mlp_ratio * dim), nn.GELU(), nn.Linear(mlp_ratio * dim, dim))
+
+    def forward(self, x, order, inverse, patch_size):
+        # x: (N, C) in original point order. Attention runs on the serialized, patch-grouped view.
+        N, C = x.shape
+        pad = (-N) % patch_size
+        seq = x[order]
+        if pad:                                              # borrow points to fill the last patch
+            borrow = (torch.arange(pad) + (N - pad)) % N     # (wraps around if the stage has &lt; patch_size points)
+            seq = torch.cat([seq, seq[borrow]])
+        seq = seq.view(-1, patch_size, C)                   # (patches, patch_size, C)
+        seq = seq + self.attn(self.norm1(seq))              # residual 1: attention inside patches
+        seq = seq.view(-1, C)[:N][inverse]                  # back to original order
+        x = seq + self.mlp(self.norm2(seq))                 # residual 2: MLP per point
+        return x</code></pre></details>
+    </div>
+  </div>
+</div>
+<p class="bridge">↓ GPT stacks blocks at one resolution — a point cloud needs to see the whole object, so it changes resolution</p>
+
+<div class="box term">
+  <span class="box-tag">Definition · grid pooling (hierarchy)</span>
+  <span class="term-name">Grid pooling</span> coarsens the grid by ×2 and merges all points that fall into one coarser cell into a single point (mean of their features, mean position). Four poolings take the car from 24 949 points to 29. The decoder reverses it: <em>unpool</em> copies a cell's feature back to its points and concatenates the encoder's skip.
+  <p class="whyline"><b>Why we need it:</b> a 64-point patch at 5 cm covers a hub cap; at 80 cm it covers the car. Pooling is how a point cloud gets context at object scale with the same patch attention. The LLM has no counterpart: GPT keeps (batch, tokens, 768) through all 12 blocks, because 1 024 tokens already fit one attention.</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <p>No pooling. The one place GPT changes shape is the head: 768 → 50 257 logits per position.</p>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <img src="fig/gen/pc_pool.svg" alt="Five points in one 10 cm cell become one pooled point; the car's point counts across the four pooling stages">
+      <pre class="out">grid pooling: merge all points of a coarser cell into one point (mean)
+  input      :  24949 points at grid 0.05 m
+  stage 1    :   2009 points at grid 0.10 m  (x12.4 fewer than input)
+  stage 2    :    501 points at grid 0.20 m  (x49.8 fewer than input)
+  stage 3    :    116 points at grid 0.40 m  (x215.1 fewer than input)
+  stage 4    :     29 points at grid 0.80 m  (x860.3 fewer than input)</pre>
+      <div class="pyref">⚙ <code>np.unique(floor(coords / g), axis=0, return_inverse=True)</code>, then <code>index_add_</code> for the means · <code>common_pc.py</code> § grid_pool</div>
+      <details class="more"><summary>code (grid_pool)</summary><pre><code>def grid_pool(coords, feats, grid_size):
+    &quot;&quot;&quot;Returns pooled coords (cell means), pooled feats (means), and the cell index of every input point.&quot;&quot;&quot;
+    cells = np.floor(coords / grid_size).astype(np.int64)
+    _, inverse = np.unique(cells, axis=0, return_inverse=True)
+    inverse = torch.as_tensor(inverse.reshape(-1))
+    n_cells = int(inverse.max()) + 1
+    counts = torch.zeros(n_cells).index_add_(0, inverse, torch.ones(len(inverse)))
+    pooled_f = torch.zeros(n_cells, feats.shape[1]).index_add_(0, inverse, feats) / counts[:, None]
+    pooled_c = torch.zeros(n_cells, 3).index_add_(0, inverse, torch.as_tensor(coords, dtype=torch.float32)) / counts[:, None]
+    return pooled_c.numpy(), pooled_f, inverse</code></pre></details>
+    </div>
+  </div>
+</div>
+<p class="bridge">↓ embeddings, blocks, (pooling), a final norm and a head — assemble and count</p>
+
+<div class="box term">
+  <span class="box-tag">Definition · the model</span>
+  <span class="term-name">GPTModel</span>: token + position embedding → 12 blocks → LayerNorm → linear head to 50 257 logits per position. <span class="term-name">PTv3</span>: feature embedding → 4 encoder stages (pool, then 2, 2, 6, 2 blocks at 64, 128, 256, 512 channels with 4, 8, 16, 32 heads) → 4 decoder stages (unpool + skip, 2 blocks each) → linear head per point.
+  <p class="whyline"><b>Why we need it:</b> this is where the parameter count becomes concrete: 163 M for GPT (124 M with the output head tied to the embedding), 46.2 M for the paper's PTv3. The mini U-Net below, which lacks the sparse-conv layers, has 13.1 M; the missing 33 M are the xCPE convolutions, which says how much of PTv3 is "position".</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <img src="fig/book/ch04_4.15.png" alt="Book Figure 4.15: the full GPT model: embeddings, twelve transformer blocks, final norm, output layer">
+      <pre class="out">Input batch:
+ tensor([[6109, 3626, 6100,  345],
+        [6109, 1110, 6622,  257]])
+Output shape: (2, 4, 50257) = (batch, tokens, vocab)
+Total number of parameters: 163,009,536
+Number of trainable parameters considering weight tying: 124,412,160
+Total size of the model: 621.83 MB (float32)</pre>
+      <div class="pyref">⚙ <code>GPTModel(GPT_CONFIG_124M)(batch)</code> (Listing 4.7); <code>sum(p.numel() for p in model.parameters())</code> · <code>c05_block_gpt.py</code> § gpt</div>
+      <details class="more"><summary>code (GPTModel)</summary><pre><code>class GPTModel(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        self.tok_emb = nn.Embedding(cfg[&quot;vocab_size&quot;], cfg[&quot;emb_dim&quot;])
+        self.pos_emb = nn.Embedding(cfg[&quot;context_length&quot;], cfg[&quot;emb_dim&quot;])
+        self.drop_emb = nn.Dropout(cfg[&quot;drop_rate&quot;])
+        self.trf_blocks = nn.Sequential(*[TransformerBlock(cfg) for _ in range(cfg[&quot;n_layers&quot;])])
+
+        self.final_norm = LayerNorm(cfg[&quot;emb_dim&quot;])
+
+        self.out_head = nn.Linear(cfg[&quot;emb_dim&quot;], cfg[&quot;vocab_size&quot;], bias=False)
+
+    def forward(self,in_idx):
+        batch_size, seq_len = in_idx.shape
+        tok_embeds = self.tok_emb(in_idx)
+
+        pos_embeds = self.pos_emb(torch.arange(seq_len, device =in_idx.device))
+
+        x = tok_embeds + pos_embeds
+
+        x = self.drop_emb(x)
+        x = self.trf_blocks(x)
+        x = self.final_norm(x)
+        logits = self.out_head(x)
+        return logits</code></pre></details>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <img src="fig/gen/pc_unet.svg" alt="The U-Net with the point counts measured on the car: encoder 24 949, 2 009, 501, 116, 29 points; decoder back up with skips; head per point">
+      <pre class="out">  embed        :  24949 points x  32 ch
+  encoder 1    :   2009 points x  64 ch   depth 2, 4 heads, grid 0.10 m
+  encoder 2    :    501 points x 128 ch   depth 2, 8 heads, grid 0.20 m
+  encoder 3    :    116 points x 256 ch   depth 6, 16 heads, grid 0.40 m
+  encoder 4    :     29 points x 512 ch   depth 2, 32 heads, grid 0.80 m
+  decoder 4    :    116 points x 256 ch
+  decoder 3    :    501 points x 128 ch
+  decoder 2    :   2009 points x  64 ch
+  decoder 1    :  24949 points x  64 ch
+  head         : (24949, 2) = one logit vector per input point
+parameters of this mini model (attention + MLP blocks only, no xCPE/sparse conv): 13,067,874
+paper PTv3: 46.2 M parameters with the same depths/channels/heads, including the sparse-conv layers</pre>
+      <div class="pyref">⚙ <code>run(coords, embed(feats))</code>: pool → blocks per stage, unpool + concat → block, head · <code>c05_ptv3_block.py</code> § unet</div>
+      <details class="more"><summary>code (mini U-Net)</summary><pre><code>depths, channels, heads = [2, 2, 6, 2], [64, 128, 256, 512], [4, 8, 16, 32]
+grids = [0.10, 0.20, 0.40, 0.80]
+embed = nn.Linear(4, 32)
+proj = nn.ModuleList([nn.Linear(cin, cout) for cin, cout in zip([32] + channels[:-1], channels)])
+enc = nn.ModuleList([nn.ModuleList([PTv3Block(c, h) for _ in range(d)]) for d, c, h in zip(depths, channels, heads)])
+dec_channels = [256, 128, 64, 64]
+dec_proj = nn.ModuleList([nn.Linear(cin + skip, cout) for cin, skip, cout in
+                          zip([512, 256, 128, 64], [256, 128, 64, 32], dec_channels)])
+dec = nn.ModuleList([PTv3Block(c, h) for c, h in zip(dec_channels, [16, 8, 4, 4])])
+head = nn.Linear(64, 2)                                     # e.g. car-part labels
+
+STAGES = []   # (name, points, channels, grid) for the drawn U-Net figure
+
+def run(c, f):
+    skips = [(c, f)]
+    print(f&quot;  embed        : {len(c):6d} points x {f.shape[1]:3d} ch&quot;)
+    STAGES.append((&quot;embed&quot;, len(c), f.shape[1], 0.05))
+    for s in range(4):
+        c, f, inv = grid_pool(c, f, grids[s])
+        f = proj[s](f)
+        o = serialize(quantize_to_grid(c, grids[s]))[1:]          # fresh orders for the pooled points
+        order_names = list(PATTERNS)
+        for i, blk in enumerate(enc[s]):
+            name = order_names[i % 4]                               # Shift Order
+            f = blk(f, torch.as_tensor(o[0][name]), torch.as_tensor(o[1][name]), PATCH)
+        skips.append((c, f, inv))
+        print(f&quot;  encoder {s+1}    : {len(c):6d} points x {f.shape[1]:3d} ch   depth {depths[s]}, {heads[s]} heads, grid {grids[s]:.2f} m&quot;)
+        STAGES.append((f&quot;enc{s+1}&quot;, len(c), f.shape[1], grids[s]))
+    for s in range(3, -1, -1):
+        c_coarse, f, inv = skips[s + 1]
+        c_fine, f_skip = skips[s][0], skips[s][1]
+        f = f[inv]                                                  # unpool: copy each cell&#x27;s feature to its points
+        f = dec_proj[3 - s](torch.cat([f, f_skip], dim=1))
+        o = serialize(quantize_to_grid(c_fine, grids[s - 1] if s &gt; 0 else 0.05))[1:]
+        f = dec[3 - s](f, torch.as_tensor(o[0][&quot;z&quot;]), torch.as_tensor(o[1][&quot;z&quot;]), PATCH)
+        print(f&quot;  decoder {s+1}    : {len(c_fine):6d} points x {f.shape[1]:3d} ch&quot;)
+        STAGES.append((f&quot;dec{s+1}&quot;, len(c_fine), f.shape[1], grids[s - 1] if s &gt; 0 else 0.05))
+    return head(f)
+
+with torch.no_grad():
+    logits = run(coords, embed(feats))
+print(&quot;  head         :&quot;, tuple(logits.shape), &quot;= one logit vector per input point&quot;)
+n_params = sum(p.numel() for m in [embed, proj, enc, dec_proj, dec, head] for p in m.parameters())
+print(f&quot;parameters of this mini model (attention + MLP blocks only, no xCPE/sparse conv): {n_params:,}&quot;)
+print(&quot;paper PTv3: 46.2 M parameters with the same depths/channels/heads, including the sparse-conv layers&quot;)</code></pre></details>
+    </div>
+  </div>
+</div>
+<p class="bridge">↓ a model that outputs logits — what do we do with them?</p>
+
+<div class="box term">
+  <span class="box-tag">Definition · running the model (generate · label)</span>
+  The LLM <span class="term-name">generates</span>: take the logits of the last position, softmax, argmax, append the chosen token to the input, repeat. The point-cloud model <span class="term-name">labels</span>: argmax of each point's logits is its class, read back in the input order through lesson 1's inverse permutation. Untrained, both produce noise; the loop is what matters.
+  <p class="whyline"><b>Why we need it:</b> this closes the chain back to lesson 1: ids in, ids out, decode. The autoregressive loop is also why the LLM needed the causal mask (lesson 4), and the per-point readout is why the point cloud did not.</p>
+  <div class="two">
+    <div class="inst llm"><span class="inst-tag">LLM</span>
+      <img src="fig/book/ch04_4.16.png" alt="Book Figure 4.16: the model generates one token at a time, appending it to the input for the next round">
+      <img src="fig/book/ch04_4.17.png" alt="Book Figure 4.17: one generation step in detail: encode, logits of the last position, softmax, argmax, decode">
+      <pre class="out">Output ids: [[15496, 11, 314, 716, 27018, 24086, 47843, 30961, 42348, 7267]]
+Decoded   : &#x27;Hello, I am Featureiman Byeswickattribute argue&#x27;
+(untrained model: the loop works, the words are random)</pre>
+      <div class="pyref">⚙ <code>generate_text_simple(model, idx, max_new_tokens=6, context_size=1024)</code> (Listing 4.8) · <code>c05_block_gpt.py</code> § generate</div>
+      <details class="more"><summary>code (generate_text_simple)</summary><pre><code>def generate_text_simple(model, idx, max_new_tokens, context_size):
+    # idx is (batch, n_tokens) array of indices in the current context
+    for _ in range(max_new_tokens):
+        # Crop current context if it exceeds the supported context size
+        idx_cond = idx[:, -context_size:]
+
+        # Get the predictions
+        with torch.no_grad():
+            logits = model(idx_cond)
+
+        # Focus on the last time step: (batch, n_tokens, vocab_size) -&gt; (batch, vocab_size)
+        logits = logits[:, -1, :]
+
+        # Apply softmax to get the probabilities
+        probas = torch.softmax(logits, dim=-1) # (batch, vocab_size)
+
+        # get the idx of the vocab entry with the highest probability value
+        idx_next = torch.argmax(probas, dim=-1, keepdim= True) # (batch, 1)
+
+        # Append sampled index to the running sequence
+        idx = torch.cat((idx,idx_next),dim=1) # (batch, n_tokens+1)
+
+    return idx</code></pre></details>
+    </div>
+    <div class="inst pc"><span class="inst-tag">Point cloud</span>
+      <p>One pass, no loop: <code>logits.argmax(-1)</code> is a label for each of the 24 949 points, already in the original order. Training compares it to the ground-truth label per point with cross-entropy (+ Lovász in the paper).</p>
+      <div class="pyref">⚙ <code>head(f)</code> → (24 949, classes) in <code>run()</code> · <code>c05_ptv3_block.py</code> § unet</div>
+    </div>
+  </div>
+</div>
+
+<h2 id="try"><span class="secno">2</span>Try it</h2>
+<div class="viz"><h4>LayerNorm by hand</h4>
+  <label class="l" for="lnIn">Edit the activations</label>
+  <input type="text" id="lnIn" value="0.2260, 0.3470, 0.0000, 0.2216, 0.0000, 0.0000">
+  <div class="readout" id="lnOut" style="margin-top:0.5rem"></div>
+</div>
+
+<h2><span class="secno">3</span>The parallel, complete</h2>
+<div class="tbl-scroll"><table>
+  <caption>All five lessons in one table.</caption>
+  <tr><th>Step</th><th class="l">GPT-2 small (LLMs-from-scratch)</th><th class="p">PTv3</th></tr>
+  <tr><td>Token</td><td>BPE subword, id in 50 257</td><td>5 cm cell of a point cloud</td></tr>
+  <tr><td>Order</td><td>given</td><td>serialized along 4 space-filling curves</td></tr>
+  <tr><td>Embedding</td><td>table 50 257 × 768 + position table 1 024 × 768</td><td>stem 4 → 32 ch; position via xCPE conv in every block</td></tr>
+  <tr><td>Attention scope</td><td>previous tokens (causal)</td><td>patch of 1 024 points, no mask</td></tr>
+  <tr><td>Attention operator</td><td>scaled dot-product, 12 heads</td><td>scaled dot-product, 4/8/16/32 heads</td></tr>
+  <tr><td>Cross-group flow</td><td>none needed</td><td>Shift Order, Shuffle Order</td></tr>
+  <tr><td>Norm</td><td>LayerNorm, pre-norm</td><td>LayerNorm in blocks, BatchNorm in pooling</td></tr>
+  <tr><td>Block</td><td>LN → MHSA → + → LN → FFN → +</td><td>xCPE → LN → Attn → + → LN → MLP → +</td></tr>
+  <tr><td>Depth / shape</td><td>12 blocks at one resolution</td><td>U-Net: 4 + 4 stages, depths 2, 2, 6, 2 / 1, 1, 1, 1</td></tr>
+  <tr><td>Parameters</td><td>124 M (tied) / 163 M</td><td>46.2 M</td></tr>
+  <tr><td>Output</td><td>next-token logits per position</td><td>class logits per point</td></tr>
+</table></div>
+
+<h2><span class="secno">4</span>What this lesson established</h2>
+<ul>
+  <li>LayerNorm, GELU-MLP, shortcuts and the pre-norm block are identical on both sides; PTv3 adds xCPE at the front of the block.</li>
+  <li>The point cloud needs a hierarchy; grid pooling gives it (24 949 → 29 points on the car) and the U-Net brings the resolution back.</li>
+  <li>GPT: 163 M parameters (124 M tied). PTv3: 46.2 M, of which the sparse-conv position layers are roughly 33 M, judging by the 13.1 M mini model without them.</li>
+</ul>
+<div class="quiz">
+  <details><summary>Why 163 M parameters in the output but "124 M" in the name?</summary><p>GPT-2 ties the output head to the token embedding (same 50 257 × 768 matrix). Without tying it is counted twice: 163 009 536 − 38 597 376 = 124 412 160.</p></details>
+  <details><summary>Why does PTv3 keep BatchNorm in pooling but not in the blocks?</summary><p>Block statistics must not depend on how many scenes are in a batch, so LayerNorm. Pooling merges points, and the paper's ablation finds BatchNorm there stabilises the merged features (77.3 vs 76.1 mIoU with LayerNorm everywhere).</p></details>
+  <details><summary>Where does the serialization order appear in the model, and where does it disappear?</summary><p>Inside each block around attention only: serialize, pad, group, attend, un-serialize. The MLP, the pooling and the head all work on points in their original order.</p></details>
+</div>
+
+<nav class="stepnav">
+  <a href="04_mask_interaction.html">← Lesson 04 · Mask and interaction</a>
+  <a href="index.html">Back to the map</a>
+</nav>
+</div>
+
+<script>
+(function () {
+  const inp = document.getElementById('lnIn'), out = document.getElementById('lnOut');
+  function ln() {
+    const v = inp.value.split(/[,\s]+/).map(Number).filter(x => !Number.isNaN(x));
+    if (v.length < 2) { out.textContent = 'enter at least two numbers'; return; }
+    const mean = v.reduce((a, b) => a + b, 0) / v.length; const varr = v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length;
+    const n = v.map(x => (x - mean) / Math.sqrt(varr + 1e-5));
+    out.textContent = `mean = ${mean.toFixed(4)}   var (biased, /n) = ${varr.toFixed(4)}\n(x - mean) / sqrt(var + 1e-5) = [${n.map(x => x.toFixed(4)).join(', ')}]\ncheck: mean ${(n.reduce((a, b) => a + b, 0) / n.length).toFixed(4)}, var ${(n.reduce((a, b) => a + b * b, 0) / n.length).toFixed(4)}   (then scale * x + shift, both learned)`;
+  }
+  inp.addEventListener('input', ln); ln();
+})();
+</script>
+</body>
+</html>

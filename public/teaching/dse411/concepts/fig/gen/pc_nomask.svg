@@ -1,0 +1,56 @@
+<svg viewBox="0 0 1000 260" width="1000" height="260" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1000" height="260" fill="#ffffff"/>
+<text x="30" y="26" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="start">the weights of the 3-point example, as attention uses them in PTv3 (no mask)        what a causal mask would do to them</text>
+<text x="132" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 6578</text>
+<text x="632" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 6578</text>
+<text x="196" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7554</text>
+<text x="696" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7554</text>
+<text x="260" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7561</text>
+<text x="760" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7561</text>
+<text x="92" y="81" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 6578</text>
+<text x="592" y="81" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 6578</text>
+<text x="92" y="111" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7554</text>
+<text x="592" y="111" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7554</text>
+<text x="92" y="141" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7561</text>
+<text x="592" y="141" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7561</text>
+<rect x="100" y="62" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="132.0" y="81.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.33</text>
+<rect x="164" y="62" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="196.0" y="81.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="228" y="62" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="260.0" y="81.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="100" y="92" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="132.0" y="111.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.32</text>
+<rect x="164" y="92" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="196.0" y="111.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="228" y="92" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="260.0" y="111.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="100" y="122" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="132.0" y="141.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.32</text>
+<rect x="164" y="122" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="196.0" y="141.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="228" y="122" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="260.0" y="141.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="600" y="62" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="632" y="81" font-size="12" font-weight="400" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.33</text>
+<rect x="664" y="62" width="64" height="30" rx="2" fill="#f4f2ec" stroke="#d9d5cc" stroke-width="1"/>
+<text x="696" y="81" font-size="12" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0</text>
+<rect x="728" y="62" width="64" height="30" rx="2" fill="#f4f2ec" stroke="#d9d5cc" stroke-width="1"/>
+<text x="760" y="81" font-size="12" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0</text>
+<rect x="600" y="92" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="632" y="111" font-size="12" font-weight="400" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.32</text>
+<rect x="664" y="92" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="696" y="111" font-size="12" font-weight="400" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="728" y="92" width="64" height="30" rx="2" fill="#f4f2ec" stroke="#d9d5cc" stroke-width="1"/>
+<text x="760" y="111" font-size="12" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0</text>
+<rect x="600" y="122" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="632" y="141" font-size="12" font-weight="400" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.32</text>
+<rect x="664" y="122" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="696" y="141" font-size="12" font-weight="400" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="728" y="122" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="760" y="141" font-size="12" font-weight="400" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<text x="196" y="170" font-size="11" font-weight="400" fill="#5b6472" text-anchor="middle">every point sees its whole patch; row sums = 1</text>
+<text x="696" y="170" font-size="11" font-weight="400" fill="#5b6472" text-anchor="middle">pt 6578 would see only itself: nothing in the data says it comes 'before' its neighbours</text>
+<text x="500.0" y="220" font-size="12" font-weight="600" fill="#1f2430" text-anchor="middle">segmentation predicts every point at once, so there is no future to hide; the serialization order is a storage order, not a time order</text>
+</svg>

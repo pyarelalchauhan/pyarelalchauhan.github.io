@@ -1,0 +1,27 @@
+<svg viewBox="0 0 1000 240" width="1000" height="240" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1000" height="240" fill="#ffffff"/>
+<text x="30" y="26" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="start">Shift Order: block i uses serialization pattern i mod 4, so the patch around one point is drawn differently in every block</text>
+<rect x="40" y="50" width="200" height="46" rx="7" fill="#dff1f5" stroke="#0e7490" stroke-width="1.4"/>
+<text x="140" y="69" font-size="12" font-weight="700" fill="#1f2430" text-anchor="middle">block 1: Z-order</text>
+<text x="140" y="87" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">patch of 64 around the point</text>
+<path d="M240,73 L273,73" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="140" y="128" font-size="12.5" font-weight="700" fill="#3c9a34" text-anchor="middle">reachable so far: 64</text>
+<rect x="275" y="50" width="200" height="46" rx="7" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="375" y="69" font-size="12" font-weight="700" fill="#1f2430" text-anchor="middle">block 2: trans Z</text>
+<text x="375" y="87" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">patch of 64 around the point</text>
+<path d="M475,73 L508,73" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="375" y="128" font-size="12.5" font-weight="700" fill="#3c9a34" text-anchor="middle">reachable so far: 86</text>
+<rect x="510" y="50" width="200" height="46" rx="7" fill="#dff1f5" stroke="#0e7490" stroke-width="1.4"/>
+<text x="610" y="69" font-size="12" font-weight="700" fill="#1f2430" text-anchor="middle">block 3: Hilbert</text>
+<text x="610" y="87" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">patch of 64 around the point</text>
+<path d="M710,73 L743,73" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="610" y="128" font-size="12.5" font-weight="700" fill="#3c9a34" text-anchor="middle">reachable so far: 112</text>
+<rect x="745" y="50" width="200" height="46" rx="7" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="845" y="69" font-size="12" font-weight="700" fill="#1f2430" text-anchor="middle">block 4: trans Hilbert</text>
+<text x="845" y="87" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">patch of 64 around the point</text>
+<text x="845" y="128" font-size="12.5" font-weight="700" fill="#3c9a34" text-anchor="middle">reachable so far: 130</text>
+<text x="500.0" y="170" font-size="12" font-weight="400" fill="#1f2430" text-anchor="middle">measured on the 2 500-point subsample (mean over 200 start points): 64 → 86 → 112 → 130 points</text>
+<text x="500.0" y="196" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle">same pattern in every block: 64 forever. Shuffle Order randomly permutes the four names per stage during training.</text>
+<text x="500.0" y="222" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle">cost: none. The four permutations were computed once in lesson 1; a block just picks another index array.</text>
+</svg>

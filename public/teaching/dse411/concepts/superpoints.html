@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Superpoints, step by step</title>
+<link rel="stylesheet" href="assets/tutorial.css">
+<style>
+  .wrap { max-width: 1180px; }
+  .step-head { margin-bottom: 0.8rem; }
+  .story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+  @media (max-width: 900px) { .story { grid-template-columns: 1fr; } }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; }
+  .stage svg { width: 100%; height: auto; display: block; max-height: calc(100vh - 300px); min-height: 300px; }
+  .stage .hint { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 0.2rem; }
+  .steps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.8rem; }
+  .steps button { font: inherit; font-size: 0.86rem; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; }
+  .steps button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .steps button.done { color: var(--ink); border-color: var(--accent); }
+  .caption { background: var(--card); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 0.7rem 1rem; font-size: 1rem; line-height: 1.5; }
+  .caption .n { display: block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin: 0.6rem 0; }
+  .ctrl .big { font-size: 1rem; padding: 0.45rem 1.1rem; }
+  .ctrl .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .ctrl .tick { font-size: 0.85rem; color: var(--muted); }
+  .opt { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); }
+  .opt[hidden], .btn[hidden] { display: none; }
+  .work { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 1rem 0.6rem; font-size: 0.95rem; }
+  .work .lab { font: 700 0.72rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0.6rem 0 0.3rem; display: block; }
+  .work .lab:first-child { margin-top: 0.1rem; }
+  .work .quiet { color: var(--muted); font-size: 0.86rem; }
+  .work .m { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.86rem; }
+  table.calc { border-collapse: collapse; font-size: 0.86rem; width: 100%; background: none; }
+  table.calc th, table.calc td { padding: 0.12rem 0.35rem; border: 0; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+  table.calc th:first-child, table.calc td:first-child { text-align: left; }
+  table.calc th { font-size: 0.74rem; color: var(--muted); font-weight: 600; background: none; }
+  table.calc tr.now td { background: #fff3c4; font-weight: 700; }
+  table.calc td.blank { color: #c9ccd1; }
+  table.calc td.win { font-weight: 800; color: var(--accent); }
+  .pos { color: #15803d; font-weight: 700; } .neg { color: #b91c1c; }
+  .sw { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; vertical-align: -0.1rem; margin-right: 0.25rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 0.85rem; }
+  .flow span.b { border: 2px solid var(--line); border-radius: 7px; padding: 0.05rem 0.5rem; background: #fff; font-variant-numeric: tabular-nums; }
+  .flow span.b.on { border-color: #d97706; background: #fff3c4; font-weight: 700; }
+  .flow span.b.done { border-color: var(--accent); }
+  input[type="range"] { width: 100%; }
+  kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; font-size: 0.85em; }
+  svg .hit { cursor: pointer; }
+  .keep { text-transform: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Lessons">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=16">← slide 16</a><span class="sep">·</span>
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=39">backup 39</a><span class="sep">·</span>
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=45">backup 45</a><span class="sep">·</span>
+  <a href="pointrope.html">Previous animation: PointROPE</a>
+</nav>
+
+<header class="step-head">
+  <span class="step-badge">Lecture 2 · slide 16, backup 39, 40, 45 · superpoints</span>
+  <h1>Superpoints: From Points to Tokens</h1>
+  <p class="lede">How the Superpoint Transformer (SPT) and EZ-SP cut a scan into pieces, and why the pieces make good tokens. <b>Next</b> or <kbd>→</kbd> to step; <b>click</b> a point to inspect it.</p>
+</header>
+
+<div class="steps" id="steps">
+  <button type="button" data-s="1">1 · The energy</button>
+  <button type="button" data-s="2">2 · Merging a row</button>
+  <button type="button" data-s="3">3 · A scene</button>
+  <button type="button" data-s="4">4 · Merging the scene</button>
+  <button type="button" data-s="5">5 · Hierarchy and graph</button>
+</div>
+
+<div class="story">
+  <div class="stage">
+    <svg id="board" viewBox="0 0 460 460" role="img" aria-label="Points grouped into superpoints"></svg>
+    <div class="hint" id="hint"></div>
+  </div>
+  <div>
+    <div class="caption" id="caption"></div>
+    <div class="ctrl">
+      <button class="btn big" type="button" id="back">‹ Back</button>
+      <button class="btn big primary" type="button" id="next">Next ›</button>
+      <button class="btn big" type="button" id="play" hidden>▶ Play the rounds</button>
+      <span class="opt" id="o-lam" hidden>λ <span class="seg" id="lam"><button type="button" data-v="0.005">0.005</button><button type="button" data-v="0.02">0.02</button><button type="button" data-v="0.08">0.08</button></span></span>
+      <span class="opt" id="o-feat" hidden>features <span class="seg" id="feat"><button type="button" data-v="learn">learned (EZ-SP)</button><button type="button" data-v="hand">handcrafted (SPT)</button></span></span>
+      <span class="tick" id="tick"></span>
+    </div>
+    <div class="work" id="work"></div>
+  </div>
+</div>
+
+<div class="box note" style="margin-top:1.4rem">
+  <span class="box-tag">What is made up here</span>
+  The six values of steps 1 and 2 are backup slide 39's. The room in steps 3 to 5 is a 2-D slice so that it fits on a flat page, and its embeddings are invented 2-number stand-ins for EZ-SP's 32-number ones, chosen to behave as the trained ones do: they jump at class boundaries and vary a little inside an object. The algorithm is EZ-SP's greedy merging exactly as on backup slide 45 (k-nearest-neighbour graph with k = 4, all edge weights 1). SPT minimises the same energy with a different solver, cut pursuit, on the processor (CPU).
+</div>
+
+<nav class="stepnav">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=16">← back to slide 16</a>
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=45">backup slide 45 (EZ-SP) →</a>
+</nav>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const INK = '#1f2430', MUTED = '#5b6472', GREEN = '#15803d', RED = '#dc2626';
+  const PAL = ['#2563eb', '#d97706', '#16a34a', '#c026d3', '#0891b2', '#dc2626', '#7c3aed', '#65a30d', '#db2777', '#0d9488', '#92400e', '#4f46e5'];
+
+  // ---- steps 1-2: backup slide 39's row of six ------------------------------------------------
+  const ROW = [0.10, 0.12, 0.11, 0.90, 0.88, 0.92], ROW_LAM = 0.02;
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const CUTS = [];                                   // all 2^5 ways to cut the row into contiguous pieces
+  for (let mask = 0; mask < 32; mask++) {
+    const b = [0]; for (let i = 0; i < 5; i++) if (mask >> i & 1) b.push(i + 1); b.push(6);
+    const pieces = b.slice(1).map((e, k) => [b[k], e]);
+    const fit = pieces.reduce((s, [a, e]) => { const m = mean(ROW.slice(a, e)); return s + ROW.slice(a, e).reduce((q, v) => q + (v - m) ** 2, 0); }, 0);
+    CUTS.push({ mask, pieces, cuts: pieces.length - 1, fit });
+  }
+  const bestCut = (lam) => CUTS.reduce((b, c) => (c.fit + lam * c.cuts < b.fit + lam * b.cuts - 1e-12 ? c : b));
+  const SWITCH = (() => { const out = []; let prev = null; for (let l = -6; l <= 1.0001; l += 0.002) { const c = bestCut(Math.pow(10, l)); if (!prev || c.mask !== prev.mask) { out.push({ l, c }); prev = c; } } return out; })();
+  const L1PRE = [1e-5, 0.1, 1, 3e-4];
+  const ONE = CUTS.find(c => c.cuts === 0), TWO = CUTS.find(c => c.cuts === 1 && c.pieces[0][1] === 3), SIX = CUTS.find(c => c.cuts === 5);
+  // greedy merging on the row (backup slide 45): every point starts as its own superpoint
+  const rowRound = (lab) => {
+    const S = new Map(); lab.forEach((l, i) => { const s = S.get(l) || { n: 0, sum: 0, pts: [] }; s.n++; s.sum += ROW[i]; s.pts.push(i); S.set(l, s); });
+    for (const s of S.values()) s.m = s.sum / s.n;
+    const E = []; for (let i = 0; i < 5; i++) if (lab[i] !== lab[i + 1]) { const P = S.get(lab[i]), Q = S.get(lab[i + 1]); E.push({ A: lab[i], B: lab[i + 1], i, P, Q, d: -(P.n * Q.n / (P.n + Q.n)) * (P.m - Q.m) ** 2 + ROW_LAM }); }
+    const best = new Map(); E.forEach(e => [[e.A, e.B], [e.B, e.A]].forEach(([X, Y]) => { if (e.d > 0 && (!best.has(X) || e.d > best.get(X).e.d)) best.set(X, { e, to: Y }); }));
+    const par = {}; lab.forEach(l => { par[l] = l; }); const find = (x) => (par[x] === x ? x : (par[x] = find(par[x])));
+    for (const [X, { to }] of best) { const a = find(X), b = find(to); if (a !== b) par[Math.max(a, b)] = Math.min(a, b); }
+    return { S, E, best, lab: lab.map(l => find(l)) };
+  };
+  const ROW_R1 = rowRound([0, 1, 2, 3, 4, 5]), ROW_R2 = rowRound(ROW_R1.lab);
+
+  // ---- steps 3-5: a slice through a room ------------------------------------------------
+  const rng = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  function makeScene(feat) {
+    const r = rng(7), gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += r(); return (u - 3) / Math.sqrt(0.5); };
+    const pts = [], J = 0.05, NZ = 0.02;
+    const add = (part, x, y, e) => pts.push({ part, cls: part.split(' ')[0], x: x + J * gauss(), y: y + J * gauss(), e: [e[0] + NZ * gauss(), e[1] + NZ * gauss()] });
+    for (let x = 0.2; x <= 10.01; x += 0.4) add('floor', x, 0, [0.10 + 0.16 * x / 10, 0.12]);
+    for (let y = 0.4; y <= 6.2; y += 0.4) { if (y > 2.9 && y < 4.9) continue; add('wall', 10.4, y, [0.86, 0.18]); }
+    for (let y = 3.0; y <= 4.81; y += 0.4) add('board', 10.25, y, feat === 'hand' ? [0.84, 0.20] : [0.62, 0.42]);
+    for (let x = 1.6; x <= 4.81; x += 0.4) add('table top', x, 2.9, [0.24, 0.84]);
+    for (const lx of [1.8, 4.6]) for (let y = 0.45; y <= 2.5; y += 0.41) add('table leg', lx, y, [0.36, 0.70]);
+    for (let x = 6.4; x <= 7.81; x += 0.35) add('chair seat', x, 1.7, [0.74, 0.84]);
+    for (let y = 2.07; y <= 3.9; y += 0.37) add('chair back', 8.0, y, [0.86, 0.72]);
+    for (const lx of [6.5, 7.85]) for (let y = 0.45; y <= 1.36; y += 0.45) add('chair leg', lx, y, [0.64, 0.72]);
+    return pts;
+  }
+  function knn(pts, k) {
+    const E = new Map();
+    pts.forEach((p, i) => {
+      pts.map((q, j) => [j, (p.x - q.x) ** 2 + (p.y - q.y) ** 2]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]).slice(0, k)
+        .forEach(([j]) => { const a = Math.min(i, j), b = Math.max(i, j); E.set(a + ',' + b, [a, b]); });
+    });
+    return [...E.values()];
+  }
+  function stats(pts, lab) {
+    const S = new Map();
+    pts.forEach((p, i) => { const s = S.get(lab[i]) || { id: lab[i], n: 0, se: [0, 0], sx: 0, sy: 0, pts: [] }; s.n++; s.se[0] += p.e[0]; s.se[1] += p.e[1]; s.sx += p.x; s.sy += p.y; s.pts.push(i); S.set(lab[i], s); });
+    for (const s of S.values()) { s.m = [s.se[0] / s.n, s.se[1] / s.n]; s.c = [s.sx / s.n, s.sy / s.n]; }
+    return S;
+  }
+  function spEdges(E, lab) {
+    const W = new Map();
+    for (const [a, b] of E) { const A = lab[a], B = lab[b]; if (A === B) continue; const key = Math.min(A, B) + ',' + Math.max(A, B); W.set(key, (W.get(key) || 0) + 1); }
+    return [...W.entries()].map(([k, w]) => { const [A, B] = k.split(',').map(Number); return { A, B, w }; });
+  }
+  const d2 = (P, Q) => (P.m[0] - Q.m[0]) ** 2 + (P.m[1] - Q.m[1]) ** 2;
+  const gain = (P, Q, w, lam) => -(P.n * Q.n / (P.n + Q.n)) * d2(P, Q) + lam * w;
+  function energy(pts, E, lab, lam) {
+    const S = stats(pts, lab); let fit = 0, cut = 0;
+    pts.forEach((p, i) => { const m = S.get(lab[i]).m; fit += (p.e[0] - m[0]) ** 2 + (p.e[1] - m[1]) ** 2; });
+    for (const [a, b] of E) if (lab[a] !== lab[b]) cut++;
+    return { fit, cut, J: fit + lam * cut };
+  }
+  // one round of EZ-SP's greedy merging (backup slide 45): candidates, best edge per superpoint, merge components
+  function round(pts, E, lab, lam, smin) {
+    const S = stats(pts, lab), SE = spEdges(E, lab);
+    SE.forEach(e => { e.d = gain(S.get(e.A), S.get(e.B), e.w, lam); e.cand = e.d > 0 || S.get(e.A).n < smin || S.get(e.B).n < smin; });
+    const best = new Map();
+    for (const e of SE) for (const [X, Y] of [[e.A, e.B], [e.B, e.A]]) {
+      if (!(e.d > 0 || S.get(X).n < smin)) continue;
+      const cur = best.get(X); if (!cur || e.d > cur.e.d) best.set(X, { e, to: Y });
+    }
+    const par = new Map([...S.keys()].map(k => [k, k])), find = (x) => { while (par.get(x) !== x) { par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
+    for (const [X, { to }] of best) { const a = find(X), b = find(to); if (a !== b) par.set(Math.max(a, b), Math.min(a, b)); }
+    return { S, SE, best, lab: lab.map(l => find(l)) };
+  }
+  function run(pts, E, lab0, lam, smin) {
+    const rounds = []; let lab = lab0.slice();
+    for (let r = 0; r < 20; r++) { const R = round(pts, E, lab, lam, smin); if (R.best.size === 0) break; rounds.push({ ...R, before: lab }); lab = R.lab; }
+    return { rounds, lab, states: [lab0, ...rounds.map(r => r.lab)] };
+  }
+  // colours: adjacent superpoints differ; a merged superpoint keeps the colour of its largest part
+  function colourStates(pts, E, states, start) {
+    const out = []; let prev = start || null, prevLab = null;
+    states.forEach((lab, k) => {
+      if (k === 0 && !start) { out.push(null); prevLab = lab; return; }
+      const S = stats(pts, lab), adj = new Map([...S.keys()].map(id => [id, new Set()]));
+      spEdges(E, lab).forEach(({ A, B }) => { adj.get(A).add(B); adj.get(B).add(A); });
+      const col = new Map(), order = [...S.values()].sort((a, b) => b.n - a.n || a.id - b.id);
+      for (const s of order) {
+        const used = new Set([...adj.get(s.id)].map(o => col.get(o)).filter(Boolean));
+        let pref = null;
+        if (prev && prevLab) {                                 // colour of the largest previous superpoint inside it
+          const cnt = new Map(); s.pts.forEach(i => cnt.set(prevLab[i], (cnt.get(prevLab[i]) || 0) + 1));
+          const big = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0][0]; pref = prev.get(big);
+        }
+        col.set(s.id, pref && !used.has(pref) && ![...col.values()].includes(pref) ? pref : PAL.find(c => !used.has(c) && ![...col.values()].includes(c)) || PAL.find(c => !used.has(c)));
+      }
+      out.push(col); prev = col; prevLab = lab;
+    });
+    return out;
+  }
+  const LAM2 = 0.2, SMIN1 = 2, SMIN2 = 10;
+  const MODEL = {};
+  function model() {                                   // everything for the current features and lambda
+    const key = feat + lam; if (MODEL[key]) return MODEL[key];
+    const pts = makeScene(feat), E = knn(pts, 4), id = pts.map((_, i) => i);
+    const L1 = run(pts, E, id, lam, SMIN1), L2 = run(pts, E, L1.lab, LAM2, SMIN2);
+    const C1 = colourStates(pts, E, L1.states), C2 = colourStates(pts, E, L2.states, C1[C1.length - 1]);
+    return (MODEL[key] = { pts, E, L1, L2, C1, C2 });
+  }
+  const embCol = (e) => {                               // 2-D embedding -> colour (bilinear between four corners)
+    const c00 = [59, 111, 216], c10 = [224, 160, 32], c01 = [47, 158, 90], c11 = [192, 57, 155];
+    const u = Math.max(0, Math.min(1, e[0])), v = Math.max(0, Math.min(1, e[1]));
+    const ch = (k) => Math.round(c00[k] * (1 - u) * (1 - v) + c10[k] * u * (1 - v) + c01[k] * (1 - u) * v + c11[k] * u * v);
+    return `rgb(${ch(0)},${ch(1)},${ch(2)})`;
+  };
+
+  // ---- state --------------------------------------------------------------------------
+  let step = 1, t = 0, lam1 = L1PRE[0], lam = 0.02, feat = 'learn', pick = null, timer = null;
+  const nRounds = () => model().L1.rounds.length;
+  const maxT = () => (step === 1 ? 3 : step === 2 ? 4 : step === 3 ? 2 : step === 4 ? 3 * nRounds() : 4);
+  const defaultPick = () => model().pts.findIndex(p => p.part === 'board') + 2;
+
+  // ---- svg helpers ----------------------------------------------------------------------
+  const board = document.getElementById('board'), work = document.getElementById('work'), caption = document.getElementById('caption');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (p || board).appendChild(e); return e; };
+  const txt = (s, a, p) => { const e = el('text', a, p); e.textContent = s; return e; };
+  const halo = { stroke: '#fff', 'stroke-width': 3.5, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+  const fx = (v, n) => (Math.abs(v) < 0.5 * Math.pow(10, -n) ? 0 : v).toFixed(n).replace('-', '−');
+  const fs = (v) => { const a = Math.abs(v); const s = a >= 1 ? v.toFixed(3) : a >= 0.01 ? v.toFixed(4) : a >= 0.0001 ? v.toFixed(5) : v.toExponential(1); return (v > 0 ? '+' : '') + s.replace('-', '−'); };
+  const fl = (l) => String(+l.toPrecision(l >= 1 ? 3 : 2));
+  const keep = (h) => h.replace(/[λσθΔ]/g, (c) => `<span class="keep">${c}</span>`);   // uppercase labels must not turn λ into Λ
+  function arrow(x1, y1, x2, y2, col, w) {
+    const L = Math.hypot(x2 - x1, y2 - y1); if (L < 2) return;
+    const a = Math.atan2(y2 - y1, x2 - x1), h = Math.min(6 + w * 1.5, L * 0.5), bx = x2 - h * Math.cos(a), by = y2 - h * Math.sin(a), s = h * 0.45;
+    el('line', { x1, y1, x2: bx, y2: by, stroke: col, 'stroke-width': w, 'stroke-linecap': 'round' });
+    el('polygon', { points: `${x2},${y2} ${bx + s * Math.sin(a)},${by - s * Math.cos(a)} ${bx - s * Math.sin(a)},${by + s * Math.cos(a)}`, fill: col });
+  }
+
+  // ---- steps 1-2: the row as a signal ---------------------------------------------------
+  const RX = (i) => 95 + i * 58, RY = (v) => 222 - v * 165;
+  function rowPlot(pieces, colOf, opts) {
+    el('line', { x1: 52, y1: RY(0), x2: 52, y2: RY(1) - 6, stroke: '#9aa1ab' });
+    [0, 0.5, 1].forEach(v => { el('line', { x1: 48, y1: RY(v), x2: 430, y2: RY(v), stroke: v ? '#f0eee8' : '#d9d5cc' }); txt(String(v), { x: 44, y: RY(v) + 4, 'text-anchor': 'end', 'font-size': 10, fill: MUTED }); });
+    txt('feature f', { x: 52, y: RY(1) - 14, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+    ROW.forEach((v, i) => txt(`point ${i + 1}`, { x: RX(i), y: RY(0) + 16, 'text-anchor': 'middle', 'font-size': 10, fill: MUTED }));
+    if (pieces) {
+      pieces.forEach(([a, b], k) => {
+        const m = mean(ROW.slice(a, b)), col = colOf(a, k);
+        for (let i = a; i < b; i++) if (Math.abs(ROW[i] - m) > 0.004) el('line', { x1: RX(i), y1: RY(ROW[i]), x2: RX(i), y2: RY(m), stroke: col, 'stroke-dasharray': '2 2', opacity: 0.8 });
+        el('line', { x1: RX(a) - 22, y1: RY(m), x2: RX(b - 1) + 22, y2: RY(m), stroke: col, 'stroke-width': 3.2, opacity: 0.85, 'stroke-linecap': 'round' });
+        if (opts && opts.means) txt(`mean ${fx(m, 3)}`, { x: (RX(a) + RX(b - 1)) / 2, y: RY(m) + (m > 0.5 ? 22 : -12), 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: col, ...halo });
+        if (k > 0 && !(opts && opts.noCuts)) { const x = (RX(a - 1) + RX(a)) / 2; el('line', { x1: x, y1: RY(1) - 4, x2: x, y2: RY(0), stroke: RED, 'stroke-width': 1.6, 'stroke-dasharray': '5 3' }); if (opts && opts.cutLabel) txt('cut', { x, y: RY(1) - 8, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: RED }); }
+      });
+    }
+    ROW.forEach((v, i) => {
+      const col = pieces ? colOf(pieces.find(([a, b]) => i >= a && i < b)[0], pieces.findIndex(([a, b]) => i >= a && i < b)) : INK;
+      el('circle', { cx: RX(i), cy: RY(v), r: 7, fill: col, stroke: '#fff', 'stroke-width': 1.5 });
+      txt(fx(v, 2), { x: RX(i) + 10, y: RY(v) + (v > 0.5 ? -8 : 14), 'font-size': 10.5, fill: INK, ...halo });
+    });
+  }
+  function drawStep1() {
+    const c = bestCut(lam1);
+    rowPlot(c.pieces, (a, k) => PAL[k], { cutLabel: true, means: c.pieces.length <= 2 });
+    // phase strip: the best number of pieces for every lambda
+    const LX = (l) => 52 + (l + 6) / 7 * 378, Y = 318, H = 30;
+    txt('best number of superpoints for every λ', { x: 52, y: Y - 14, 'font-size': 12, 'font-weight': 700, fill: INK });
+    const shade = { 6: '#e6f2f4', 5: '#cfe5ea', 4: '#b6d8df', 3: '#93c4cf', 2: '#5ea6b6', 1: '#0e7490' };
+    SWITCH.forEach((s, k) => {
+      const l0 = s.l, l1 = k + 1 < SWITCH.length ? SWITCH[k + 1].l : 1, n = s.c.pieces.length;
+      el('rect', { x: LX(l0), y: Y, width: LX(l1) - LX(l0), height: H, fill: shade[n] });
+      if (LX(l1) - LX(l0) > 11) txt(String(n), { x: (LX(l0) + LX(l1)) / 2, y: Y + H / 2 + 4.5, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: n <= 2 ? '#fff' : INK });
+    });
+    el('rect', { x: LX(-6), y: Y, width: LX(1) - LX(-6), height: H, fill: 'none', stroke: '#9aa1ab' });
+    for (let l = -6; l <= 1; l++) {
+      el('line', { x1: LX(l), y1: Y + H, x2: LX(l), y2: Y + H + 4, stroke: '#9aa1ab' });
+      const g = txt('', { x: LX(l), y: Y + H + 17, 'text-anchor': 'middle', 'font-size': 10.5, fill: MUTED });
+      if (l === 0) g.textContent = '1'; else if (l === 1) g.textContent = '10'; else { g.textContent = '10'; const ts = el('tspan', { dy: -4, 'font-size': 8 }, g); ts.textContent = String(l).replace('-', '−'); }
+    }
+    txt('λ (log scale)', { x: LX(1), y: Y + H + 32, 'text-anchor': 'end', 'font-size': 10.5, fill: MUTED });
+    const x = LX(Math.log10(lam1));
+    el('polygon', { points: `${x},${Y - 1} ${x - 6},${Y - 10} ${x + 6},${Y - 10}`, fill: INK });
+    el('line', { x1: x, y1: Y, x2: x, y2: Y + H, stroke: INK, 'stroke-width': 2 });
+    txt(`λ = ${fl(lam1)} → ${c.pieces.length} superpoint${c.pieces.length > 1 ? 's' : ''}, J = ${fs(c.fit + lam1 * c.cuts).replace('+', '')}`, { x: 230, y: 420, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 800, fill: INK });
+    txt(`J = fit + λ × cuts; best of all 32 ways to cut the row`, { x: 230, y: 442, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+  }
+  function drawStep2() {
+    const lab = t >= 3 ? ROW_R1.lab : [0, 1, 2, 3, 4, 5];
+    const pieces = []; lab.forEach((l, i) => { if (!i || l !== lab[i - 1]) pieces.push([i, i + 1]); else pieces[pieces.length - 1][1] = i + 1; });
+    const colOf = (a) => PAL[lab[a] % PAL.length];
+    rowPlot(pieces, colOf, { means: t >= 3, noCuts: t < 3 });
+    // the chain graph with the merge gains
+    const CY = 330;
+    txt(t >= 4 ? 'round 2: the two superpoints' : t >= 3 ? 'after round 1' : 'graph: each point linked to its neighbours', { x: 52, y: CY - 52, 'font-size': 12, 'font-weight': 700, fill: INK });
+    const R = t >= 4 ? ROW_R2 : ROW_R1;
+    for (let i = 0; i < 5; i++) {
+      const same = lab[i] === lab[i + 1], e = R.E.find(q => q.i === i);
+      el('line', { x1: RX(i), y1: CY, x2: RX(i + 1), y2: CY, stroke: same ? colOf(i) : (e && (t === 1 || t === 2 || t === 4) ? (e.d > 0 ? GREEN : RED) : '#9aa1ab'), 'stroke-width': same ? 4 : 2.2, 'stroke-dasharray': !same && e && e.d <= 0 && t !== 0 && t !== 3 ? '5 3' : 'none' });
+      if (!same && e && (t === 1 || t === 2 || t === 4)) txt((e.d > 0 ? '+' : '') + fx(e.d, t === 4 ? 2 : 5), { x: (RX(i) + RX(i + 1)) / 2, y: CY - 10, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: e.d > 0 ? GREEN : RED, ...halo });
+    }
+    if (t === 2) {                                    // each superpoint keeps its best outgoing edge
+      for (const [X, { to }] of ROW_R1.best) {
+        const x1 = RX(X), x2 = RX(to), dir = x2 > x1 ? 1 : -1, yy = CY + 22 + (dir > 0 ? 0 : 14);
+        el('path', { d: `M${x1},${CY + 9} Q${x1},${yy} ${(x1 + x2) / 2},${yy}`, fill: 'none', stroke: INK, 'stroke-width': 1.6 });
+        arrow((x1 + x2) / 2, yy, x2 - dir * 3, CY + 11, INK, 1.6);
+      }
+      txt('arrow: the best candidate edge of each superpoint', { x: 52, y: CY + 62, 'font-size': 10.5, fill: MUTED });
+    }
+    ROW.forEach((v, i) => el('circle', { cx: RX(i), cy: CY, r: 8, fill: colOf(i), stroke: '#fff', 'stroke-width': 1.5 }));
+    const n = new Set(lab).size;
+    const line = t === 0 ? '6 superpoints, one per point' : t === 1 ? 'merge gain Δ on every edge (λ = 0.02)' : t === 2 ? 'keep the best edge, merge what it connects' : t === 3 ? `${n} superpoints after one round` : 'Δ < 0: no candidate left, stop';
+    txt(line, { x: 230, y: 430, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 800, fill: INK });
+  }
+
+  // ---- steps 3-5: the room --------------------------------------------------------------
+  const SX = (x) => 16 + x * 41, SY = (y) => 296 - y * 41;
+  function sceneState() {                             // labels and colours to show, plus round info
+    const M = model();
+    if (step === 3) return { lab: null, col: null };
+    if (step === 4) {
+      if (t === 0) return { lab: M.L1.states[0], col: null, k: 0 };
+      const r = Math.floor((t - 1) / 3), ph = (t - 1) % 3;
+      return ph < 2 ? { lab: M.L1.states[r], col: M.C1[r], r, ph, R: M.L1.rounds[r] } : { lab: M.L1.states[r + 1], col: M.C1[r + 1], r, ph };
+    }
+    const L1 = M.L1.lab, C1 = M.C1[M.C1.length - 1], L2 = M.L2.lab, C2 = M.C2[M.C2.length - 1];
+    return t <= 1 ? { lab: L1, col: C1, level: 1 } : { lab: L2, col: C2, level: 2, lab1: L1 };
+  }
+  function drawScene() {
+    const M = model(), { pts, E } = M, st = sceneState(), lab = st.lab;
+    const colOf = (i) => (st.col ? st.col.get(lab[i]) : embCol(pts[i].e));
+    const showEmb = step > 3 || t >= 1, graph = step === 5 && (t === 1 || t === 3);
+    const S = lab ? stats(pts, lab) : null;
+    // edges
+    if ((step === 3 && t >= 2) || step >= 4) {
+      const R = st.R, dOf = new Map(); if (R && st.ph === 0) R.SE.forEach(e => dOf.set(e.A + ',' + e.B, e));
+      for (const [a, b] of E) {
+        const [x1, y1, x2, y2] = [SX(pts[a].x), SY(pts[a].y), SX(pts[b].x), SY(pts[b].y)];
+        if (step === 3) { const inter = pts[a].cls !== pts[b].cls; el('line', { x1, y1, x2, y2, stroke: inter ? RED : '#9aa1ab', 'stroke-width': inter ? 1.6 : 1, opacity: inter ? 0.85 : 0.6 }); continue; }
+        if (lab[a] === lab[b]) { if (st.col) el('line', { x1, y1, x2, y2, stroke: colOf(a), 'stroke-width': graph ? 1 : 2.2, opacity: graph ? 0.25 : 0.7 }); else el('line', { x1, y1, x2, y2, stroke: '#c9ccd1' }); continue; }
+        const e = dOf.get(Math.min(lab[a], lab[b]) + ',' + Math.max(lab[a], lab[b]));
+        if (e) el('line', { x1, y1, x2, y2, stroke: e.d > 0 ? GREEN : RED, 'stroke-width': e.d > 0 ? 2 : 1.6, 'stroke-dasharray': e.d > 0 ? 'none' : '3 2', opacity: 0.9 });
+        else el('line', { x1, y1, x2, y2, stroke: '#c9ccd1', 'stroke-dasharray': '2 2', opacity: graph ? 0.3 : 0.8 });
+      }
+    }
+    // points
+    pts.forEach((p, i) => el('circle', { cx: SX(p.x), cy: SY(p.y), r: step === 3 && t === 0 ? 4.2 : 5, fill: step === 3 && t === 0 ? '#6b7280' : colOf(i), stroke: '#fff', 'stroke-width': 1, opacity: graph ? 0.35 : 1, class: 'hit', 'data-i': i }));
+    // best edges (step 4, phase 1)
+    if (step === 4 && st.ph === 1) for (const [X, { to }] of st.R.best) { const P = S.get(X), Q = S.get(to); arrow(SX(P.c[0]), SY(P.c[1]), SX(P.c[0] + (Q.c[0] - P.c[0]) * 0.8), SY(P.c[1] + (Q.c[1] - P.c[1]) * 0.8), INK, 1.4); }
+    // the superpoint graph (step 5)
+    if (graph) {
+      const SE = spEdges(E, lab), mine = pick !== null ? lab[pick] : null, nb = new Set(SE.filter(e => e.A === mine || e.B === mine).map(e => (e.A === mine ? e.B : e.A)));
+      SE.forEach(e => { const P = S.get(e.A), Q = S.get(e.B), on = e.A === mine || e.B === mine; el('line', { x1: SX(P.c[0]), y1: SY(P.c[1]), x2: SX(Q.c[0]), y2: SY(Q.c[1]), stroke: on ? '#d97706' : INK, 'stroke-width': 1.5 + Math.min(4, e.w * 0.6), opacity: on ? 0.95 : 0.55 }); });
+      for (const s of S.values()) {
+        const r = 6 + Math.sqrt(s.n) * 1.6, on = s.id === mine;
+        el('circle', { cx: SX(s.c[0]), cy: SY(s.c[1]), r, fill: st.col.get(s.id), stroke: on ? '#d97706' : nb.has(s.id) ? '#d97706' : '#fff', 'stroke-width': on ? 4 : nb.has(s.id) ? 3 : 2, class: 'hit', 'data-i': s.pts[0] });
+        txt(String(s.n), { x: SX(s.c[0]), y: SY(s.c[1]) + 3.5, 'text-anchor': 'middle', 'font-size': 9.5, 'font-weight': 800, fill: '#fff', 'pointer-events': 'none' });
+      }
+    }
+    // level-1 outlines inside level 2
+    if (step === 5 && t >= 2 && !graph && st.lab1) for (const [a, b] of E) if (st.lab1[a] !== st.lab1[b] && lab[a] === lab[b]) { const mx = (SX(pts[a].x) + SX(pts[b].x)) / 2, my = (SY(pts[a].y) + SY(pts[b].y)) / 2; el('circle', { cx: mx, cy: my, r: 3, fill: '#fff', stroke: INK, 'stroke-width': 1.2 }); }
+    // inspected point
+    if (pick !== null && step === 4) { const p = pts[pick], P = lab ? S.get(lab[pick]) : null; if (P) P.pts.forEach(i => el('circle', { cx: SX(pts[i].x), cy: SY(pts[i].y), r: 7.5, fill: 'none', stroke: INK, 'stroke-width': 1.2, opacity: 0.6, 'pointer-events': 'none' })); el('circle', { cx: SX(p.x), cy: SY(p.y), r: 9, fill: 'none', stroke: INK, 'stroke-width': 2.2, 'pointer-events': 'none' }); }
+    // part names
+    if (step === 3) [['floor', 5, -0.55, 'middle'], ['wall', 10.05, 5.6, 'end'], ['board', 10.0, 3.85, 'end'], ['table', 3.2, 3.3, 'middle'], ['chair', 8.0, 4.25, 'middle']].forEach(([s, x, y, an]) => txt(s, { x: SX(x), y: SY(y), 'text-anchor': an, 'font-size': 12, 'font-weight': 700, fill: INK, ...halo }));
+    drawBottom(M, st, S);
+  }
+  function drawBottom(M, st, S) {
+    const Y = 338;
+    if (step === 3) {
+      if (t === 0) { txt(`${M.pts.length} points from a slice through a room: floor, wall,`, { x: 20, y: Y + 20, 'font-size': 12, fill: INK }); txt('a board on the wall, a table and a chair', { x: 20, y: Y + 37, 'font-size': 12, fill: INK }); return; }
+      // the embedding space
+      const X0 = 322, W = 104, EY = 330;
+      el('rect', { x: X0, y: EY, width: W, height: W, fill: '#fff', stroke: '#d9d5cc' });
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) el('rect', { x: X0 + i * W / 8, y: EY + W - (j + 1) * W / 8, width: W / 8, height: W / 8, fill: embCol([(i + 0.5) / 8, (j + 0.5) / 8]), opacity: 0.25 });
+      M.pts.forEach(p => el('circle', { cx: X0 + p.e[0] * W, cy: EY + W - p.e[1] * W, r: 2.6, fill: embCol(p.e), stroke: '#fff', 'stroke-width': 0.6 }));
+      txt('embedding space', { x: X0 + W / 2, y: EY - 6, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: MUTED });
+      txt('X₁', { x: X0 + W / 2, y: EY + W + 13, 'text-anchor': 'middle', 'font-size': 10, fill: MUTED });
+      txt('X₂', { x: X0 - 8, y: EY + W / 2, 'text-anchor': 'middle', 'font-size': 10, fill: MUTED });
+      const lines = t === 1 ? ['colour = the point\'s embedding X', '(2 numbers here, 32 in EZ-SP).', 'Same class: similar colour;', 'class boundary: a jump.'] : (() => { const inter = M.E.filter(([a, b]) => M.pts[a].cls !== M.pts[b].cls).length; return [`graph: each point linked to its`, `4 nearest neighbours, ${M.E.length} edges.`, `${M.E.length - inter} intra-edges (same class),`, `${inter} inter-edges (red, across classes).`]; })();
+      lines.forEach((s, k) => txt(s, { x: 20, y: Y + 18 + k * 18, 'font-size': 12, fill: INK }));
+      return;
+    }
+    const counts = step === 4 ? M.L1.states.map(l => new Set(l).size) : [M.pts.length, new Set(M.L1.lab).size, new Set(M.L2.lab).size];
+    const names = step === 4 ? counts.map((_, k) => (k ? `round ${k}` : 'start')) : ['points', 'level 1', 'level 2'];
+    const cur = step === 4 ? (t === 0 ? 0 : (st.ph === 2 ? st.r + 1 : st.r)) : (t <= 1 ? 1 : 2);
+    const bw = 70, gap = 26, x0 = 230 - (counts.length * bw + (counts.length - 1) * gap) / 2;
+    txt(step === 4 ? 'number of superpoints' : 'tokens at each level', { x: 230, y: Y + 6, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+    counts.forEach((n, k) => {
+      const x = x0 + k * (bw + gap), on = k === cur;
+      el('rect', { x, y: Y + 16, width: bw, height: 40, rx: 8, fill: on ? '#fff3c4' : '#fff', stroke: on ? '#d97706' : k < cur ? '#0e7490' : '#d9d5cc', 'stroke-width': 2 });
+      txt(String(n), { x: x + bw / 2, y: Y + 42, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 800, fill: k <= cur ? INK : '#a3a9b2' });
+      txt(names[k], { x: x + bw / 2, y: Y + 72, 'text-anchor': 'middle', 'font-size': 10.5, fill: MUTED });
+      if (k) arrow(x - gap + 3, Y + 36, x - 3, Y + 36, '#9aa1ab', 1.4);
+    });
+    if (step === 4 && st.R && st.ph === 0) { const g = st.R.SE.filter(e => e.d > 0).length; txt(`green: ${g} pairs with Δ > 0; red: ${st.R.SE.length - g} pairs with Δ ≤ 0`, { x: 230, y: Y + 98, 'text-anchor': 'middle', 'font-size': 10.5, fill: MUTED }); }
+    if (step === 4 && st.ph === 1) txt('arrow: the best candidate edge of each superpoint', { x: 230, y: Y + 98, 'text-anchor': 'middle', 'font-size': 10.5, fill: MUTED });
+    if (step === 5 && (t === 1 || t === 3)) txt('node size and number: points in the superpoint; line width: edges between them', { x: 230, y: Y + 98, 'text-anchor': 'middle', 'font-size': 10.5, fill: MUTED });
+    if (step === 5 && t === 2) txt('white dots: level-1 boundaries inside a level-2 superpoint', { x: 230, y: Y + 98, 'text-anchor': 'middle', 'font-size': 10.5, fill: MUTED });
+  }
+
+  // ---- captions ---------------------------------------------------------------------------
+  function captionText() {
+    if (step === 1) {
+      const c = bestCut(lam1), head = `<span class="n">Step 1 · the energy J (λ = ${fl(lam1)})</span>`;
+      const preset = Math.abs(lam1 - L1PRE[t]) < 1e-12;
+      if (preset && t === 0) return head + `Backup slide 39's six points, one feature each (think: colour). A partition replaces each point's value by its piece's mean. <b>J = fit + λ × cuts</b>: the fit is the squared distance from the values to the means (dashed), and every cut edge costs λ. With a tiny λ = 0.00001 cuts are almost free: <b>six</b> superpoints, fit 0.`;
+      if (preset && t === 1) return head + `λ = 0.1: a cut now costs more than the small wiggles inside each group, but far less than the jump from 0.11 to 0.90. Best: <b>two</b> superpoints, J = 0.001 + 0.1 = 0.101.`;
+      if (preset && t === 2) return head + `λ = 1: one cut costs more than the whole misfit of a single piece (0.937). Best: <b>one</b> superpoint. Larger λ, fewer and larger superpoints.`;
+      if (preset && t === 3) return head + `Backup slide 39's table compares three partitions, but the row can be cut in 2⁵ = 32 ways. Between λ ≈ 0.00005 and 0.0006 other cuttings win: here <b>${c.pieces.length}</b> pieces (0.92 split off from 0.90 and 0.88). The strip shows the winner for every λ: two superpoints for 0.0006 < λ < 0.936 (discussion question 3). Drag the slider.`;
+      return head + `Best of the 32 cuttings for this λ: <b>${c.pieces.length}</b> superpoint${c.pieces.length > 1 ? 's' : ''}, fit ${fx(c.fit, 5)}, ${c.cuts} cut${c.cuts === 1 ? '' : 's'}, J = ${fx(c.fit + lam1 * c.cuts, 5)}.`;
+    }
+    if (step === 2) {
+      const head = `<span class="n">Step 2 · EZ-SP's greedy merging on the row (λ = 0.02)</span>`;
+      if (t === 0) return head + `Searching all partitions is impossible for a real scan. EZ-SP instead starts with every point as its own superpoint and merges, all superpoints in parallel on the graphics processor (GPU). Press <b>Next</b>.`;
+      if (t === 1) return head + `For each pair of neighbouring superpoints P, Q, the <b>merge gain</b> Δ(P, Q) = −(|P||Q| / (|P| + |Q|)) ‖X<sub>P</sub> − X<sub>Q</sub>‖² + λ·w says how much J drops if they merge: the fit gets worse by the first term, one cut (weight w = 1) is saved. Green: Δ > 0, a candidate. The edge 0.11 – 0.90 is red: merging would cost 0.29 of fit to save 0.02.`;
+      if (t === 2) return head + `Each superpoint keeps only its <b>best</b> candidate edge (arrows). Point 2 picks point 3 (Δ = +0.01995 beats +0.0198); point 1 has only point 2. All arrows are followed at once: everything they connect merges, so a whole chain merges in one step.`;
+      if (t === 3) return head + `After one round: <b>two superpoints</b>, means 0.110 and 0.900, exactly the partition the energy picked for λ = 0.02 in step 1.`;
+      return head + `Round 2: the only pair left has Δ = −(3·3/6)(0.79)² + 0.02 = <b>−0.92</b>, backup slide 45's number. No candidate, so the loop stops. In a real scan the same few rounds run on millions of points with scatter operations, 124× faster than SPT's solver.`;
+    }
+    if (step === 3) {
+      const head = `<span class="n">Step 3 · a scene, its embeddings and its graph (${t}/2)</span>`;
+      if (t === 0) return head + `Now a room, cut as a thin vertical slice so it fits on the page: 77 points on the floor, a wall, a board hanging on the wall, a table and a chair. Which points belong together?`;
+      if (t === 1) return head + `EZ-SP's point encoder (a 3-layer sparse convolutional network, about 60 k parameters) gives each point an <b>embedding</b> X. Here it has 2 numbers so it can be drawn as a colour. It was trained so that neighbours of the same class get similar embeddings and neighbours across a class boundary different ones. SPT uses handcrafted features instead (colour, planarity, verticality, elevation). Compare the board under both.`;
+      return head + `The graph links each point to its 4 nearest neighbours. EZ-SP's training loss works on exactly these edges: <b>intra-edges</b> (same class at both ends) pull embeddings together, <b>inter-edges</b> (red) push them apart. Finding a boundary needs only the neighbourhood, so a tiny network is enough.`;
+    }
+    if (step === 4) {
+      const M = model(), st = sceneState(), head = `<span class="n">Step 4 · greedy merging on the scene (λ = ${lam}, ${feat === 'learn' ? 'learned' : 'handcrafted'} features)</span>`;
+      const counts = M.L1.states.map(l => new Set(l).size), R = M.L1.rounds.length;
+      if (t === 0) return head + `Every point starts as its own superpoint (${counts[0]} of them). Each round does what step 2 did on the row: Δ for every neighbouring pair, best edge per superpoint, merge. Minimum size σ<sub>min</sub> = ${SMIN1}: a lone point must merge with its best neighbour even if Δ ≤ 0. Press <b>Next</b> or <b>Play</b>.`;
+      const r = st.r + 1;
+      if (st.ph === 0) return head + `Round ${r}, merge gains: green pairs would lower J if merged (Δ > 0); red pairs would raise it. ${r === 1 ? 'Inside a part neighbours are alike, so most edges are green; the red ones sit where the embedding jumps: between classes, and where a table leg meets the top or a chair part meets the seat. Every point is still alone, smaller than σ<sub>min</sub>, so all its edges count as candidates; it will still pick its best one.' : 'The red edges are the boundaries that survive.'}`;
+      if (st.ph === 1) return head + `Round ${r}, best edges: each superpoint points at the neighbour with the largest gain. ${r === 1 ? 'Arrows that meet or chain up form groups.' : ''}`;
+      const end = st.r === R - 1;
+      let s = head + `Round ${r}, merged: <b>${counts[r]}</b> superpoints.`;
+      if (end) {
+        s += ` The next round finds no candidate: done in ${R} rounds.`;
+        if (feat === 'learn' && lam === 0.02) s += ` Floor, the two wall pieces, board, table top, two legs, chair seat with its legs, chair back. The board stays separate: its learned embedding differs from the wall's. Switch to <b>handcrafted</b> features: the board looks like the wall (same plane, same colour) and is absorbed, an error no later stage can undo (discussion question 3).`;
+        else if (feat === 'hand') s += ` With handcrafted features the board has merged into the wall at every λ.`;
+        else if (lam === 0.08) s += ` λ = 0.08 is too large: even with learned features the board joins the wall, and table and chair become one superpoint each.`;
+        else if (lam === 0.005) s += ` λ = 0.005 is small: the floor, whose embedding drifts slowly along it, is split in two.`;
+      }
+      return s;
+    }
+    const M = model(), n1 = new Set(M.L1.lab).size, n2 = new Set(M.L2.lab).size, head = `<span class="n">Step 5 · the hierarchy and the superpoint graph (${t}/4)</span>`;
+    if (t === 0) return head + `Level 1: the ${n1} superpoints of step 4 (${(M.pts.length / n1).toFixed(1)} points each on average). In SPT the prediction is made here, and every point copies its superpoint's label.`;
+    if (t === 1) return head + `The <b>superpoint graph</b>: one node per superpoint, an edge where their points are neighbours (SPT links superpoints whose closest points are within a gap ε, and computes 18 edge features for each link). SPT's attention runs on this graph: <b>click a node</b> to see what it attends to, its graph neighbours, instead of a patch of 1024 points.`;
+    if (t === 2) return head + `Level 2: run the same merging again on the level-1 superpoints, with a larger price λ = ${LAM2} and σ<sub>min</sub> = ${SMIN2}. Superpoints of one object join: floor, wall with board, table, chair. Every level-2 superpoint is a union of level-1 ones (white dots mark the old boundaries).`;
+    if (t === 3) return head + `The level-2 graph: ${n2} nodes. SPT's encoder goes up the levels (points → level 1 → level 2, max-pooling children into parents) and the decoder comes back down to level 1.`;
+    return head + `Tokens: ${M.pts.length} points → ${n1} → ${n2}. On S3DIS (scans of six indoor office areas) the same idea gives 32 M points → 979 k → 292 k superpoints, so a whole building floor fits into one forward pass. Computation goes where the scene is complex: the flat floor is one token, the chair several.`;
+  }
+
+  // ---- the panel --------------------------------------------------------------------------
+  function inspectHtml(M, lab, lamNow, smin) {
+    if (pick === null || !lab) return '';
+    const S = stats(M.pts, lab), P = S.get(lab[pick]), SE = spEdges(M.E, lab).filter(e => e.A === P.id || e.B === P.id);
+    const st = sceneState(), col = (id) => (st.col ? st.col.get(id) : '#9aa1ab');
+    let h = `<span class="lab">inspect: the superpoint of the ringed point</span><span class="quiet"><span class="sw" style="background:${col(P.id)}"></span>${P.n} point${P.n > 1 ? 's' : ''} (${[...new Set(P.pts.map(i => M.pts[i].part))].join(', ')}), mean embedding X<sub>P</sub> = (${fx(P.m[0], 2)}, ${fx(P.m[1], 2)})</span>`;
+    if (!SE.length) return h + `<p class="quiet" style="margin:0.3rem 0 0">No neighbouring superpoint.</p>`;
+    const rows = SE.map(e => { const Q = S.get(e.A === P.id ? e.B : e.A); return { Q, w: e.w, d: gain(P, Q, e.w, lamNow) }; }).sort((a, b) => b.d - a.d);
+    h += `<table class="calc"><tr><th>neighbour Q</th><th>|Q|</th><th>‖X<sub>P</sub> − X<sub>Q</sub>‖²</th><th>λ·w</th><th>Δ</th></tr>`;
+    rows.forEach((r, k) => { h += `<tr class="${k === 0 && (r.d > 0 || P.n < smin) ? 'now' : ''}"><td><span class="sw" style="background:${col(r.Q.id)}"></span>${[...new Set(r.Q.pts.map(i => M.pts[i].part))].join(', ')}</td><td>${r.Q.n}</td><td>${fx(d2(P, r.Q), 4)}</td><td>${fx(lamNow * r.w, 3)}</td><td class="${r.d > 0 ? 'pos' : 'neg'}">${fs(r.d)}</td></tr>`; });
+    return h + `</table><p class="quiet" style="margin:0.3rem 0 0">Δ = −(|P||Q| / (|P| + |Q|)) ‖X<sub>P</sub> − X<sub>Q</sub>‖² + λ·w, with w the number of graph edges between P and Q. Highlighted: the edge P would choose. Click another point.</p>`;
+  }
+  function renderWork() {
+    let h = '';
+    if (step === 1) {
+      const c = bestCut(lam1);
+      h += `<span class="lab" id="w1lab">λ = ${fl(lam1)} (drag, log scale)</span><input type="range" id="lslider" min="-6" max="1" step="0.01" value="${Math.log10(lam1)}" aria-label="lambda"><div id="w1"></div>`;
+    }
+    if (step === 2) {
+      const R = t >= 4 ? ROW_R2 : ROW_R1;
+      if (t === 0) h += `<span class="lab">start</span><span class="quiet">Six superpoints of one point each: |P| = 1, X<sub>P</sub> = the point's value.</span>`;
+      else if (t === 3) h += `<span class="lab">after round 1</span><table class="calc"><tr><th>superpoint</th><th>points</th><th>size</th><th>mean X</th></tr>${[...ROW_R2.S.values()].map((s, k) => `<tr><td><span class="sw" style="background:${PAL[s.pts[0] % PAL.length]}"></span>${k + 1}</td><td>${s.pts.map(i => i + 1).join(', ')}</td><td>${s.n}</td><td>${fx(s.m, 3)}</td></tr>`).join('')}</table>`;
+      else {
+        h += `<span class="lab">merge gains, round ${t >= 4 ? 2 : 1} (λ = 0.02, w = 1)</span><table class="calc"><tr><th>edge</th><th>|P|·|Q| / (|P|+|Q|)</th><th>‖X<sub>P</sub> − X<sub>Q</sub>‖²</th><th>Δ</th>${t === 2 ? '<th>kept by</th>' : ''}</tr>`;
+        R.E.forEach(e => {
+          const k = e.P.n * e.Q.n / (e.P.n + e.Q.n), by = [...ROW_R1.best].filter(([, v]) => v.e === e).map(([X]) => `point ${X + 1}`).join(', ');
+          h += `<tr><td>${t >= 4 ? 'left – right' : `${fx(ROW[e.i], 2)} – ${fx(ROW[e.i + 1], 2)}`}</td><td>${+k.toFixed(3)}</td><td>${fx((e.P.m - e.Q.m) ** 2, 4)}</td><td class="${e.d > 0 ? 'pos' : 'neg'}">${(e.d > 0 ? '+' : '') + fx(e.d, t >= 4 ? 4 : 5)}</td>${t === 2 ? `<td>${by || '·'}</td>` : ''}</tr>`;
+        });
+        h += `</table>`;
+        if (t === 1) h += `<p class="quiet" style="margin:0.4rem 0 0">Backup slide 45's worked example: {0.10} + {0.12}: Δ = −½(0.02)² + 0.02 = +0.0198, merge.</p>`;
+      }
+    }
+    if (step === 3) {
+      const M = model(), byCls = {}; M.pts.forEach(p => { byCls[p.cls] = (byCls[p.cls] || 0) + 1; });
+      h += `<span class="lab">the scene</span><table class="calc"><tr><th>class</th><th>points</th>${t >= 1 ? '<th>embedding X (mean)</th>' : ''}</tr>`;
+      Object.keys(byCls).forEach(c => { const ps = M.pts.filter(p => p.cls === c), m = [mean(ps.map(p => p.e[0])), mean(ps.map(p => p.e[1]))]; h += `<tr><td>${t >= 1 ? `<span class="sw" style="background:${embCol(m)}"></span>` : ''}${c}</td><td>${byCls[c]}</td>${t >= 1 ? `<td>(${fx(m[0], 2)}, ${fx(m[1], 2)})</td>` : ''}</tr>`; });
+      h += `</table>`;
+      if (t >= 2) h += `<span class="lab">EZ-SP's loss on these edges</span><span class="m">L = Σ<sub>intra</sub> −log a<sub>pq</sub> + Σ<sub>inter</sub> −log(1 − a<sub>pq</sub>)</span><p class="quiet" style="margin:0.3rem 0 0">a<sub>pq</sub> = exp(−‖X<sub>p</sub> − X<sub>q</sub>‖ / τ): close to 1 for similar embeddings (τ, the temperature, sets the scale). The loss uses the labels; training takes under 20 minutes.</p>`;
+      else if (t === 1) h += `<p class="quiet" style="margin:0.4rem 0 0">The board's embedding: learned ≈ (0.62, 0.42), far from the wall's (0.86, 0.18); handcrafted ≈ (0.84, 0.20), almost the wall's. Switch with the features buttons.</p>`;
+    }
+    if (step === 4) {
+      const M = model(), st = sceneState(), counts = M.L1.states.map(l => new Set(l).size);
+      h += `<span class="lab">rounds (λ = ${lam}, σ<sub>min</sub> = ${SMIN1})</span><table class="calc"><tr><th>round</th><th>superpoints before</th><th>pairs with Δ &gt; 0</th><th>after</th><th>energy J after</th></tr>`;
+      M.L1.rounds.forEach((R, k) => {
+        const shown = t > 3 * k + 2, now = st.r === k;
+        h += `<tr class="${now ? 'now' : ''}"><td>${k + 1}</td><td>${counts[k]}</td><td class="${t > 3 * k ? '' : 'blank'}">${t > 3 * k ? R.SE.filter(e => e.d > 0).length + ' of ' + R.SE.length : '·'}</td><td class="${shown ? '' : 'blank'}">${shown ? counts[k + 1] : '·'}</td><td class="${shown ? '' : 'blank'}">${shown ? fx(energy(M.pts, M.E, R.lab, lam).J, 3) : '·'}</td></tr>`;
+      });
+      h += `</table><p class="quiet" style="margin:0.3rem 0 0">Energy at the start (every point alone): J = 0 + λ × ${M.E.length} edges = ${fx(lam * M.E.length, 3)}.</p>`;
+      h += inspectHtml(M, st.lab, lam, SMIN1);
+    }
+    if (step === 5) {
+      const M = model(), n1 = new Set(M.L1.lab).size, n2 = new Set(M.L2.lab).size, e1 = spEdges(M.E, M.L1.lab).length, e2 = spEdges(M.E, M.L2.lab).length;
+      h += `<span class="lab">the hierarchy</span><table class="calc"><tr><th>level</th><th>tokens</th><th>graph edges</th><th>points per token</th></tr>
+        <tr><td>0 · points</td><td>${M.pts.length}</td><td>${M.E.length}</td><td>1</td></tr>
+        <tr class="${t <= 1 ? 'now' : ''}"><td>1 · λ = ${lam}, σ<sub>min</sub> = ${SMIN1}</td><td>${n1}</td><td>${e1}</td><td>${(M.pts.length / n1).toFixed(1)}</td></tr>
+        <tr class="${t >= 2 && t <= 3 ? 'now' : ''}"><td>2 · λ = ${LAM2}, σ<sub>min</sub> = ${SMIN2}</td><td>${t >= 2 ? n2 : '·'}</td><td>${t >= 2 ? e2 : '·'}</td><td>${t >= 2 ? (M.pts.length / n2).toFixed(1) : '·'}</td></tr></table>`;
+      if (t === 1 || t === 3) {
+        const lab = t === 1 ? M.L1.lab : M.L2.lab, S = stats(M.pts, lab), mine = pick !== null ? lab[pick] : null;
+        if (mine !== null) { const nb = spEdges(M.E, lab).filter(e => e.A === mine || e.B === mine); h += `<span class="lab">attention of the selected superpoint</span><span class="quiet">${S.get(mine).n} points (${[...new Set(S.get(mine).pts.map(i => M.pts[i].part))].join(', ')}) attend to ${nb.length} neighbour${nb.length === 1 ? '' : 's'}: ${nb.map(e => [...new Set(S.get(e.A === mine ? e.B : e.A).pts.map(i => M.pts[i].part))].join(' + ')).join('; ')}.</span>`; }
+      }
+      h += `<span class="lab">the paper (SPT, Table 1)</span><table class="calc"><tr><th>dataset</th><th>points (subsampled)</th><th>level 1</th><th>level 2</th></tr><tr><td>S3DIS</td><td>32 M</td><td>979 k</td><td>292 k</td></tr><tr><td>KITTI-360</td><td>432 M</td><td>16.2 M</td><td>2.98 M</td></tr></table>`;
+    }
+    work.innerHTML = keep(h);
+    const sl = document.getElementById('lslider');
+    if (sl) { sl.addEventListener('input', () => { lam1 = Math.pow(10, Number(sl.value)); fillW1(); drawStage(); caption.innerHTML = keep(captionText()); }); fillW1(); }
+  }
+  function fillW1() {
+    const box = document.getElementById('w1'); if (!box) return;
+    const c = bestCut(lam1), rows = [['one piece', ONE], ['two pieces', TWO], ['six pieces', SIX]];
+    if (![ONE, TWO, SIX].includes(c)) rows.push([`${c.pieces.length} pieces: ${c.pieces.map(([a, b]) => '{' + ROW.slice(a, b).map(v => fx(v, 2)).join(', ') + '}').join(' ')}`, c]);
+    document.getElementById('w1lab').innerHTML = keep(`λ = ${fl(lam1)} (drag, log scale)`);
+    let h = `<span class="lab">J = fit + λ × cuts</span><table class="calc"><tr><th>partition</th><th>fit</th><th>cuts</th><th>J</th></tr>`;
+    rows.forEach(([name, q]) => { const J = q.fit + lam1 * q.cuts; h += `<tr class="${q === c ? 'now' : ''}"><td>${name}</td><td>${fx(q.fit, 5)}</td><td>${q.cuts}</td><td>${fx(J, 5)}</td></tr>`; });
+    h += `</table><p class="quiet" style="margin:0.4rem 0 0">Highlighted: the best of all 32 cuttings. The winner changes at λ ≈ ${SWITCH.slice(1).map(s => fl(Math.pow(10, s.l))).join(', ')}.</p>`;
+    box.innerHTML = keep(h);
+  }
+
+  // ---- drawing everything -----------------------------------------------------------------
+  function drawStage() { board.innerHTML = ''; if (step === 1) drawStep1(); else if (step === 2) drawStep2(); else drawScene(); }
+  function setSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); }
+  function draw() {
+    drawStage(); renderWork();
+    caption.innerHTML = keep(captionText());
+    document.querySelectorAll('#steps button').forEach(b => { const s = Number(b.dataset.s); b.classList.toggle('on', s === step); b.classList.toggle('done', s < step); });
+    document.getElementById('back').disabled = step === 1 && t === 0;
+    document.getElementById('next').textContent = step === 5 && t === maxT() ? 'Start over ↺' : 'Next ›';
+    const play = document.getElementById('play'); play.hidden = step !== 4;
+    play.textContent = timer ? '❚❚ Pause' : (t === maxT() ? '↺ Play again' : '▶ Play the rounds');
+    document.getElementById('o-lam').hidden = !(step === 4 || step === 5); setSeg('lam', lam);
+    document.getElementById('o-feat').hidden = !((step === 3 && t >= 1) || step === 4 || step === 5); setSeg('feat', feat);
+    const st = step === 4 && t > 0 ? sceneState() : null;
+    document.getElementById('tick').textContent = step === 4 ? (t === 0 ? 'start' : `round ${st.r + 1} of ${nRounds()} · ${['candidates', 'best edges', 'merged'][st.ph]}`) : '';
+    document.getElementById('hint').textContent = step === 4 ? 'click a point to inspect its superpoint' : step === 5 && (t === 1 || t === 3) ? 'click a node to see its neighbours' : '';
+  }
+  const enter = () => { if (step === 1) lam1 = L1PRE[t]; };
+
+  // ---- navigation -------------------------------------------------------------------------
+  function stop() { clearTimeout(timer); timer = null; }
+  function next() { stop(); if (t < maxT()) t++; else if (step === 5) { step = 1; t = 0; } else { step++; t = 0; } enter(); draw(); }
+  function back() { stop(); if (t > 0) t--; else if (step > 1) { step--; t = maxT(); } enter(); draw(); }
+  function play() {
+    if (timer) { stop(); draw(); return; }
+    if (t === maxT()) t = 0;
+    const tick = () => { if (step !== 4 || t >= maxT()) { stop(); draw(); return; } t++; timer = setTimeout(tick, 1300); draw(); };
+    timer = setTimeout(tick, 300); draw();
+  }
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('back').addEventListener('click', back);
+  document.getElementById('play').addEventListener('click', play);
+  const seg = (id, fn) => document.getElementById(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stop(); fn(b.dataset.v); t = Math.min(t, maxT()); draw(); } });
+  seg('lam', v => { lam = Number(v); });
+  seg('feat', v => { feat = v; });
+  document.getElementById('steps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stop(); step = Number(b.dataset.s); t = 0; enter(); draw(); } });
+  document.addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') back(); });
+  board.addEventListener('click', (ev) => { const hit = ev.target.closest('.hit'); if (!hit || hit.dataset.i === undefined || step < 4) return; pick = Number(hit.dataset.i); draw(); });
+  const hs = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(kv => kv.split('=')));
+  if (hs.s) step = Math.max(1, Math.min(5, Number(hs.s)) || 1);
+  if (hs.t !== undefined) t = Math.max(0, Math.min(maxT(), Number(hs.t) || 0));
+  pick = defaultPick();
+  enter(); draw();
+})();
+</script>
+</body>
+</html>

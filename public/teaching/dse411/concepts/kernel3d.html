@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 3×3×3 kernel, channel by channel</title>
+<link rel="stylesheet" href="assets/tutorial.css">
+<style>
+  .wrap { max-width: 1180px; }
+  .step-head { margin-bottom: 0.8rem; }
+  .story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+  @media (max-width: 900px) { .story { grid-template-columns: 1fr; } }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; }
+  .stage svg { width: 100%; height: auto; display: block; max-height: calc(100vh - 300px); min-height: 300px; touch-action: none; user-select: none; }
+  .stage .hint { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 0.2rem; }
+  .stage .hint button { font: inherit; font-size: 0.78rem; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 0.05rem 0.6rem; margin-left: 0.5rem; cursor: pointer; color: var(--ink); }
+  .steps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.8rem; }
+  .steps button { font: inherit; font-size: 0.86rem; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; }
+  .steps button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .steps button.done { color: var(--ink); border-color: var(--accent); }
+  .caption { background: var(--card); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 0.7rem 1rem; font-size: 1rem; line-height: 1.5; }
+  .caption .n { display: block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin: 0.6rem 0; }
+  .ctrl .big { font-size: 1rem; padding: 0.45rem 1.1rem; }
+  .ctrl .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .ctrl .tick { font-size: 0.85rem; color: var(--muted); }
+  .work { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 1rem 0.6rem; font-size: 0.95rem; }
+  .work .lab { font: 700 0.72rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0.6rem 0 0.3rem; display: block; }
+  .work .lab:first-child { margin-top: 0.1rem; }
+  .work .quiet { color: var(--muted); font-size: 0.86rem; }
+  .work p { margin: 0.4rem 0; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+  table.t { border-collapse: collapse; font-size: 0.88rem; width: 100%; }
+  table.t th, table.t td { padding: 0.12rem 0.4rem; border-bottom: 1px solid var(--line); text-align: right; }
+  table.t th:first-child, table.t td:first-child { text-align: left; }
+  table.t th { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+  table.t tr.me td { background: #fff3c4; font-weight: 700; }
+  .layers { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+  table.g { border-collapse: collapse; font: 700 0.85rem/1 ui-monospace, Menlo, monospace; width: auto; flex: 0 0 auto; }
+  table.g td { width: 1.9rem; height: 1.6rem; text-align: center; border: 1px solid #fff; }
+  table.g caption { font: 600 0.75rem/1.4 -apple-system, sans-serif; color: var(--muted); caption-side: top; }
+  .sw { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; vertical-align: -0.1rem; margin: 0 0.15rem 0 0.4rem; border: 1px solid rgba(0,0,0,0.15); }
+  table.m { border-collapse: collapse; font: 600 0.88rem/1.2 ui-monospace, Menlo, monospace; display: inline-table; width: auto; vertical-align: middle; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); margin: 0 0.3rem; }
+  table.m td { padding: 0.08rem 0.45rem; text-align: right; }
+  kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Lessons">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=7">← slide 7</a><span class="sep">·</span>
+  <a href="index.html">Map</a>
+  <a href="gridpatch.html">Slide 3: grid, cells, patches</a>
+  <a href="pointrope.html">Next animation: PointROPE (slide 10)</a>
+</nav>
+
+<header class="step-head">
+  <span class="step-badge">Lecture 2 · slide 7 · the convolution inside xCPE</span>
+  <h1>The 3×3×3 Kernel, Channel by Channel</h1>
+  <p class="lede">The sparse convolution in xCPE looks at a voxel and its 26 neighbours. Here it runs on a toy corner of a room: first with one channel, then with three (the x, y and z of the surface normal), then counted for PTv3. <b>Next</b> or <kbd>→</kbd> to step; <b>drag</b> the picture to turn it; <b>click</b> a cube.</p>
+</header>
+
+<div class="steps" id="steps">
+  <button type="button" data-s="1">1 · The kernel in x, y, z</button>
+  <button type="button" data-s="2">2 · One channel at work</button>
+  <button type="button" data-s="3">3 · Three channels</button>
+  <button type="button" data-s="4">4 · A matrix per offset</button>
+  <button type="button" data-s="5">5 · Counting PTv3</button>
+</div>
+
+<div class="story">
+  <div class="stage">
+    <svg id="board" viewBox="0 0 460 470" role="img" aria-label="A 3 by 3 by 3 kernel and a toy room corner made of voxels"></svg>
+    <div class="hint"><span id="hint">drag to turn · click a cube</span><button type="button" id="resetv">↺ view</button></div>
+  </div>
+  <div>
+    <div class="caption" id="caption"></div>
+    <div class="ctrl">
+      <button class="btn big" type="button" id="back">‹ Back</button>
+      <button class="btn big primary" type="button" id="next">Next ›</button>
+      <button class="btn big" type="button" id="play">▶ Play</button>
+      <span class="tick" id="tick"></span>
+    </div>
+    <div class="work" id="work"></div>
+  </div>
+</div>
+
+<div class="box note" style="margin-top:1.4rem">
+  <span class="box-tag">What is real and what is toy</span>
+  Real, as in PTv3's xCPE: a 3 × 3 × 3 kernel with 27 offsets, one C × C weight matrix per offset, sums over the occupied neighbours only, an output only at occupied voxels (a submanifold sparse convolution), and the counts of step 5 (channels 32 to 512; 2, 2, 2, 6, 2 blocks in the encoder and 2 per decoder stage, as in the released code). After the convolution xCPE applies a linear layer and a LayerNorm and adds its input back: x + LN(Linear(Conv(x))). Toy: a 5 × 4 × 3 corner of a room instead of a whole scan; 1 or 3 input channels and 2 output channels instead of 32 to 512; weights −1, 0, +1 picked by hand so every sum can be done in your head. Real weights are learned, and each output channel also has a bias.
+</div>
+
+<nav class="stepnav">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=7">← back to slide 7</a>
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=8">slide 8: put each operator where it is cheap →</a>
+</nav>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ---- the toy scene: a 5 x 4 x 3 block of cells, the corner of a room at the origin ----------------------
+  const NX = 5, NY = 4, NZ = 3;
+  const VOX = [], AT = new Map(), key = (x, y, z) => x + ',' + y + ',' + z;
+  const add = (x, y, z, kind) => { const v = { x, y, z, kind, i: VOX.length }; VOX.push(v); AT.set(key(x, y, z), v); };
+  for (let y = 1; y < NY; y++) for (let z = 0; z < NZ; z++) add(0, y, z, 'wx');      // wall at x = 0, faces +x
+  for (let x = 0; x < NX; x++) for (let z = 0; z < NZ; z++) add(x, 0, z, 'wy');      // wall at y = 0, faces +y
+  for (let x = 1; x < NX; x++) for (let y = 1; y < NY; y++) add(x, y, 0, 'fl');      // floor at z = 0, faces +z
+  const KIND = {
+    wx: { name: 'wall facing +x', b: 3, n: [1, 0, 0] },
+    wy: { name: 'wall facing +y', b: 3, n: [0, 1, 0] },
+    fl: { name: 'floor', b: 1, n: [0, 0, 1] },
+  };
+  const OFF = [];
+  for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) OFF.push([dx, dy, dz]);
+  // hand-picked kernels (real ones are learned): the weight of each offset
+  const K1 = [(o) => -o[0]];                                                                   // one channel: −x side minus +x side
+  const K3 = [(o) => (o[0] === -1 ? 1 : 0), (o) => (o[1] === -1 ? 1 : 0), (o) => (o[2] === 0 ? 1 : 0)];      // output 1
+  const K4 = [(o) => (o[2] === 0 ? -1 : 0), (o) => (o[2] === 0 ? -1 : 0), (o) => (o[2] === 0 ? 1 : 0)];      // output 2
+  const CHN = ['n<sub>x</sub>', 'n<sub>y</sub>', 'n<sub>z</sub>'], CHT = ['nx', 'ny', 'nz'];
+  const bright = (v) => [KIND[v.kind].b], normal = (v) => KIND[v.kind].n;
+  // one output channel at voxel P: sum over occupied neighbours and input channels of weight × feature
+  function conv(P, ks, feat) {
+    let tot = 0; const terms = [];
+    OFF.forEach((o) => {
+      const v = AT.get(key(P.x + o[0], P.y + o[1], P.z + o[2])); if (!v) return;
+      const f = feat(v), per = ks.map((k, c) => k(o) * f[c]), s = per.reduce((a, b) => a + b, 0);
+      terms.push({ o, v, f, per, s }); tot += s;
+    });
+    return { tot, terms };
+  }
+  const OUT1 = VOX.map((v) => conv(v, K1, bright).tot), OUT3 = VOX.map((v) => conv(v, K3, normal).tot), OUT4 = VOX.map((v) => conv(v, K4, normal).tot);
+
+  const TMAX = { 1: 2, 2: 3, 3: 3, 4: 2, 5: 1 };
+  const P0 = AT.get(key(1, 2, 0)), YAW0 = 3.89, PITCH0 = 0.55;
+  let step = 1, t = 0, P = P0, SEL = [-1, 0, 0], timer = null, yaw = YAW0, pitch = PITCH0;
+
+  // ---- svg helpers -----------------------------------------------------------------------------------------
+  const board = document.getElementById('board'), work = document.getElementById('work'), caption = document.getElementById('caption');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (p || board).appendChild(e); return e; };
+  const txt = (s, a, p) => { const e = el('text', a, p); e.textContent = s; return e; };
+  const halo = { stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+  const AMBER = '#d97706', INK = '#1f2430', MUTED = '#5b6472';
+  const WPOS = '#e07a1f', WNEG = '#7c5cc4', WZERO = '#e6e3dc';                 // kernel weights: +1, −1, 0
+  const NCOL = { wx: '#d9534f', wy: '#3fa65f', fl: '#4a7bd8' };                 // normal map: +x red, +y green, +z blue
+  const BCOL = { 1: '#8d929c', 3: '#ece6d6' };                                  // brightness 1 and 3
+  const CONV = '#5ab4e5', ATTN = '#d9631e';                                     // slide 7's blue and orange
+  const wcol = (w) => (w > 0 ? WPOS : w < 0 ? WNEG : WZERO);
+  const sgn = (w) => (w > 0 ? '+' + w : w < 0 ? '−' + -w : '0');
+  const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const shade = (hex, f) => 'rgb(' + rgb(hex).map((c) => Math.round(c * f)).join(',') + ')';
+  const mix = (a, b, u) => { const A = rgb(a), B = rgb(b); return '#' + A.map((c, i) => Math.round(c + (B[i] - c) * u).toString(16).padStart(2, '0')).join(''); };
+  const outCol = (v, max) => (v === 0 ? WZERO : mix(WZERO, v > 0 ? WPOS : WNEG, Math.min(1, 0.25 + 0.75 * Math.abs(v) / max)));
+  const fmt = (n) => n.toLocaleString('en-US');
+  const mill = (n) => (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + ' M';
+
+  // ---- a small 3-D engine: orthographic view, painter's order, cubes ----------------------------------------
+  function rot(p) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const x1 = p[0] * c - p[1] * s, y1 = p[0] * s + p[1] * c;
+    return [x1, y1 * sp + p[2] * cp, y1 * cp - p[2] * sp];                       // screen right, screen up, depth
+  }
+  const fval = (n) => -(n[0] * Math.sin(yaw) + n[1] * Math.cos(yaw)) * Math.cos(pitch) + n[2] * Math.sin(pitch);
+  const facing = (n) => fval(n) > 1e-9;
+  function view(c, r, rect) {                     // fit a sphere of radius r around c: the picture keeps its size while it turns
+    const k = Math.min(rect.w, rect.h) / (2 * r), cc = rot(c);
+    return { sx: (p) => { const q = rot(p); return [rect.x + rect.w / 2 + k * (q[0] - cc[0]), rect.y + rect.h / 2 - k * (q[1] - cc[1]), q[2]]; } };
+  }
+  const FACES = [];
+  [0, 1, 2].forEach((a) => [-1, 1].forEach((sg) => {
+    const b = (a + 1) % 3, c = (a + 2) % 3, n = [0, 0, 0]; n[a] = sg;
+    const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => { const p = [0, 0, 0]; p[a] = sg; p[b] = u; p[c] = w; return p; });
+    FACES.push({ n, pts, f: a === 2 ? (sg > 0 ? 1 : 0.62) : a === 0 ? 0.86 : 0.74 });
+  }));
+  function cube(V, ctr, h, fill, o = {}) {
+    const g = el('g', o.attrs || {}), hz = o.hz || h;
+    FACES.forEach((F) => {
+      if (!facing(F.n)) return;
+      const pts = F.pts.map((p) => V.sx([ctr[0] + p[0] * h, ctr[1] + p[1] * h, ctr[2] + p[2] * hz]));
+      el('polygon', { points: pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '), fill: shade(fill, F.f), stroke: o.stroke || 'rgba(31,36,48,0.35)', 'stroke-width': o.sw || 0.8, 'stroke-linejoin': 'round' }, g);
+    });
+    if (o.op !== undefined && o.op < 1) g.setAttribute('opacity', o.op);
+    return g;
+  }
+  function ghost(V, ctr, h, hz) {                 // silhouette edges of a cube, drawn on top: marks a hidden cube
+    const P8 = []; [-1, 1].forEach((a) => [-1, 1].forEach((b) => [-1, 1].forEach((c) => P8.push(V.sx([ctr[0] + a * h, ctr[1] + b * h, ctr[2] + c * hz])))));
+    [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([i, j]) =>
+      el('line', { x1: P8[i][0], y1: P8[i][1], x2: P8[j][0], y2: P8[j][1], stroke: INK, 'stroke-width': 2, 'stroke-dasharray': '3 2', 'pointer-events': 'none' }));
+  }
+  const paint = (items) => items.sort((a, b) => b.d - a.d).forEach((it) => it.draw());
+  const label = (s, x, y, a = {}) => txt(s, Object.assign({ x, y, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: INK, 'pointer-events': 'none' }, halo, a));
+  function gizmo(x0, y0, L = 26) {
+    [[1, 0, 0, 'x'], [0, 1, 0, 'y'], [0, 0, 1, 'z']].forEach(([a, b, c, n]) => {
+      const q = rot([a, b, c]), x = x0 + L * q[0], y = y0 - L * q[1];
+      el('line', { x1: x0, y1: y0, x2: x, y2: y, stroke: INK, 'stroke-width': 1.6 });
+      el('circle', { cx: x, cy: y, r: 2.2, fill: INK });
+      label(n, x0 + (L + 10) * q[0], y0 - (L + 10) * q[1] + 4, { 'font-size': 12, fill: INK });
+    });
+  }
+
+  // the kernel: 27 cubes at offsets (dx, dy, dz); ks gives each cube its weight (or null: plain)
+  function drawKernel(rect, kf, o = {}) {
+    const sp = o.sp || 1.3, sz = o.sz || sp, h = 0.5, hz = o.hz || h;
+    const box = o.title ? { x: rect.x, y: rect.y + 18, w: rect.w, h: rect.h - 18 } : rect;
+    const V = view([0, 0, 0], Math.hypot(sp + h, sp + h, sz + hz), box);
+    paint(OFF.map((off) => {
+      const ctr = [off[0] * sp, off[1] * sp, off[2] * sz];
+      return { d: V.sx(ctr)[2], draw: () => {
+        const w = kf ? kf(off) : null, centre = !off[0] && !off[1] && !off[2], sel = o.sel && off.join() === o.sel.join();
+        const fill = w === null ? (centre ? '#f3c77a' : '#d6d3cb') : wcol(w);
+        cube(V, ctr, h, fill, { attrs: { 'data-o': off.join(','), style: 'cursor:pointer' }, stroke: sel ? INK : centre ? AMBER : undefined, sw: sel ? 2.6 : centre ? 1.8 : 0.8, hz, op: o.see && !centre ? 0.42 : 1 });
+        if (o.labels && w !== null) { const q = V.sx([ctr[0], ctr[1], ctr[2] + hz]); label(sgn(w), q[0], q[1] + 4, { 'font-size': o.fs || 12 }); }
+      } };
+    }));
+    if (o.sel) ghost(V, [o.sel[0] * sp, o.sel[1] * sp, o.sel[2] * sz], h + 0.04, hz + 0.04);
+    if (o.title) { const e = txt('', { x: rect.x + rect.w / 2, y: rect.y + 11, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill: o.tcol || INK });
+      e.innerHTML = o.title.replace(/n_([xyz])/g, 'n<tspan baseline-shift="sub" font-size="9">$1</tspan>'); }
+    return V;
+  }
+  // the scene: occupied voxels only
+  const SC = [(NX - 1) / 2, (NY - 1) / 2, (NZ - 1) / 2], SR = Math.hypot(NX / 2, NY / 2, NZ / 2);
+  const inK = (v, Q) => Math.abs(v.x - Q.x) <= 1 && Math.abs(v.y - Q.y) <= 1 && Math.abs(v.z - Q.z) <= 1;
+  function drawScene(rect, colorOf, o = {}) {
+    const V = view(SC, SR, rect);
+    paint(VOX.map((v) => ({ d: V.sx([v.x, v.y, v.z])[2], draw: () => {
+      const isP = o.P && v === o.P, k = o.P && inK(v, o.P), op = o.fade && o.P && !k ? 0.2 : 1;
+      cube(V, [v.x, v.y, v.z], 0.46, colorOf(v), { attrs: { 'data-v': v.i, style: 'cursor:pointer' }, stroke: isP ? AMBER : undefined, sw: isP ? 2.8 : 0.8, op });
+      const lab = o.label ? o.label(v, k) : null, F = labelFace(v);
+      if (lab !== null && lab !== undefined && op === 1 && F) { const q = V.sx([v.x + 0.47 * F.n[0], v.y + 0.47 * F.n[1], v.z + 0.47 * F.n[2]]); label(String(lab), q[0], q[1] + 4, { 'font-size': o.fs || 11 }); }
+    } })));
+    if (o.P && o.box) kernelBox(V, o.P);
+    return V;
+  }
+  function labelFace(v) {                         // the exposed face that faces the camera most (none: the voxel is hidden)
+    let best = null;
+    FACES.forEach((F) => { const f = fval(F.n); if (f > 0.15 && !AT.has(key(v.x + F.n[0], v.y + F.n[1], v.z + F.n[2])) && (!best || f > best.f)) best = { n: F.n, f }; });
+    return best;
+  }
+  function kernelBox(V, Q) {                      // the 3 x 3 x 3 window around Q; hidden edges dashed
+    const c = [Q.x, Q.y, Q.z], e = 1.5;
+    [0, 1, 2].forEach((a) => {
+      const b = (a + 1) % 3, d = (a + 2) % 3;
+      [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sb, sd]) => {
+        const p1 = c.slice(), p2 = c.slice(); p1[a] -= e; p2[a] += e; p1[b] += sb * e; p2[b] += sb * e; p1[d] += sd * e; p2[d] += sd * e;
+        const nb = [0, 0, 0], nd = [0, 0, 0]; nb[b] = sb; nd[d] = sd;
+        const vis = facing(nb) || facing(nd), q1 = V.sx(p1), q2 = V.sx(p2);
+        el('line', { x1: q1[0], y1: q1[1], x2: q2[0], y2: q2[1], stroke: AMBER, 'stroke-width': vis ? 2.2 : 1.4, 'stroke-dasharray': vis ? '' : '4 3', opacity: vis ? 1 : 0.7, 'pointer-events': 'none' });
+      });
+    });
+  }
+  function legend(items, x, y) {                  // [[colour, text], ...] in one row
+    let cx = x;
+    items.forEach(([c, s]) => {
+      el('rect', { x: cx, y: y - 9, width: 11, height: 11, rx: 2, fill: c, stroke: 'rgba(0,0,0,0.25)' });
+      const e = txt(s, { x: cx + 15, y, 'font-size': 11.5, fill: INK }); cx += 22 + e.getComputedTextLength();
+    });
+  }
+
+  // ---- the five pictures -------------------------------------------------------------------------------------
+  function draw1() {
+    const R = { x: 20, y: 18, w: 420, h: 410 };
+    if (t === 0) drawKernel(R, null, { sel: SEL, see: true });
+    else if (t === 1) drawKernel(R, K1[0], { sel: SEL });
+    else drawKernel(R, K1[0], { sel: SEL, sp: 1.15, sz: 3.0, hz: 0.14, labels: true, fs: 13 });
+    if (t >= 1) legend([[WPOS, 'weight +1'], [WZERO, '0'], [WNEG, '−1']], 150, 458);
+    else legend([['#f3c77a', 'the voxel itself, offset (0, 0, 0)'], ['#d6d3cb', 'a neighbour']], 110, 458);
+    gizmo(48, 410);
+  }
+  function draw2() {
+    const R = { x: 10, y: 10, w: 440, h: 420 };
+    if (t === 0) {
+      drawScene(R, (v) => BCOL[KIND[v.kind].b], { label: (v) => KIND[v.kind].b });
+      legend([[BCOL[1], 'floor: brightness 1'], [BCOL[3], 'walls: brightness 3']], 110, 458);
+    } else if (t < 3) {
+      drawScene(R, (v) => (inK(v, P) ? wcol(K1[0]([v.x - P.x, v.y - P.y, v.z - P.z])) : BCOL[KIND[v.kind].b]), {
+        P, fade: true, box: true,
+        label: (v, k) => (!k ? null : t === 1 ? KIND[v.kind].b : sgn(K1[0]([v.x - P.x, v.y - P.y, v.z - P.z]) * KIND[v.kind].b)) });
+      legend([[WPOS, 'weight +1'], [WZERO, '0'], [WNEG, '−1'], ['#ffffff', t === 1 ? 'label: brightness' : 'label: weight × brightness']], 70, 458);
+    } else {
+      const max = Math.max(...OUT1.map(Math.abs));
+      drawScene(R, (v) => outCol(OUT1[v.i], max), { P, label: (v) => OUT1[v.i] });
+      legend([[outCol(max, max), 'positive output'], [WZERO, '0'], [outCol(-max, max), 'negative']], 110, 458);
+    }
+    gizmo(40, 405);
+  }
+  function draw3() {
+    const RS = t === 0 ? { x: 10, y: 10, w: 440, h: 420 } : { x: 60, y: 4, w: 340, h: 270 };
+    const nc = (v) => NCOL[v.kind];
+    if (t <= 1) drawScene(RS, nc, {});
+    else if (t === 2) drawScene(RS, (v) => (inK(v, P) ? nc(v) : '#d8d5ce'), { P, fade: true, box: true });
+    else { const max = Math.max(...OUT3.map(Math.abs)); drawScene(RS, (v) => outCol(OUT3[v.i], max), { P, label: (v) => OUT3[v.i], fs: 10 }); }
+    if (t === 0) legend([[NCOL.wx, 'faces +x: n = (1, 0, 0)'], [NCOL.wy, '+y: (0, 1, 0)'], [NCOL.fl, '+z: (0, 0, 1)']], 40, 458);
+    else K3.forEach((k, c) => drawKernel({ x: 8 + c * 150, y: 284, w: 144, h: 170 }, k, { title: 'kernel for ' + CHT[c].replace('n', 'n_'), tcol: [NCOL.wx, NCOL.wy, NCOL.fl][c], sp: 1.25 }));
+    gizmo(30, t === 0 ? 405 : 250, 22);
+  }
+  function draw4() {
+    [K3, K4].forEach((ks, r) => {
+      label('output ' + (r + 1), 22, 128 + r * 210, { transform: `rotate(-90 22 ${128 + r * 210})`, 'font-size': 13 });
+      ks.forEach((k, c) => drawKernel({ x: 38 + c * 140, y: (r === 0 ? 22 : 40) + r * 210, w: 136, h: r === 0 ? 204 : 186 }, k, { sel: t >= 1 ? SEL : null, title: r === 0 ? 'from ' + CHT[c].replace('n', 'n_') : null, tcol: [NCOL.wx, NCOL.wy, NCOL.fl][c], sp: 1.25 }));
+    });
+    legend([[WPOS, '+1'], [WZERO, '0'], [WNEG, '−1']].concat(t >= 1 ? [['#ffffff', 'dark outline: offset (' + SEL.map(sgn).join(', ') + ')']] : []), 60, 462);
+  }
+  function draw5() {
+    const rows = t === 0 ? CH.map((C) => ({ n: 'C = ' + C, a: 27 * C * C, b: 12 * C * C }))
+                         : STAGES.map((s) => ({ n: s[0], a: 27 * s[2] * s[1] * s[1], b: 12 * s[2] * s[1] * s[1] }));
+    const max = Math.max(...rows.map((r) => r.a + r.b)), x0 = 70, W = 300, top = 52, rh = t === 0 ? 62 : 40;
+    label(t === 0 ? 'Weights in ONE block' : 'Weights in each stage (blocks × per block)', 230, 22, { 'font-size': 13 });
+    legend([[CONV, 'xCPE convolution 27C²'], [ATTN, 'attention + MLP 12C²']], 92, 42);
+    rows.forEach((r, i) => {
+      const y = top + 14 + i * rh, wa = W * r.a / max, wb = W * r.b / max;
+      txt(r.n, { x: x0 - 8, y: y + 12, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 700, fill: INK });
+      el('rect', { x: x0, y, width: Math.max(wa, 0.8), height: 18, fill: CONV, rx: 3 });
+      el('rect', { x: x0 + wa + 2, y, width: Math.max(wb, 0.8), height: 18, fill: ATTN, rx: 3 });
+      txt(mill(r.a) + ' + ' + mill(r.b), { x: x0 + wa + wb + 8, y: y + 13, 'font-size': 11, fill: MUTED });
+    });
+    if (t === 1) { const y = top + 14 + rows.length * rh + 8; txt('Sum: ' + mill(TOT.a) + ' convolution, ' + mill(TOT.b) + ' attention + MLP, of 46.2 M', { x: 230, y, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill: INK }); }
+  }
+  const CH = [32, 64, 128, 256, 512];
+  const STAGES = [['E0', 32, 2], ['E1', 64, 2], ['E2', 128, 2], ['E3', 256, 6], ['E4', 512, 2], ['D3', 256, 2], ['D2', 128, 2], ['D1', 64, 2], ['D0', 64, 2]];
+  const TOT = STAGES.reduce((s, [, C, B]) => ({ a: s.a + 27 * B * C * C, b: s.b + 12 * B * C * C }), { a: 0, b: 0 });
+
+  // ---- captions ----------------------------------------------------------------------------------------------
+  const PP = () => `P = (${P.x}, ${P.y}, ${P.z})`;
+  const CAP = {
+    1: ['<b>A 3×3×3 kernel</b> covers one voxel (amber) and its 26 neighbours. Each neighbour is named by its offset (dx, dy, dz), and each of dx, dy, dz is −1, 0 or +1: 3 × 3 × 3 = <b>27 offsets</b>. Click a cube to read its offset.',
+        '<b>One channel in, one channel out:</b> the kernel holds one number per offset, <b>27 weights</b>. These are picked by hand: +1 on the −x side, −1 on the +x side, 0 in the middle. The kernel answers "is there more on my −x side than on my +x side?"',
+        'The same 27 weights, <b>pulled apart into the three layers</b> dz = −1, 0, +1 so that every number shows. Turn the picture to see the layers from the side.'],
+    2: ['<b>The input:</b> a corner of a room on the grid. Only 36 of the 5 × 4 × 3 = 60 cells are occupied. One channel per voxel: brightness, 1 on the floor and 3 on the walls. Empty cells hold nothing at all, which is why the convolution is called <i>sparse</i>.',
+        () => `<b>Put the kernel on ${PP()}</b> (amber outline). ${conv(P, K1, bright).terms.length} of its 27 cells hold a voxel; the other ${27 - conv(P, K1, bright).terms.length} are empty and are skipped. Colour = the kernel weight at that offset; label = the voxel's brightness.`,
+        () => `<b>Multiply and add:</b> every occupied neighbour gives weight × brightness. At P the sum is <b>${OUT1[P.i]}</b>. Click another voxel to move the kernel.`,
+        '<b>Slide the kernel to every occupied voxel.</b> The output exists only where the input does: a <i>submanifold</i> convolution, as in xCPE. It is large next to the wall at x = 0 and 0 in the middle of the floor: one channel, one pattern.'],
+    3: ['<b>Three channels:</b> now each voxel carries its surface normal, three numbers (n<sub>x</sub>, n<sub>y</sub>, n<sub>z</sub>). The colours are a normal map: red faces +x, green +y, blue +z. PTv3\'s indoor input has 6 channels: colour and normal.',
+        '<b>One kernel per input channel.</b> A 3×3×3 picture holds one number per cube, so three input channels need three pictures: 3 × 27 = <b>81 weights</b> for one output channel.',
+        () => `<b>At ${PP()}</b> each channel is summed with its own kernel, and the three sums are added: one output number, <b>${OUT3[P.i]}</b>.`,
+        '<b>Slide it over every voxel:</b> three input channels, one output channel. Click a voxel to see its three sums.'],
+    4: ['<b>A second output channel needs three kernels of its own.</b> Rows: output channels; columns: input channels. 2 × 3 kernels × 27 = <b>162 weights</b>.',
+        () => `<b>Regroup by offset.</b> Take offset (${SEL.map(sgn).join(', ')}) in all six kernels: the six weights form a 2 × 3 matrix W<sub>o</sub>. The convolution is 27 matrix–vector products, one per offset: y(P) = Σ<sub>o</sub> W<sub>o</sub> x(P + o), over the occupied neighbours. Click any cube to change the offset.`,
+        '<b>With C channels in and C out</b>, each of the 27 offsets holds a C × C matrix: <b>27 C² weights</b> in one convolution. Here C = 3 in and 2 out; in PTv3, C runs from 32 to 512.'],
+    5: ['<b>One PTv3 block:</b> xCPE\'s convolution has 27C² weights; attention (Q, K, V and output: 4C²) plus the MLP (C → 4C → C: 8C²) have 12C². The ratio is 27 : 12 at every width, but both grow with C².',
+        '<b>The whole model:</b> multiply by the blocks in each stage and add. The convolution is 30.8 M of PTv3\'s 46.2 M parameters, <b>67 %</b>; attention + MLP are 13.7 M, <b>30 %</b>. E3 and E4 hold most of it: the long blue bars of slide 7.'],
+  };
+
+  // ---- the work panel ----------------------------------------------------------------------------------------
+  const lab = (s) => `<span class="lab">${s}</span>`;
+  const offs = (o) => '(' + o.map(sgn).join(', ') + ')';
+  function layersTable(kf) {
+    let h = '<div class="layers">';
+    [1, 0, -1].forEach((dz) => {
+      h += `<table class="g"><caption>layer dz = ${sgn(dz)}</caption>`;
+      [1, 0, -1].forEach((dy) => { h += '<tr>' + [-1, 0, 1].map((dx) => { const w = kf([dx, dy, dz]); return `<td style="background:${wcol(w)};color:${w ? '#fff' : INK}">${sgn(w)}</td>`; }).join('') + '</tr>'; });
+      h += '</table>';
+    });
+    return h + '</div><p class="quiet">Each layer seen from above: dx from −1 (left column) to +1 (right), dy from +1 (top row) to −1 (bottom). In the picture x points towards you and to the left, so the picture shows the same layer turned.</p>';
+  }
+  function groups(terms, val) {                     // equal (weight, input) pairs counted together
+    const m = new Map();
+    terms.forEach((tm) => { const [w, f, n] = val(tm); const k = w + '|' + f + '|' + n; const g = m.get(k) || { w, f, n, c: 0 }; g.c++; m.set(k, g); });
+    return [...m.values()].sort((a, b) => b.w - a.w);
+  }
+  function renderWork() {
+    let h = '';
+    if (step === 1) {
+      const n = SEL.filter((d) => d !== 0).length;
+      h += lab('the selected offset') + `<p>Offset <b>${offs(SEL)}</b>: ${n === 0 ? 'the voxel itself' : n === 1 ? 'shares a face with the centre' : n === 2 ? 'shares an edge with the centre' : 'shares a corner with the centre'}${t >= 1 ? `; weight <b>${sgn(K1[0](SEL))}</b>` : ''}.</p>`;
+      if (t === 0) h += lab('count') + '<p>dx, dy, dz each take 3 values: 3 × 3 × 3 = 27 offsets. 1 centre, 6 face neighbours, 12 edge neighbours, 8 corner neighbours: 1 + 6 + 12 + 8 = 27.</p>';
+      if (t === 1) h += lab('count') + '<p>1 input channel × 27 offsets × 1 output channel = <b>27 weights</b>.</p><p class="quiet">The weight depends only on dx here (w = −dx), so the kernel looks the same in every layer. A learned kernel has 27 different numbers.</p>';
+      if (t === 2) h += lab('the 27 weights, layer by layer') + layersTable(K1[0]);
+    } else if (step === 2) {
+      const r = conv(P, K1, bright);
+      if (t === 0) {
+        h += lab('the input') + '<table class="t"><tr><th>surface</th><th>voxels</th><th>brightness</th></tr>' +
+          ['wx', 'wy', 'fl'].map((k) => `<tr><td>${KIND[k].name}</td><td>${VOX.filter((v) => v.kind === k).length}</td><td>${KIND[k].b}</td></tr>`).join('') +
+          '<tr><td>empty</td><td>24</td><td>nothing</td></tr></table><p class="quiet">36 voxels, one number each. A dense 3-D convolution would visit all 60 cells; a sparse one visits only the 36.</p>';
+      } else if (t < 3) {
+        h += lab(`the kernel on ${PP()}, a ${KIND[P.kind].name} voxel`);
+        h += `<p>${r.terms.length} of the 27 cells hold a voxel. Grouped by weight and brightness:</p><table class="t"><tr><th>neighbours</th><th>weight</th><th>brightness</th>${t === 2 ? '<th>sum</th>' : ''}</tr>`;
+        groups(r.terms, (tm) => [K1[0](tm.o), tm.f[0], 0]).forEach((g) => { h += `<tr><td>${g.c}</td><td>${sgn(g.w)}</td><td>${g.f}</td>${t === 2 ? `<td>${g.c} × (${sgn(g.w)} × ${g.f}) = ${sgn(g.c * g.w * g.f)}</td>` : ''}</tr>`; });
+        h += '</table>';
+        if (t === 2) h += `<p>Output at P = <b>${r.tot}</b>.</p><p class="quiet">The ${27 - r.terms.length} empty cells add nothing: they are not even visited.</p>`;
+      } else {
+        const by = (k) => [...new Set(VOX.filter((v) => v.kind === k).map((v) => OUT1[v.i]))].sort((a, b) => b - a).join(', ');
+        h += lab('the output, one number per voxel') + `<p>At ${PP()}: <b>${OUT1[P.i]}</b>.</p><table class="t"><tr><th>surface</th><th>outputs that occur</th></tr>` +
+          ['wx', 'wy', 'fl'].map((k) => `<tr><td>${KIND[k].name}</td><td>${by(k)}</td></tr>`).join('') + '</table>' +
+          '<p class="quiet">Middle of the floor: the −x and +x sides look the same, so 0. Next to the wall at x = 0: bright wall on the −x side, so a large number. The pattern this kernel detects is "a brighter surface on my −x side".</p>' +
+          lab('in xCPE') + '<p>The convolution\'s output then goes through a linear layer and a LayerNorm and is added back to the input: x + LN(Linear(Conv(x))).</p>';
+      }
+    } else if (step === 3) {
+      if (t === 0) {
+        h += lab('three channels per voxel') + '<table class="t"><tr><th>surface</th><th>voxels</th><th>n<sub>x</sub></th><th>n<sub>y</sub></th><th>n<sub>z</sub></th></tr>' +
+          ['wx', 'wy', 'fl'].map((k) => `<tr><td>${KIND[k].name}</td><td>${VOX.filter((v) => v.kind === k).length}</td>${KIND[k].n.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('') + '</table>' +
+          '<p class="quiet">x, y, z appear twice now: as the directions of the kernel\'s offsets, and as the three input channels. They are different things: an offset says <i>where</i> the neighbour is, a channel says <i>what</i> is stored there.</p>';
+      } else if (t === 1) {
+        h += lab('three kernels, one per input channel') + '<table class="t"><tr><th>kernel for</th><th>+1 where</th><th>it asks</th></tr>' +
+          '<tr><td>n<sub>x</sub></td><td>the −x face (dx = −1)</td><td>a +x-facing wall on my −x side?</td></tr>' +
+          '<tr><td>n<sub>y</sub></td><td>the −y face (dy = −1)</td><td>a +y-facing wall on my −y side?</td></tr>' +
+          '<tr><td>n<sub>z</sub></td><td>the middle layer (dz = 0)</td><td>floor at my height?</td></tr></table>' +
+          '<p>3 channels × 27 offsets = <b>81 weights</b> for one output channel.</p>';
+      } else {
+        const r = conv(P, K3, normal);
+        h += lab(`at ${PP()}, a ${KIND[P.kind].name} voxel`) + '<table class="t"><tr><th>channel</th><th>neighbours that count</th><th>sum</th></tr>';
+        [0, 1, 2].forEach((c) => { const nz = r.terms.filter((tm) => tm.per[c] !== 0), s = nz.reduce((a, tm) => a + tm.per[c], 0); h += `<tr><td>${CHN[c]}</td><td>${nz.length ? nz.length + ' with weight × value = ' + sgn(nz[0].per[c]) : 'none'}</td><td>${sgn(s)}</td></tr>`; });
+        h += `<tr class="me"><td>output</td><td>three sums added</td><td>${OUT3[P.i]}</td></tr></table>`;
+        h += `<p class="quiet">The other neighbours meet a weight of 0 or a channel value of 0. ${r.terms.length} of the 27 cells are occupied.</p>`;
+        if (t === 3) { const ex = [[1, 2, 0], [1, 1, 0], [3, 2, 0]].map(([x, y, z]) => AT.get(key(x, y, z))); h += lab('three floor voxels') + '<table class="t"><tr><th>voxel</th><th>output</th></tr>' + ex.map((v) => `<tr${v === P ? ' class="me"' : ''}><td>(${v.x}, ${v.y}, ${v.z})${v.x === 1 && v.y === 1 ? ' corner' : v.x === 1 ? ' by the wall' : ' middle'}</td><td>${OUT3[v.i]}</td></tr>`).join('') + '</table>'; }
+      }
+    } else if (step === 4) {
+      const y1 = OUT3[P.i], y2 = OUT4[P.i];
+      if (t === 0) {
+        h += lab('two output channels at ' + PP()) + `<p>Output 1 (top row, step 3): <b>${y1}</b>. Output 2 (bottom row: −1, −1, +1 on the middle layer, "floor minus walls at my height"): <b>${y2}</b>.</p><p>y(P) = (${y1}, ${y2}).</p>` +
+          lab('count') + '<p>2 outputs × 3 inputs × 27 offsets = <b>162 weights</b>.</p>';
+      } else if (t === 1) {
+        const Wm = [K3, K4].map((ks) => ks.map((k) => k(SEL))), v = AT.get(key(P.x + SEL[0], P.y + SEL[1], P.z + SEL[2]));
+        const mat = (M) => '<table class="m">' + M.map((row) => '<tr>' + row.map((x) => `<td>${sgn(x)}</td>`).join('') + '</tr>').join('') + '</table>';
+        h += lab('offset ' + offs(SEL)) + `<p>W<sub>o</sub> = ${mat(Wm)} &nbsp;rows: outputs 1, 2; columns: n<sub>x</sub>, n<sub>y</sub>, n<sub>z</sub></p>`;
+        if (v) { const x = normal(v), p = Wm.map((row) => row.reduce((a, w, c) => a + w * x[c], 0)); h += `<p>P + o = (${v.x}, ${v.y}, ${v.z}), a ${KIND[v.kind].name} voxel: x = ${mat(x.map((a) => [a]))} so W<sub>o</sub> x = ${mat(p.map((a) => [a]))}</p>`; }
+        else h += `<p>P + o = (${P.x + SEL[0]}, ${P.y + SEL[1]}, ${P.z + SEL[2]}) is empty: this offset adds nothing at P.</p>`;
+        const terms = OFF.map((o) => AT.get(key(P.x + o[0], P.y + o[1], P.z + o[2]))).filter(Boolean).length;
+        h += `<p class="quiet">Adding W<sub>o</sub> x over the ${terms} occupied offsets gives y(P) = (${y1}, ${y2}). This is how sparse-convolution libraries compute it: for each offset, gather the voxels that have a neighbour there, multiply by W<sub>o</sub>, add.</p>`;
+      } else {
+        const rows = [[1, 1], [3, 1], [3, 2], [32, 32], [256, 256], [512, 512]];
+        h += lab('weights = 27 × C_in × C_out') + '<table class="t"><tr><th>C in</th><th>C out</th><th>weights</th></tr>' +
+          rows.map(([a, b]) => `<tr${a === 512 ? ' class="me"' : ''}><td>${a}</td><td>${b}</td><td>${fmt(27 * a * b)}</td></tr>`).join('') + '</table>' +
+          '<p class="quiet">In xCPE the channels in and out are equal (C × C). One convolution in PTv3\'s E4, with C = 512, has 7.1 M weights: more than the whole of step 5\'s E0–E2 together.</p>';
+      }
+    } else {
+      if (t === 0) {
+        h += lab('per block') + '<table class="t"><tr><th>C</th><th>conv 27C²</th><th>attention + MLP 12C²</th></tr>' + CH.map((C) => `<tr><td>${C}</td><td>${fmt(27 * C * C)}</td><td>${fmt(12 * C * C)}</td></tr>`).join('') + '</table>' +
+          '<p class="quiet">Attention: Q, K, V and the output projection are 4 matrices of C × C. MLP: C → 4C → C, 2 × 4C². Biases and norms are a few thousand more, left out.</p>';
+      } else {
+        h += lab('per stage, blocks × per block') + '<table class="t"><tr><th>stage</th><th>C</th><th>blocks</th><th>conv</th><th>attn + MLP</th></tr>' +
+          STAGES.map(([n, C, B]) => `<tr${n === 'E3' || n === 'E4' ? ' class="me"' : ''}><td>${n}</td><td>${C}</td><td>${B}</td><td>${mill(27 * B * C * C)}</td><td>${mill(12 * B * C * C)}</td></tr>`).join('') +
+          `<tr><td><b>sum</b></td><td></td><td></td><td><b>${mill(TOT.a)}</b></td><td><b>${mill(TOT.b)}</b></td></tr></table>` +
+          `<p>${mill(TOT.a)} / 46.2 M = <b>${Math.round(100 * TOT.a / 46.2e6)} %</b>; ${mill(TOT.b)} / 46.2 M = <b>${Math.round(100 * TOT.b / 46.2e6)} %</b>, the shares LitePT measures (slide 7). The last 3 % are xCPE's linear layer, norms, pooling and the head.</p>` +
+          '<p class="quiet">E3 and E4 alone hold 24.8 M convolution weights, more than half of PTv3. LitePT drops the convolution exactly there.</p>';
+      }
+    }
+    work.innerHTML = h;
+  }
+
+  // ---- drawing and navigation ----------------------------------------------------------------------------------
+  function drawBoard() { board.innerHTML = ''; [draw1, draw2, draw3, draw4, draw5][step - 1](); }
+  function draw() {
+    drawBoard(); renderWork();
+    const c = CAP[step][t]; caption.innerHTML = `<span class="n">Step ${step} · part ${t + 1}</span>` + (typeof c === 'function' ? c() : c);
+    document.querySelectorAll('#steps button').forEach((b) => { const s = Number(b.dataset.s); b.classList.toggle('on', s === step); b.classList.toggle('done', s < step); });
+    document.getElementById('back').disabled = step === 1 && t === 0;
+    document.getElementById('next').textContent = step === 5 && t === TMAX[5] ? 'Start over ↺' : 'Next ›';
+    const play = document.getElementById('play');
+    play.textContent = timer ? '❚❚ Pause' : (t === TMAX[step] ? '↺ Play this step again' : '▶ Play this step');
+    document.getElementById('tick').textContent = `part ${t + 1} of ${TMAX[step] + 1}`;
+    document.getElementById('hint').textContent = step === 5 ? 'counted from PTv3\'s channels and blocks' : (step === 2 || step === 3) ? 'drag to turn · click a voxel to move the kernel' : 'drag to turn · click a cube to pick its offset';
+    document.getElementById('resetv').hidden = step === 5;
+  }
+  function stop() { clearTimeout(timer); timer = null; }
+  function next() { stop(); if (t < TMAX[step]) t++; else if (step === 5) { step = 1; t = 0; } else { step++; t = 0; } draw(); }
+  function back() { stop(); if (t > 0) t--; else if (step > 1) { step--; t = TMAX[step]; } draw(); }
+  function play() {
+    if (timer) { stop(); draw(); return; }
+    if (t === TMAX[step]) t = 0;
+    const tick = () => { if (t >= TMAX[step]) { stop(); draw(); return; } t++; timer = setTimeout(tick, 2200); draw(); };
+    timer = setTimeout(tick, 600); draw();
+  }
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('back').addEventListener('click', back);
+  document.getElementById('play').addEventListener('click', play);
+  document.getElementById('resetv').addEventListener('click', () => { yaw = YAW0; pitch = PITCH0; drawBoard(); });
+  document.getElementById('steps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stop(); step = Number(b.dataset.s); t = 0; draw(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') back(); });
+  // drag turns the picture; a click without a drag picks a cube
+  let drag = null;
+  board.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: false, target: e.target }; });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || step === 5) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true; drag.x = e.clientX; drag.y = e.clientY;
+    yaw -= dx * 0.01; pitch = Math.max(0.12, Math.min(1.35, pitch + dy * 0.01)); drawBoard();
+  });
+  window.addEventListener('pointerup', () => {
+    if (drag && !drag.moved) {
+      const g = drag.target.closest && drag.target.closest('[data-v],[data-o]');
+      if (g && g.dataset.v !== undefined && (step === 2 || step === 3)) { P = VOX[Number(g.dataset.v)]; if (step === 2 && t === 0) t = 1; if (step === 3 && t < 2) t = 2; draw(); }
+      else if (g && g.dataset.o !== undefined && (step === 1 || step === 4)) { SEL = g.dataset.o.split(',').map(Number); if (step === 4 && t === 0) t = 1; draw(); }
+    }
+    drag = null;
+  });
+  const hs = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map((kv) => kv.split('=')));
+  if (hs.s) step = Math.max(1, Math.min(5, Number(hs.s) || 1));
+  if (hs.t !== undefined) t = Math.max(0, Math.min(TMAX[step], Number(hs.t) || 0));
+  if (hs.p) { const v = AT.get(hs.p); if (v) P = v; }
+  if (hs.o) { const o = hs.o.split(',').map(Number); if (o.length === 3 && o.every((d) => d >= -1 && d <= 1)) SEL = o; }
+  draw();
+})();
+</script>
+</body>
+</html>

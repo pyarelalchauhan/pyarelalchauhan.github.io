@@ -1,5 +1,5 @@
 import { Section } from "./ui";
-import { experience, teaching, service } from "../lib/site";
+import { experience, service } from "../lib/site";
 
 export default function Experience() {
   return (
@@ -51,37 +51,6 @@ export default function Experience() {
               ))}
             </ul>
           </div>
-        ))}
-      </div>
-
-      <div className="mt-8">
-        <h3 className="text-lg font-semibold">
-          Teaching
-        </h3>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          {teaching.role}:{" "}
-          {teaching.courses.map((c, i) => (
-            <span key={c.name}>
-              {c.url ? (
-                <a
-                  href={c.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="link-underline"
-                >
-                  {c.name}
-                </a>
-              ) : (
-                c.name
-              )}
-              {i < teaching.courses.length - 1 ? ", " : "."}
-            </span>
-          ))}
-        </p>
-        {teaching.workshops.map((w) => (
-          <p key={w} className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {w}
-          </p>
         ))}
       </div>
 

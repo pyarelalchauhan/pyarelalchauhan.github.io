@@ -1,0 +1,25 @@
+<svg viewBox="0 0 1100 200" width="1100" height="200" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1100" height="200" fill="#ffffff"/>
+<rect x="20" y="56" width="196" height="72" rx="8" fill="#fff" stroke="#3f4652" stroke-width="1.4"/>
+<text x="118.0" y="82" font-size="13" font-weight="600" fill="#1f2430" text-anchor="middle">1) Tokens and serialization</text>
+<text x="118.0" y="102" font-size="10" font-weight="400" fill="#5b6472" text-anchor="middle" font-style="italic">How does the input become a sequence of in…</text>
+<path d="M216,92 L238,92" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="240" y="56" width="196" height="72" rx="8" fill="#d4f5cf" stroke="#3c9a34" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="338.0" y="82" font-size="13" font-weight="800" fill="#1f2430" text-anchor="middle">2) Embedding and position</text>
+<text x="338.0" y="102" font-size="10" font-weight="400" fill="#5b6472" text-anchor="middle" font-style="italic">How does an integer or a point become a ve…</text>
+<path d="M436,92 L458,92" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="460" y="56" width="196" height="72" rx="8" fill="#fff" stroke="#3f4652" stroke-width="1.4"/>
+<text x="558.0" y="82" font-size="13" font-weight="600" fill="#1f2430" text-anchor="middle">3) Attention</text>
+<text x="558.0" y="102" font-size="10" font-weight="400" fill="#5b6472" text-anchor="middle" font-style="italic">How does one vector absorb its context?</text>
+<path d="M656,92 L678,92" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="680" y="56" width="196" height="72" rx="8" fill="#fff" stroke="#3f4652" stroke-width="1.4"/>
+<text x="778.0" y="82" font-size="13" font-weight="600" fill="#1f2430" text-anchor="middle">4) Mask and interaction</text>
+<text x="778.0" y="102" font-size="10" font-weight="400" fill="#5b6472" text-anchor="middle" font-style="italic">What must attention not see, and how do gr…</text>
+<path d="M876,92 L898,92" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="900" y="56" width="196" height="72" rx="8" fill="#fff" stroke="#3f4652" stroke-width="1.4"/>
+<text x="998.0" y="82" font-size="13" font-weight="600" fill="#1f2430" text-anchor="middle">5) Block and model</text>
+<text x="998.0" y="102" font-size="10" font-weight="400" fill="#5b6472" text-anchor="middle" font-style="italic">How are the pieces stacked into a model, a…</text>
+<text x="550.0" y="30" font-size="13" font-weight="700" fill="#1f2430" text-anchor="middle">One transformer, two kinds of tokens: each lesson answers the question the previous one raised</text>
+<text x="550.0" y="170" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle">LLM instance: GPT-2 small from the course notebooks   ·   point-cloud instance: PTv3 on the course's car point cloud (24 949 points)</text>
+</svg>

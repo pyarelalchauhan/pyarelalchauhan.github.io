@@ -1,0 +1,72 @@
+<svg viewBox="0 0 1000 300" width="1000" height="300" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1000" height="300" fill="#ffffff"/>
+<text x="110" y="30" font-size="13" font-weight="700" fill="#1f2430" text-anchor="start">continuous coordinates (m)</text>
+<text x="470" y="30" font-size="13" font-weight="700" fill="#1f2430" text-anchor="start">⌊ p / g ⌋  with g = 0.05 m</text>
+<text x="820" y="30" font-size="13" font-weight="700" fill="#1f2430" text-anchor="start">grid cell (integers)</text>
+<text x="20" y="79" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">pt 5986</text>
+<rect x="110" y="60" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="155.0" y="79.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.195</text>
+<rect x="200" y="60" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="245.0" y="79.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.340</text>
+<rect x="290" y="60" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="335.0" y="79.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.398</text>
+<path d="M392,75 L456,75" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="470" y="79" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">0.195 / 0.05 = 3.9 → 3   (same for y, z)</text>
+<path d="M770,75 L806,75" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="820" y="60" width="48" height="30" rx="3" fill="#fff7ed" stroke="#d97706" stroke-width="1.2"/>
+<text x="844.0" y="79.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">3</text>
+<rect x="868" y="60" width="48" height="30" rx="3" fill="#fff7ed" stroke="#d97706" stroke-width="1.2"/>
+<text x="892.0" y="79.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">6</text>
+<rect x="916" y="60" width="48" height="30" rx="3" fill="#fff7ed" stroke="#d97706" stroke-width="1.2"/>
+<text x="940.0" y="79.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">7</text>
+<text x="20" y="131" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">pt 12914</text>
+<rect x="110" y="112" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="155.0" y="131.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.185</text>
+<rect x="200" y="112" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="245.0" y="131.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.376</text>
+<rect x="290" y="112" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="335.0" y="131.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.396</text>
+<path d="M392,127 L456,127" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="470" y="131" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">0.185 / 0.05 = 3.7 → 3   (same for y, z)</text>
+<path d="M770,127 L806,127" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="820" y="112" width="48" height="30" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="844.0" y="131.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">3</text>
+<rect x="868" y="112" width="48" height="30" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="892.0" y="131.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">7</text>
+<rect x="916" y="112" width="48" height="30" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="940.0" y="131.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">7</text>
+<text x="20" y="183" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">pt 3368</text>
+<rect x="110" y="164" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="155.0" y="183.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.202</text>
+<rect x="200" y="164" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="245.0" y="183.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.279</text>
+<rect x="290" y="164" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="335.0" y="183.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.399</text>
+<path d="M392,179 L456,179" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="470" y="183" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">0.202 / 0.05 = 4.0 → 4   (same for y, z)</text>
+<path d="M770,179 L806,179" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="820" y="164" width="48" height="30" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="844.0" y="183.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">4</text>
+<rect x="868" y="164" width="48" height="30" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="892.0" y="183.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">5</text>
+<rect x="916" y="164" width="48" height="30" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="940.0" y="183.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">7</text>
+<text x="20" y="235" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">pt 21971</text>
+<rect x="110" y="216" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="155.0" y="235.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.390</text>
+<rect x="200" y="216" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="245.0" y="235.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">1.441</text>
+<rect x="290" y="216" width="90" height="30" rx="3" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.2"/>
+<text x="335.0" y="235.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">1.540</text>
+<path d="M392,231 L456,231" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="470" y="235" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">0.39 / 0.05 = 7.8 → 7   (same for y, z)</text>
+<path d="M770,231 L806,231" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<rect x="820" y="216" width="48" height="30" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="844.0" y="235.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">7</text>
+<rect x="868" y="216" width="48" height="30" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="892.0" y="235.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">28</text>
+<rect x="916" y="216" width="48" height="30" rx="3" fill="#fff" stroke="#1f2430" stroke-width="1.2"/>
+<text x="940.0" y="235.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">30</text>
+<text x="500.0" y="282" font-size="12" font-weight="400" fill="#5b6472" text-anchor="middle">a cell is the point cloud's 'word': every point inside the same 5 cm cube gets the same integer triple</text>
+</svg>

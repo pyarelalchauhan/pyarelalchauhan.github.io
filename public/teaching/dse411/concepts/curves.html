@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From points to a sequence</title>
+<link rel="stylesheet" href="assets/tutorial.css">
+<style>
+  .wrap { max-width: 1180px; }
+  .story { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+  @media (max-width: 900px) { .story { grid-template-columns: 1fr; } }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem; }
+  .stage svg { width: 100%; height: auto; display: block; }
+  .steps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.8rem; }
+  .steps button { font: inherit; font-size: 0.86rem; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; }
+  .steps button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .steps button.done { color: var(--ink); border-color: var(--accent); }
+  .caption { background: var(--card); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 0.9rem 1.1rem; font-size: 1.12rem; line-height: 1.55; min-height: 7.5em; }
+  .caption .n { display: block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin: 0.9rem 0; font-size: 0.9rem; }
+  .ctrl .big { font-size: 1rem; padding: 0.45rem 1.1rem; }
+  .ctrl .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .strip-title { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 1rem 0 0.4rem; }
+  .strip { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 3rem; }
+  .chip { display: inline-grid; justify-items: center; min-width: 2.1rem; padding: 0.2rem 0.3rem; border-radius: 8px; border: 2px solid var(--line); background: #fff; font: 600 0.92rem ui-monospace, Menlo, monospace; transition: background .2s, border-color .2s; }
+  .chip small { font-size: 0.7rem; font-weight: 400; color: var(--muted); }
+  .cut { width: 3px; align-self: stretch; background: var(--ink); border-radius: 2px; margin: 0 4px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 1050px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.8rem 0.8rem; min-width: 0; }
+  .panel h3 { margin: 0 0 0.15rem; font-size: 1.02rem; }
+  .panel .sub { font-size: 0.8rem; color: var(--muted); margin: 0 0 0.4rem; }
+  .panel svg { width: 100%; height: auto; display: block; }
+  .panel .stat { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
+  kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Lessons">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture1_slides.html#p=25">← slide 25</a><span class="sep">·</span>
+  <a href="index.html">Map</a>
+  <a href="try/01.html">The car, serialized (lesson 01)</a>
+  <a href="encoding.html">Next: slide 26 →</a>
+</nav>
+
+<header class="step-head">
+  <span class="step-badge">Slide 25 · Serialization</span>
+  <h1>From Points to a Sequence</h1>
+  <p class="lede">A point cloud has no order. A space-filling curve gives it one. Five steps, one at a time: press <b>Next</b> (or <kbd>→</kbd>).</p>
+</header>
+
+<!-- ======================= PART 1: THE STORY ======================= -->
+<div class="steps" id="steps">
+  <button type="button" data-s="1">1 · Points</button>
+  <button type="button" data-s="2">2 · The curve</button>
+  <button type="button" data-s="3">3 · Number the points</button>
+  <button type="button" data-s="4">4 · The sequence</button>
+  <button type="button" data-s="5">5 · Patches</button>
+</div>
+
+<div class="story">
+  <div class="stage"><svg id="board" viewBox="0 0 440 440" role="img" aria-label="Grid with points and a space-filling curve"></svg></div>
+  <div>
+    <div class="caption" id="caption"></div>
+    <div class="ctrl">
+      <button class="btn big" type="button" id="back">‹ Back</button>
+      <button class="btn big primary" type="button" id="next">Next ›</button>
+      <button class="btn big" type="button" id="replay" hidden>↺ Draw again</button>
+    </div>
+    <div class="ctrl">
+      <span style="color:var(--muted)">Curve:</span>
+      <span class="seg" id="curvePick" role="group" aria-label="Curve">
+        <button type="button" data-c="z" aria-pressed="true">Z-order</button>
+        <button type="button" data-c="h" aria-pressed="false">Hilbert</button>
+        <button type="button" data-c="tz" aria-pressed="false">Trans Z</button>
+        <button type="button" data-c="th" aria-pressed="false">Trans Hilbert</button>
+      </span>
+      <span class="seg" id="rasterPick" role="group" aria-label="Comparison order">
+        <button type="button" data-c="raster" aria-pressed="false">Row by row (for comparison)</button>
+      </span>
+    </div>
+    <div class="strip-title" id="stripTitle"></div>
+    <div class="strip" id="strip"></div>
+  </div>
+</div>
+
+<!-- ======================= WHY A CURVE ======================= -->
+<h2 style="margin-top:2.4rem"><span class="secno">?</span>Why a space-filling curve, and not a simpler order?</h2>
+<p>Measured on the course's car scan (2 500 points), cutting each ordering into patches of 64 points, as PTv3 does with 1 024:</p>
+<div class="tbl-scroll"><table style="max-width:760px">
+  <tr><th>order</th><th class="num">next point in the list is on average</th><th class="num">of a point's 8 nearest neighbours, in its patch</th><th class="num">a patch spans</th></tr>
+  <tr><td>file order</td><td class="num">1.51 m away</td><td class="num">0.2</td><td class="num">4.3 m</td></tr>
+  <tr><td>sort by x</td><td class="num">1.37 m</td><td class="num">1.7</td><td class="num">3.7 m</td></tr>
+  <tr><td>row by row (x, then y, then z)</td><td class="num">0.24 m</td><td class="num">4.1</td><td class="num">2.3 m</td></tr>
+  <tr><td><b>Z-order curve</b></td><td class="num"><b>0.10 m</b></td><td class="num"><b>6.2</b></td><td class="num"><b>1.2 m</b></td></tr>
+  <tr><td><b>Hilbert curve</b></td><td class="num"><b>0.09 m</b></td><td class="num"><b>6.0</b></td><td class="num"><b>1.0 m</b></td></tr>
+</table></div>
+<ol>
+  <li><b>Compact patches.</b> A curve keeps neighbours together in all three directions, so a patch is a small blob, not a stripe. More of each point's real neighbours are in its patch, which is what attention needs.</li>
+  <li><b>No search.</b> A point's number is computed from its own coordinates alone (a few bit operations), without looking at any other point. All points are numbered in parallel; then one sort orders the whole scene. Compare PTv2, which searches every point's neighbours in every layer.</li>
+  <li><b>Only occupied cells count.</b> Empty space costs nothing: no grid is stored, any scene size works.</li>
+  <li><b>A built-in hierarchy.</b> Drop the last 3 bits of a cell's number and you get the number of the cell twice as big that contains it. PTv3's grid pooling uses exactly this, so the pooled points come out already numbered.</li>
+  <li><b>Several curves to choose from.</b> Z-order, Hilbert and their trans versions split the space differently, which Shift Order uses (slide 28).</li>
+</ol>
+
+<!-- ======================= PART 2: COMPARE ======================= -->
+<h2 style="margin-top:2.6rem"><span class="secno">+</span>Compare the four curves</h2>
+<p>The same 8 × 8 grid, all four curves drawn together. <b>Z-order</b> makes Z shapes and sometimes <span style="color:#d97706;font-weight:700">jumps</span> (the next cell does not touch the current one: two consecutive cells far apart). <b>Hilbert</b> makes U-turns and never jumps. The <b>trans</b> versions are the same curves with x and y swapped.</p>
+<div class="ctrl">
+  <button class="btn big primary" type="button" id="cmpPlay">▶ Play</button>
+  <button class="btn big" type="button" id="cmpReset">↺ Reset</button>
+</div>
+<div class="grid4" id="cmp"></div>
+
+<nav class="stepnav">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture1_slides.html#p=25">← back to slide 25</a>
+  <a href="encoding.html">Next: how a point gets its number (slide 26) →</a>
+</nav>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const COL = { line: '#d9d5cc', ink: '#1f2430', muted: '#5b6472', step: '#0e7490', jump: '#d97706', cell: '#e8f4f6', pt: '#1f2430' };
+  const PATCH = ['#0e7490', '#b45309', '#6d28d9', '#15803d'];
+  const morton = (x, y, b) => { let c = 0; for (let i = 0; i < b; i++) c |= (((x >> i) & 1) << (2 * i)) | (((y >> i) & 1) << (2 * i + 1)); return c; };
+  const hilbert = (x, y, n) => { let d = 0; for (let s = n >> 1; s > 0; s >>= 1) { const rx = (x & s) > 0 ? 1 : 0, ry = (y & s) > 0 ? 1 : 0; d += s * s * ((3 * rx) ^ ry); if (ry === 0) { if (rx === 1) { x = n - 1 - x; y = n - 1 - y; } const t = x; x = y; y = t; } } return d; };
+  const CODE = {
+    z: (x, y, n) => morton(x, y, Math.log2(n)), tz: (x, y, n) => morton(y, x, Math.log2(n)),
+    h: (x, y, n) => hilbert(x, y, n), th: (x, y, n) => hilbert(y, x, n),
+    raster: (x, y, n) => y * n + x,                       // row by row, like reading a page (for comparison)
+  };
+  const NAME = { z: 'Z-order', h: 'Hilbert', tz: 'Trans Z-order', th: 'Trans Hilbert', raster: 'row by row' };
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+  const isJump = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) > 1;   // the next cell does not touch, not even at a corner
+
+  /* ------------------------- part 1: the story ------------------------- */
+  const n = 8, W = 440, pad = 20, cs = (W - 2 * pad) / n, K = 4;          // grid 8x8, patches of 4 points
+  const cx = (x) => pad + x * cs, cy = (y) => W - pad - y * cs;           // continuous coords, y up
+  let rngState = 11; const rnd = () => { rngState = (rngState * 1103515245 + 12345) & 0x7fffffff; return rngState / 0x7fffffff; };
+  const LETTERS = 'ABCDEFGHIJKL';
+  const pts = []; const used = new Set();
+  while (pts.length < 12) { const x = Math.floor(rnd() * n), y = Math.floor(rnd() * n); if (used.has(x * n + y)) continue; used.add(x * n + y); pts.push({ cellx: x, celly: y, px: x + 0.2 + 0.6 * rnd(), py: y + 0.2 + 0.6 * rnd(), name: LETTERS[pts.length] }); }
+
+  let curve = 'z', step = 1, drawK = 0, timer = null;
+  const board = document.getElementById('board'), caption = document.getElementById('caption'), strip = document.getElementById('strip'), stripTitle = document.getElementById('stripTitle');
+  const replay = document.getElementById('replay');
+
+  function order() { const cells = []; for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) cells.push({ x, y, c: CODE[curve](x, y, n) }); cells.sort((a, b) => a.c - b.c); return cells; }
+  function sortedPts() { return pts.map(p => ({ ...p, code: CODE[curve](p.cellx, p.celly, n) })).sort((a, b) => a.code - b.code); }
+
+  const TEXT = {
+    1: () => `<span class="n">Step 1 · the problem</span>Here are 12 points of a scan, named <b>A</b> to <b>L</b> in the order the file lists them. That order means nothing. <b>Which point is first? Which comes next?</b> A point cloud has no answer.`,
+    2: () => curve === 'raster' ? `<span class="n">Step 2 · row by row (for comparison)</span>The obvious order: like reading a page, along the bottom row, then jump back to the start of the next row. It also visits every cell once and numbers them 0, 1, 2, … Keep going to step 5 to see what goes wrong.` : `<span class="n">Step 2 · the curve</span>Lay a grid over the points. A <b>space-filling curve</b> (here: ${NAME[curve]}) is a path that visits <b>every cell exactly once</b>, starting at the black dot. Number the cells in the order the path visits them: 0, 1, 2, …` + (curve.endsWith('z') ? ` Orange dashed lines are <b>jumps</b>: the next cell does not touch the current one, not even at a corner.` : ` Hilbert never jumps: every step goes to the cell next door.`),
+    3: () => `<span class="n">Step 3 · number the points</span>Each point simply takes <b>the number of the cell it sits in</b>. No learning, no searching: just "which cell am I in?".`,
+    4: () => `<span class="n">Step 4 · the sequence</span>Sort the points by their number. <b>Now they form a sequence</b>, like the words of a sentence. The line shows the order: points next to each other in the list are mostly close in space. This is <b>serialization</b>.`,
+    5: () => curve === 'raster' ? `<span class="n">Step 5 · what goes wrong row by row</span>Cut into groups of ${K} again. The patches are <b>long thin stripes</b> along the rows: a patch stretches across the whole width, while the points just above or below a point sit in other patches. A curve keeps each patch compact in every direction. <b>That is why PTv3 uses space-filling curves.</b> Switch back to Z-order or Hilbert to compare.` : `<span class="n">Step 5 · patches</span>Cut the sequence into groups of ${K} consecutive points: each colour is one <b>patch</b>. Attention runs inside each patch (PTv3 uses 1 024 points per patch). Because the curve keeps neighbours together, each patch is a compact region. <b>Try another curve:</b> the same points fall into different patches (slide 28 uses this).`,
+  };
+
+  function draw() {
+    board.innerHTML = '';
+    const cells = order(); const N = cells.length;
+    const drawn = step === 2 ? drawK : (step >= 3 ? N - 1 : -1);
+    // visited cells + grid
+    const gCell = el('g', {}, board);
+    cells.forEach((c, i) => { if (i <= drawn) el('rect', { x: cx(c.x) + 0.5, y: cy(c.y + 1) + 0.5, width: cs - 1, height: cs - 1, fill: step === 2 ? COL.cell : '#f4f8f9' }, gCell); });
+    for (let i = 0; i <= n; i++) { el('line', { x1: cx(i), y1: cy(0), x2: cx(i), y2: cy(n), stroke: COL.line, 'stroke-width': 1 }, board); el('line', { x1: cx(0), y1: cy(i), x2: cx(n), y2: cy(i), stroke: COL.line, 'stroke-width': 1 }, board); }
+    // the curve
+    if (step >= 2) {
+      const faint = step >= 3;
+      for (let i = 1; i <= drawn; i++) {
+        const a = cells[i - 1], b = cells[i], j = isJump(a, b);
+        el('line', { x1: cx(a.x + 0.5), y1: cy(a.y + 0.5), x2: cx(b.x + 0.5), y2: cy(b.y + 0.5), stroke: j ? COL.jump : COL.step, 'stroke-width': faint ? 1.4 : 3, 'stroke-dasharray': j ? '6 5' : 'none', 'stroke-linecap': 'round', opacity: faint ? 0.35 : 1 }, board);
+      }
+      cells.forEach((c, i) => { if (i <= drawn) { const t = el('text', { x: cx(c.x + 0.5), y: cy(c.y + 0.5) + 4, 'text-anchor': 'middle', 'font-size': 12, 'font-family': 'ui-monospace,Menlo,monospace', fill: (step === 2 && i === drawK) ? COL.ink : COL.muted, 'font-weight': (step === 2 && i === drawK) ? 700 : 400, opacity: faint ? 0.45 : 1 }, board); t.textContent = c.c; } });
+      el('circle', { cx: cx(cells[0].x + 0.5), cy: cy(cells[0].y + 0.5), r: 6, fill: COL.ink }, board);
+      if (step === 2) { const h = cells[drawK]; el('circle', { cx: cx(h.x + 0.5), cy: cy(h.y + 0.5), r: 11, fill: 'none', stroke: COL.jump, 'stroke-width': 3 }, board); }
+    }
+    // order line through the points (step 4, 5)
+    const sp = sortedPts();
+    if (step >= 4) {
+      for (let i = 1; i < sp.length; i++) {
+        const a = sp[i - 1], b = sp[i], same = Math.floor((i - 1) / K) === Math.floor(i / K);
+        el('line', { x1: cx(a.px), y1: cy(a.py), x2: cx(b.px), y2: cy(b.py), stroke: step === 5 ? (same ? PATCH[Math.floor(i / K) % 4] : '#b9bec6') : COL.ink, 'stroke-width': step === 5 && !same ? 1.5 : 2.4, 'stroke-dasharray': step === 5 && !same ? '4 4' : 'none' }, board);
+      }
+    }
+    // points
+    const rank = new Map(sp.map((p, i) => [p.name, i]));
+    pts.forEach(p => {
+      const r = rank.get(p.name), fill = step === 5 ? PATCH[Math.floor(r / K) % 4] : COL.pt;
+      el('circle', { cx: cx(p.px), cy: cy(p.py), r: 9, fill, stroke: '#fff', 'stroke-width': 2.5 }, board);
+      const t = el('text', { x: cx(p.px), y: cy(p.py) - 13, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: COL.ink, stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, board);
+      t.textContent = step >= 3 ? `${p.name}·${CODE[curve](p.cellx, p.celly, n)}` : p.name;
+    });
+    // strip
+    strip.innerHTML = '';
+    const list = step >= 4 ? sp : pts.map(p => ({ ...p, code: CODE[curve](p.cellx, p.celly, n) }));
+    stripTitle.textContent = step >= 4 ? (step === 5 ? `the sequence, cut into patches of ${K}` : 'sorted by number: the sequence') : 'in file order (meaningless)';
+    list.forEach((p, i) => {
+      if (step === 5 && i > 0 && i % K === 0) { const c = document.createElement('span'); c.className = 'cut'; strip.appendChild(c); }
+      const d = document.createElement('span'); d.className = 'chip';
+      if (step === 5) { const col = PATCH[Math.floor(i / K) % 4]; d.style.borderColor = col; d.style.background = col + '22'; }
+      d.innerHTML = `${p.name}<small>${step >= 3 ? p.code : '?'}</small>`;
+      strip.appendChild(d);
+    });
+    caption.innerHTML = TEXT[step]();
+    document.querySelectorAll('#steps button').forEach(b => { const s = Number(b.dataset.s); b.classList.toggle('on', s === step); b.classList.toggle('done', s < step); });
+    document.getElementById('back').disabled = step === 1;
+    document.getElementById('next').textContent = step === 5 ? 'Start over ↺' : 'Next ›';
+    replay.hidden = step !== 2;
+  }
+
+  function stopDraw() { clearTimeout(timer); timer = null; }
+  function animateCurve() { stopDraw(); drawK = 0; draw(); const tick = () => { if (step !== 2) return; if (drawK < n * n - 1) { drawK++; draw(); timer = setTimeout(tick, 170); } else stopDraw(); }; timer = setTimeout(tick, 400); }
+  function go(s) { stopDraw(); step = Math.max(1, Math.min(5, s)); if (step === 2) animateCurve(); else draw(); }
+  document.getElementById('next').addEventListener('click', () => go(step === 5 ? 1 : step + 1));
+  document.getElementById('back').addEventListener('click', () => go(step - 1));
+  replay.addEventListener('click', animateCurve);
+  document.getElementById('steps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(Number(b.dataset.s)); });
+  const pick = (e) => { const b = e.target.closest('button'); if (!b) return; curve = b.dataset.c; document.querySelectorAll('#curvePick button, #rasterPick button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); if (step === 2) animateCurve(); else draw(); };
+  document.getElementById('curvePick').addEventListener('click', pick);
+  document.getElementById('rasterPick').addEventListener('click', pick);
+  document.addEventListener('keydown', (e) => { if (e.target.matches('input')) return; if (e.key === 'ArrowRight') go(step === 5 ? 1 : step + 1); else if (e.key === 'ArrowLeft') go(step - 1); });
+
+  /* ------------------------- part 2: compare four ------------------------- */
+  const cmpHost = document.getElementById('cmp'); const m = 8, CW = 300, cp = 12, ccs = (CW - 2 * cp) / m; let ck = 0, ctimer = null; const panels = [];
+  ['z', 'tz', 'h', 'th'].forEach(c => {
+    const div = document.createElement('div'); div.className = 'panel';
+    div.innerHTML = `<h3>${NAME[c]}</h3><p class="sub">${c.endsWith('z') ? 'Z shapes inside Z shapes' : 'U-turns inside U-turns'}${c.startsWith('t') ? ', x and y swapped' : ''}</p>`;
+    const svg = el('svg', { viewBox: `0 0 ${CW} ${CW}` }, div);
+    for (let i = 0; i <= m; i++) { el('line', { x1: cp + i * ccs, y1: cp, x2: cp + i * ccs, y2: CW - cp, stroke: COL.line }, svg); el('line', { x1: cp, y1: cp + i * ccs, x2: CW - cp, y2: cp + i * ccs, stroke: COL.line }, svg); }
+    const cells = []; for (let x = 0; x < m; x++) for (let y = 0; y < m; y++) cells.push({ x, y, c: CODE[c](x, y, m) }); cells.sort((a, b) => a.c - b.c);
+    const X = (x) => cp + (x + 0.5) * ccs, Y = (y) => CW - cp - (y + 0.5) * ccs;
+    const segs = []; let jumps = 0;
+    for (let i = 1; i < cells.length; i++) { const a = cells[i - 1], b = cells[i], j = isJump(a, b); if (j) jumps++; segs.push(el('line', { x1: X(a.x), y1: Y(a.y), x2: X(b.x), y2: Y(b.y), stroke: j ? COL.jump : COL.step, 'stroke-width': 2.4, 'stroke-dasharray': j ? '5 4' : 'none', 'stroke-linecap': 'round', opacity: 0 }, svg)); }
+    el('circle', { cx: X(cells[0].x), cy: Y(cells[0].y), r: 5, fill: COL.ink }, svg);
+    const stat = document.createElement('div'); stat.className = 'stat'; div.appendChild(stat); cmpHost.appendChild(div);
+    panels.push({ segs, stat, jumps });
+  });
+  function cmpRender() { panels.forEach(P => { P.segs.forEach((s, i) => s.setAttribute('opacity', i < ck ? 1 : 0)); P.stat.textContent = ck >= m * m - 1 ? `${P.jumps} jumps in ${m * m - 1} steps` : `step ${ck} of ${m * m - 1}`; }); }
+  const cmpBtn = document.getElementById('cmpPlay');
+  function cmpStop() { clearTimeout(ctimer); ctimer = null; cmpBtn.textContent = '▶ Play'; }
+  function cmpTick() { if (ck < m * m - 1) { ck++; cmpRender(); ctimer = setTimeout(cmpTick, 90); } else cmpStop(); }
+  cmpBtn.addEventListener('click', () => { if (ctimer) cmpStop(); else { if (ck >= m * m - 1) ck = 0; cmpBtn.textContent = '❚❚ Pause'; ctimer = setTimeout(cmpTick, 90); } });
+  document.getElementById('cmpReset').addEventListener('click', () => { cmpStop(); ck = 0; cmpRender(); });
+  cmpRender();
+
+  /* deep link for screenshots and slides: #s=3&c=h */
+  const hs = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(kv => kv.split('=')));
+  if (hs.c && CODE[hs.c]) { curve = hs.c; document.querySelectorAll('#curvePick button, #rasterPick button').forEach(x => x.setAttribute('aria-pressed', x.dataset.c === curve ? 'true' : 'false')); }
+  if (hs.s) { step = Number(hs.s); if (step === 2) { drawK = n * n - 1; draw(); } else draw(); } else draw();
+  if (hs.full) { ck = m * m - 1; cmpRender(); }
+})();
+</script>
+</body>
+</html>

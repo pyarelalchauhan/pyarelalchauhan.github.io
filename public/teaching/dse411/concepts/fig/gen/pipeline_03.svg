@@ -1,0 +1,108 @@
+<svg viewBox="0 0 1100 600" width="1100" height="600" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1100" height="600" fill="#ffffff"/>
+<text x="280" y="32" font-size="15" font-weight="800" fill="#6d28d9" text-anchor="middle">GPT-2 small</text>
+<text x="74" y="551" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Input text</text>
+<rect x="40" y="558" width="150.8" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="115.4" y="575" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">This is an example.</text>
+<path d="M54,557 L54,527" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="74" y="491" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Tokenized text</text>
+<rect x="40" y="498" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="67.0" y="515" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">This</text>
+<rect x="100" y="498" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="127.0" y="515" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">is</text>
+<rect x="160" y="498" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="187.0" y="515" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">an</text>
+<rect x="220" y="498" width="64.4" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="252.2" y="515" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">example</text>
+<rect x="290.4" y="498" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="317.4" y="515" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">.</text>
+<path d="M54,497 L54,467" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="74" y="431" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Token IDs</text>
+<rect x="40" y="438" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="67.0" y="455" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">1212</text>
+<rect x="100" y="438" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="127.0" y="455" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">318</text>
+<rect x="160" y="438" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="187.0" y="455" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">281</text>
+<rect x="220" y="438" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="247.0" y="455" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">1672</text>
+<rect x="280" y="438" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="307.0" y="455" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">13</text>
+<path d="M54,437 L54,407" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="74" y="371" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Token embeddings + positional embeddings</text>
+<rect x="40" y="378" width="71.6" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="75.8" y="395" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">[0.12 …]</text>
+<rect x="117.6" y="378" width="71.6" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="153.39999999999998" y="395" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">[−0.3 …]</text>
+<rect x="195.2" y="378" width="71.6" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="231.0" y="395" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">[0.05 …]</text>
+<rect x="272.79999999999995" y="378" width="64.4" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="304.99999999999994" y="395" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">[0.4 …]</text>
+<rect x="343.19999999999993" y="378" width="64.4" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="375.3999999999999" y="395" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">[0.0 …]</text>
+<path d="M54,377 L54,347" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="74" y="311" font-size="11.5" font-weight="700" fill="#3c9a34" text-anchor="start">Attention inside the block</text>
+<rect x="40" y="318" width="165.20000000000002" height="26" rx="3" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.4"/>
+<text x="122.60000000000001" y="335" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">q·k → softmax → Σ w·v</text>
+<path d="M54,317 L54,287" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="74" y="251" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Causal mask · 12 heads</text>
+<rect x="40" y="258" width="230.0" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="155.0" y="275" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">past only · heads concatenated</text>
+<path d="M54,257 L54,227" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="74" y="191" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">12 blocks · LN · head</text>
+<rect x="40" y="198" width="208.4" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="144.2" y="215" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">logits, 50 257 per position</text>
+<path d="M54,197 L54,167" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="74" y="131" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Output text</text>
+<rect x="40" y="138" width="165.20000000000002" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="122.60000000000001" y="155" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">This is an example of</text>
+<rect x="32" y="296" width="500" height="54" rx="8" fill="none" stroke="#3c9a34" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="526" y="291" font-size="11" font-weight="800" fill="#3c9a34" text-anchor="end">this lesson</text>
+<text x="820" y="32" font-size="15" font-weight="800" fill="#0e7490" text-anchor="middle">Point Transformer V3</text>
+<text x="614" y="551" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Input points</text>
+<rect x="580" y="558" width="222.8" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="691.4" y="575" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">24 949 × (x, y, z, intensity)</text>
+<path d="M594,557 L594,527" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="614" y="491" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Grid cells (5 cm)</text>
+<rect x="580" y="498" width="78.8" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="619.4" y="515" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">(3, 6, 7)</text>
+<rect x="664.8" y="498" width="78.8" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="704.1999999999999" y="515" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">(3, 7, 7)</text>
+<rect x="749.5999999999999" y="498" width="78.8" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="788.9999999999999" y="515" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">(4, 5, 7)</text>
+<rect x="834.3999999999999" y="498" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="861.3999999999999" y="515" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">…</text>
+<path d="M594,497 L594,467" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="614" y="431" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Curve codes → sorted → patches</text>
+<rect x="580" y="438" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="607.0" y="455" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">445</text>
+<rect x="640" y="438" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="667.0" y="455" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">447</text>
+<rect x="700" y="438" width="54" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="727.0" y="455" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">486</text>
+<rect x="760" y="438" width="165.20000000000002" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="842.6" y="455" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">… → 390 patches of 64</text>
+<path d="M594,437 L594,407" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="614" y="371" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Feature embedding (32 ch) · xCPE</text>
+<rect x="580" y="378" width="194.0" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="677.0" y="395" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">[0.04 0.19 −0.24 −0.19 …]</text>
+<path d="M594,377 L594,347" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="614" y="311" font-size="11.5" font-weight="700" fill="#3c9a34" text-anchor="start">Patch attention inside the block</text>
+<rect x="580" y="318" width="287.6" height="26" rx="3" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.4"/>
+<text x="723.8" y="335" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">same q·k → softmax → Σ w·v, in patches</text>
+<path d="M594,317 L594,287" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="614" y="251" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">No mask · Shift Order · heads</text>
+<rect x="580" y="258" width="309.2" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="734.6" y="275" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">all 64 points · next block: another curve</text>
+<path d="M594,257 L594,227" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="614" y="191" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Blocks + grid pooling (U-Net) · head</text>
+<rect x="580" y="198" width="129.2" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="644.6" y="215" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">logits per point</text>
+<path d="M594,197 L594,167" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="614" y="131" font-size="11.5" font-weight="500" fill="#1f2430" text-anchor="start">Output labels</text>
+<rect x="580" y="138" width="194.0" height="26" rx="3" fill="#fff" stroke="#3f4652" stroke-width="1"/>
+<text x="677.0" y="155" font-size="10.5" font-weight="400" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">one class per input point</text>
+<rect x="572" y="296" width="500" height="54" rx="8" fill="none" stroke="#3c9a34" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1066" y="291" font-size="11" font-weight="800" fill="#3c9a34" text-anchor="end">this lesson</text>
+</svg>

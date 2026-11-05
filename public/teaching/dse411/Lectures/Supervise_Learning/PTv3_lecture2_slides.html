@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PTv3_lecture2 · slides</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0 0 42px 0; display: grid; place-items: center; }
+  #slide { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #stage { background: #111; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; height: 42px; display: flex; align-items: center; gap: 1rem; padding: 0 1rem; background: #1b1f26; border-top: 1px solid #333; }
+  #bar .count { font-variant-numeric: tabular-nums; color: #aaa; min-width: 5rem; }
+  #bar button { font: inherit; color: #ddd; background: #2a2f38; border: 1px solid #444; border-radius: 6px; padding: .25rem .7rem; cursor: pointer; }
+  #bar button:hover { background: #3a404b; }
+  #bar a#link { margin-left: auto; color: #8ec5ff; text-decoration: none; font-weight: 600; }
+  #bar a#link:hover { text-decoration: underline; }
+  #bar a#link:empty { display: none; }
+  #bar .hint { color: #777; font-size: 12px; }
+  body.fs #bar { opacity: 0; transition: opacity .3s; }
+  body.fs #bar:hover, body.fs.showbar #bar { opacity: 1; }
+  body.fs #stage { inset: 0; }
+  .zone { position: fixed; top: 0; bottom: 42px; width: 50%; cursor: pointer; }
+  .zone.l { left: 0; } .zone.r { right: 0; }
+</style>
+</head>
+<body>
+<div id="stage"><img id="slide" alt="slide"></div>
+<div class="zone l" title="previous"></div><div class="zone r" title="next"></div>
+<div id="bar">
+  <button type="button" data-go="-1">←</button>
+  <span class="count"><span id="n">1</span> / 65</span>
+  <button type="button" data-go="1">→</button>
+  <button type="button" id="fs">F · fullscreen</button>
+  <span class="hint">← → step · Home/End · L opens the link · Esc leaves fullscreen</span>
+  <a id="link" target="_blank" rel="noopener"></a>
+</div>
+<script>
+(function () {
+  const N = 65, LINKS = {"3": {"href": "../../concepts/gridpatch.html", "label": "animation: grid, cell size, patches and attention on a toy slice"}, "7": {"href": "../../concepts/kernel3d.html", "label": "animation: the 3\u00d73\u00d73 kernel, one channel, then three"}, "10": {"href": "../../concepts/pointrope.html", "label": "animation: rotate by position, step by step"}, "11": {"href": "../../concepts/try/rope3d.html", "label": "animation: PointROPE on three axes (step 5)"}, "16": {"href": "../../concepts/try/sp-hierarchy.html", "label": "animation: a toy room cut into superpoints"}, "39": {"href": "../../concepts/superpoints.html", "label": "animation: the energy and all 32 ways to cut the row"}, "40": {"href": "../../concepts/try/sp-hierarchy.html", "label": "animation: hierarchy and superpoint graph (step 5)"}, "45": {"href": "../../concepts/try/sp-merge.html", "label": "animation: greedy merging, round by round"}};
+  const img = document.getElementById('slide'), n = document.getElementById('n'), link = document.getElementById('link');
+  const src = (k) => 'slides_lecture2/p-' + String(k).padStart(2, '0') + '.svg';
+  let i = 1;
+  const m = location.hash.match(/^#p=(\d+)$/); if (m) i = Math.max(1, Math.min(N, Number(m[1])));
+  function show(k) {
+    i = Math.max(1, Math.min(N, k)); img.src = src(i); n.textContent = i;
+    const L = LINKS[i]; if (L) { link.href = L.href; link.textContent = '▷ ' + L.label; } else { link.removeAttribute('href'); link.textContent = ''; }
+    try { history.replaceState(null, '', '#p=' + i); } catch (e) {}
+    if (i < N) { const pre = new Image(); pre.src = src(i + 1); }
+  }
+  document.querySelectorAll('#bar button[data-go]').forEach(b => b.addEventListener('click', () => show(i + Number(b.dataset.go))));
+  document.querySelector('.zone.l').addEventListener('click', () => show(i - 1));
+  document.querySelector('.zone.r').addEventListener('click', () => show(i + 1));
+  const fsBtn = document.getElementById('fs');
+  const toggleFs = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
+  fsBtn.addEventListener('click', toggleFs);
+  document.addEventListener('fullscreenchange', () => document.body.classList.toggle('fs', !!document.fullscreenElement));
+  let t; document.addEventListener('mousemove', () => { document.body.classList.add('showbar'); clearTimeout(t); t = setTimeout(() => document.body.classList.remove('showbar'), 1500); });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowRight' || ev.key === ' ' || ev.key === 'PageDown') { ev.preventDefault(); show(i + 1); }
+    else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); show(i - 1); }
+    else if (ev.key === 'Home') show(1); else if (ev.key === 'End') show(N);
+    else if (ev.key === 'f' || ev.key === 'F') toggleFs();
+    else if ((ev.key === 'l' || ev.key === 'L') && link.href) window.open(link.href, '_blank');
+  });
+  window.addEventListener('hashchange', () => { const m = location.hash.match(/^#p=(\d+)$/); if (m) show(Number(m[1])); });
+  show(i);
+})();
+</script>
+</body>
+</html>

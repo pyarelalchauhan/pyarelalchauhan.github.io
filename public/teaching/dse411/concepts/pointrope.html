@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PointROPE, step by step</title>
+<link rel="stylesheet" href="assets/tutorial.css">
+<style>
+  .wrap { max-width: 1180px; }
+  .step-head { margin-bottom: 0.8rem; }
+  .story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+  @media (max-width: 900px) { .story { grid-template-columns: 1fr; } }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; }
+  .stage svg { width: 100%; height: auto; display: block; max-height: calc(100vh - 300px); min-height: 300px; }
+  .stage .hint { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 0.2rem; }
+  .steps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.8rem; }
+  .steps button { font: inherit; font-size: 0.86rem; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; }
+  .steps button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .steps button.done { color: var(--ink); border-color: var(--accent); }
+  .caption { background: var(--card); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 0.7rem 1rem; font-size: 1rem; line-height: 1.5; }
+  .caption .n { display: block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin: 0.6rem 0; }
+  .ctrl .big { font-size: 1rem; padding: 0.45rem 1.1rem; }
+  .ctrl .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .ctrl .tick { font-size: 0.85rem; color: var(--muted); }
+  .opt { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); }
+  .opt[hidden], .btn[hidden] { display: none; }
+  .work { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 1rem 0.6rem; font-size: 0.95rem; }
+  .work .lab { font: 700 0.72rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0.6rem 0 0.3rem; display: block; }
+  .work .lab:first-child { margin-top: 0.1rem; }
+  .work .quiet { color: var(--muted); font-size: 0.86rem; }
+  .work .m { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.88rem; }
+  table.calc { border-collapse: collapse; font-size: 0.86rem; width: 100%; background: none; }
+  table.calc th, table.calc td { padding: 0.12rem 0.35rem; border: 0; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+  table.calc th:first-child, table.calc td:first-child { text-align: left; }
+  table.calc th { font-size: 0.74rem; color: var(--muted); font-weight: 600; background: none; }
+  table.calc td.now, table.calc tr.now td { background: #fff3c4; font-weight: 700; }
+  table.calc td.blank { color: #c9ccd1; }
+  .best { font-weight: 800; color: var(--accent); }
+  .q { color: #1946a0; font-weight: 700; } .k { color: #e0662f; font-weight: 700; }
+  .sw { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; vertical-align: -0.1rem; margin-right: 0.25rem; }
+  input[type="range"] { width: 100%; }
+  kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; font-size: 0.85em; }
+  @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.2); opacity: 1; } 100% { transform: none; } }
+  svg .pop { animation: pop .45s ease-out; transform-box: fill-box; transform-origin: center; }
+  svg .hit { cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Lessons">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=10">← slide 10</a><span class="sep">·</span>
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=11">slide 11</a><span class="sep">·</span>
+  <a href="superpoints.html">Next animation: superpoints (slide 16)</a>
+</nav>
+
+<header class="step-head">
+  <span class="step-badge">Lecture 2 · slides 10–11 · PointROPE</span>
+  <h1>PointROPE: Position by Rotation</h1>
+  <p class="lede">How LitePT tells attention where the points are, with no learned parameters. <b>Next</b> or <kbd>→</kbd> to step; <b>click</b> the picture to move a token.</p>
+</header>
+
+<div class="steps" id="steps">
+  <button type="button" data-s="1">1 · Rotate</button>
+  <button type="button" data-s="2">2 · Shift both</button>
+  <button type="button" data-s="3">3 · Add instead (APE)</button>
+  <button type="button" data-s="4">4 · Many speeds</button>
+  <button type="button" data-s="5">5 · Three axes</button>
+</div>
+
+<div class="story">
+  <div class="stage">
+    <svg id="board" viewBox="0 0 460 460" role="img" aria-label="Query and key vectors rotated by their positions"></svg>
+    <div class="hint" id="hint"></div>
+  </div>
+  <div>
+    <div class="caption" id="caption"></div>
+    <div class="ctrl">
+      <button class="btn big" type="button" id="back">‹ Back</button>
+      <button class="btn big primary" type="button" id="next">Next ›</button>
+      <button class="btn big" type="button" id="play" hidden>▶ Play</button>
+      <span class="opt" id="o-base" hidden>base b <span class="seg" id="base"><button type="button" data-v="10">10</button><button type="button" data-v="100">100</button><button type="button" data-v="1000">1000</button><button type="button" data-v="10000">10000</button></span></span>
+      <span class="opt" id="o-who" hidden>click moves <span class="seg" id="who"><button type="button" data-v="k">key K</button><button type="button" data-v="q">query P</button></span></span>
+      <span class="opt" id="o-dz" hidden>key height Δz <span class="seg" id="dz"><button type="button" data-v="-2">−2</button><button type="button" data-v="-1">−1</button><button type="button" data-v="0">0</button><button type="button" data-v="1">+1</button><button type="button" data-v="2">+2</button></span></span>
+      <span class="opt" id="o-pref" hidden>q and k <span class="seg" id="pref"><button type="button" data-v="eq">equal</button><button type="button" data-v="learn">learned example</button></span></span>
+      <span class="tick" id="tick"></span>
+    </div>
+    <div class="work" id="work"></div>
+  </div>
+</div>
+
+<div class="box note" style="margin-top:1.4rem">
+  <span class="box-tag">Where this sits in LitePT</span>
+  PointROPE is applied to the queries and keys of every attention block (the last two stages of LitePT-S), inside the serialized patches of 1024 points inherited from PTv3 (Point Transformer V3). Coordinates are grid cells of the current stage, so the same speeds cover a wider area deeper in the network. The values <i>v</i> are not rotated, and because only <i>q</i> and <i>k</i> change, FlashAttention (the fused attention kernel) still applies. The speed formula θ<sub>j</sub> = b<sup>−2j/d</sup> is standard RoPE (Su et al., RoFormer); LitePT reports only the base b. All accuracies are mIoU (mean intersection over union) on nuScenes, a driving LiDAR dataset.
+</div>
+
+<nav class="stepnav">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=10">← back to slide 10</a>
+  <a href="superpoints.html">Next: superpoints, step by step →</a>
+</nav>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ---- constants ------------------------------------------------------------------------
+  const TH = 0.5, NPOS = 20, D = 6;                    // steps 1-3: 0.5 rad per position; one axis of a LitePT head has 6 channels
+  const thetas = (b) => [0, 1, 2].map(j => Math.pow(b, -2 * j / D));   // 3 pairs: 1, b^(-1/3), b^(-2/3)
+  const QC = '#1946a0', KC = '#e0662f', GRAY = '#9aa1ab', INK = '#1f2430', MUTED = '#5b6472';
+  const PAIRC = ['#be123c', '#0e7490', '#6d28d9'];       // step 4: fast, middle, slow pair
+  const AXC = { x: '#0e7490', y: '#6d28d9', z: '#b45309' };
+  const D4 = [0, 1, 3, 6, 12, 29, 60];                    // step 4 presets for the offset
+  const G = 21, SH5 = { x: -6, y: -5 };                   // step 5: 21 x 21 grid cells; sub-step 4 moves the scene by SH5
+  const PAPER6 = { 10: 81.7, 100: 82.2, 1000: 81.8, 10000: 81.3 };
+
+  // ---- state ------------------------------------------------------------------------------
+  let step = 1, t = 0, m0 = 3, n0 = 1, base = 100, who = 'k', dz = 0, pref = 'learn', timer = null;
+  let P = { x: 10, y: 10 }, K = { x: 13, y: 12 };
+  const maxShift = () => Math.max(0, Math.min(10, NPOS - Math.max(m0, n0)));
+  const maxT = () => (step === 1 ? 3 : step <= 3 ? maxShift() : step === 4 ? 60 : 5);
+
+  // ---- helpers ----------------------------------------------------------------------------
+  const board = document.getElementById('board'), work = document.getElementById('work'), caption = document.getElementById('caption');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (p || board).appendChild(e); return e; };
+  const txt = (s, a, p) => { const e = el('text', a, p); e.textContent = s; return e; };
+  const halo = { stroke: '#fff', 'stroke-width': 3.5, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+  const f2 = (v) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace('-', '−');
+  const f3 = (v) => v.toFixed(3).replace('-', '−');
+  const sg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+  const pol = (cx, cy, r, a) => [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+  const wrap = (a) => { let d = a % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d <= -Math.PI) d += 2 * Math.PI; return d; };
+  function arrow(x1, y1, x2, y2, col, w, dash) {
+    const L = Math.hypot(x2 - x1, y2 - y1); if (L < 2) return;
+    const a = Math.atan2(y2 - y1, x2 - x1), h = Math.min(8 + w * 1.5, L * 0.6), bx = x2 - h * Math.cos(a), by = y2 - h * Math.sin(a), s = h * 0.45;
+    el('line', { x1, y1, x2: bx, y2: by, stroke: col, 'stroke-width': w, 'stroke-dasharray': dash || 'none', 'stroke-linecap': 'round' });
+    el('polygon', { points: `${x2},${y2} ${bx + s * Math.sin(a)},${by - s * Math.cos(a)} ${bx - s * Math.sin(a)},${by + s * Math.cos(a)}`, fill: col });
+  }
+  function arc(cx, cy, r, a0, a1, attrs) {          // counter-clockwise from a0 to a1 (math angles), |a1 - a0| < 2 pi
+    const d = a1 - a0; if (Math.abs(d) < 1e-3) return;
+    const [x0, y0] = pol(cx, cy, r, a0), [x1, y1] = pol(cx, cy, r, a1);
+    el('path', { d: `M${x0},${y0} A${r},${r} 0 ${Math.abs(d) > Math.PI ? 1 : 0} ${d > 0 ? 0 : 1} ${x1},${y1}`, fill: 'none', ...attrs });
+  }
+
+  // ---- tween: positions, rotations, offset and base move smoothly between states ----------
+  const tw = { cur: null, from: null, to: null, t0: 0, dur: 550, raf: 0 };
+  function target() {
+    const s = (step === 2 || step === 3) ? t : 0;
+    return { m: m0 + s, n: n0 + s, rq: step === 1 ? (t >= 1 ? 1 : 0) : 1, rk: step === 1 ? (t >= 2 ? 1 : 0) : 1, d: step === 4 ? t : 0, lb: Math.log10(base) };
+  }
+  function tweenTo(tg, dur) {
+    if (!tw.cur) { tw.cur = { ...tg }; drawStage(); return; }
+    cancelAnimationFrame(tw.raf);
+    tw.from = { ...tw.cur }; tw.to = { ...tg }; tw.t0 = performance.now(); tw.dur = dur;
+    const tick = (now) => {
+      const u = Math.min(1, (now - tw.t0) / tw.dur), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      for (const k in tw.to) tw.cur[k] = tw.from[k] + (tw.to[k] - tw.from[k]) * e;
+      drawStage(); if (u < 1) tw.raf = requestAnimationFrame(tick);
+    };
+    tw.raf = requestAnimationFrame(tick);
+  }
+
+  // ---- steps 1-3: two rows of positions and one dial --------------------------------------
+  const RX0 = 70, RX1 = 440, RQ = 46, RK = 98, rx = (p) => RX0 + (RX1 - RX0) * p / NPOS;
+  function drawRows(V) {
+    txt('query', { x: 12, y: RQ + 4, 'font-size': 12, 'font-weight': 700, fill: QC });
+    txt('key', { x: 12, y: RK + 4, 'font-size': 12, 'font-weight': 700, fill: KC });
+    for (let p = 0; p <= NPOS; p++) {
+      const x = rx(p);
+      el('circle', { cx: x, cy: RQ, r: 6.5, fill: '#fff', stroke: '#d9d5cc', class: 'hit', 'data-row': 'q', 'data-p': p });
+      el('circle', { cx: x, cy: RK, r: 6.5, fill: '#fff', stroke: '#d9d5cc', class: 'hit', 'data-row': 'k', 'data-p': p });
+      txt(String(p), { x, y: (RQ + RK) / 2 + 4, 'text-anchor': 'middle', 'font-size': 9.5, fill: p % 5 ? '#a3a9b2' : MUTED, 'font-weight': p % 5 ? 400 : 700 });
+    }
+    txt('position in the sequence', { x: (RX0 + RX1) / 2, y: 18, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+    if (step >= 2 && Math.abs(V.m - m0) > 0.05) {            // where the tokens started
+      el('circle', { cx: rx(m0), cy: RQ, r: 8, fill: 'none', stroke: QC, 'stroke-dasharray': '2 2', opacity: 0.6 });
+      el('circle', { cx: rx(n0), cy: RK, r: 8, fill: 'none', stroke: KC, 'stroke-dasharray': '2 2', opacity: 0.6 });
+      arrow(rx(m0) + 10, RQ - 12, rx(V.m) - 2, RQ - 12, GRAY, 1.2);
+      arrow(rx(n0) + 10, RK + 12, rx(V.n) - 2, RK + 12, GRAY, 1.2);
+    }
+    el('circle', { cx: rx(V.m), cy: RQ, r: 8.5, fill: QC, stroke: '#fff', 'stroke-width': 1.5 });
+    el('circle', { cx: rx(V.n), cy: RK, r: 8.5, fill: KC, stroke: '#fff', 'stroke-width': 1.5 });
+    txt('m', { x: rx(V.m), y: RQ + 3.5, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 800, fill: '#fff' });
+    txt('n', { x: rx(V.n), y: RK + 3.5, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 800, fill: '#fff' });
+  }
+  const C = { x: 230, y: 282 };
+  function dialFrame(R) {
+    el('line', { x1: C.x - R - 18, y1: C.y, x2: C.x + R + 18, y2: C.y, stroke: '#e4e1d8' });
+    el('line', { x1: C.x, y1: C.y - R - 18, x2: C.x, y2: C.y + R + 18, stroke: '#e4e1d8' });
+    el('circle', { cx: C.x, cy: C.y, r: R, fill: 'none', stroke: '#d9d5cc' });
+  }
+  function drawRopeDial(V) {
+    const R = 118, aq = V.rq * V.m * TH, ak = V.rk * V.n * TH;
+    dialFrame(R);
+    if (V.rq < 0.99 || V.rk < 0.99) {                        // the vectors before rotation
+      arrow(C.x, C.y, C.x + R, C.y, GRAY, 2.5);
+      txt(V.rq < 0.01 && V.rk < 0.01 ? 'q = k = (1, 0)' : (V.rk < 0.01 ? 'k = (1, 0)' : 'q'), { x: C.x + R - 4, y: C.y + 18, 'text-anchor': 'end', 'font-size': 12, fill: MUTED, ...halo });
+    }
+    const turn = (a, r, col, lab) => {                       // arc from the x-axis to the rotated vector
+      const full = a >= 2 * Math.PI - 1e-6;
+      if (full) el('circle', { cx: C.x, cy: C.y, r, fill: 'none', stroke: col, 'stroke-width': 1.2, opacity: 0.35 });
+      arc(C.x, C.y, r, 0, a % (2 * Math.PI), { stroke: col, 'stroke-width': 2, opacity: 0.8 });
+      const [lx, ly] = pol(C.x, C.y, r - 11, (a % (2 * Math.PI)) / 2);
+      if (a > 0.3) txt(lab + (full ? ' (+1 turn)' : ''), { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': 10.5, fill: col, ...halo });
+    };
+    if (step === 1 && V.rq > 0.02) turn(aq, R * 0.36, QC, 'mθ');       // steps 2-3 show only the angle between them
+    if (step === 1 && V.rk > 0.02) turn(ak, R * 0.58, KC, 'nθ');
+    const both = V.rq > 0.98 && V.rk > 0.98 && (step > 1 || t >= 3);
+    if (both) {
+      const dlt = wrap(aq - ak);
+      arc(C.x, C.y, R * 0.84, ak, ak + dlt, { stroke: INK, 'stroke-width': 2.4 });
+      const [lx, ly] = pol(C.x, C.y, R * 0.84 + 4, ak + dlt / 2);
+      txt('(m − n)θ', { x: lx + (Math.cos(ak + dlt / 2) >= 0 ? 6 : -6), y: ly, 'text-anchor': Math.cos(ak + dlt / 2) >= 0 ? 'start' : 'end', 'font-size': 12, 'font-weight': 700, fill: INK, ...halo });
+    }
+    const sep = wrap(aq - ak), push = Math.abs(sep) < 0.4 ? (0.4 - Math.abs(sep)) / 2 * (sep >= 0 ? 1 : -1) : 0;
+    if (V.rk > 0.02) { const [x, y] = pol(C.x, C.y, R, ak); arrow(C.x, C.y, x, y, KC, 3.2); const [lx, ly] = pol(C.x, C.y, R + 20, ak - push); txt('k̃', { x: lx, y: ly + 5, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 800, fill: KC, ...halo }); }
+    if (V.rq > 0.02) { const [x, y] = pol(C.x, C.y, R, aq); arrow(C.x, C.y, x, y, QC, 3.2); const [lx, ly] = pol(C.x, C.y, R + 20, aq + push); txt('q̃', { x: lx, y: ly + 5, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 800, fill: QC, ...halo }); }
+    let s = '';
+    if (step === 1 && t === 0) s = `plain dot product q·k = 1.00, at any positions`;
+    else if (both) s = `score q̃·k̃ = cos((m − n)θ) = ${f2(Math.cos((V.m - V.n) * TH))}`;
+    txt(s, { x: C.x, y: 446, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 800, fill: INK });
+  }
+  const ape = (m, n) => { const pm = [Math.sin(m * TH), Math.cos(m * TH)], pn = [Math.sin(n * TH), Math.cos(n * TH)]; return { pm, pn, s: (1 + pm[0]) * (1 + pn[0]) + pm[1] * pn[1] }; };
+  function drawApeDial(V) {
+    const S = 62, R = 2 * S, { pm, pn, s } = ape(V.m, V.n);
+    dialFrame(R);
+    el('circle', { cx: C.x, cy: C.y, r: S, fill: 'none', stroke: '#ece9e1', 'stroke-dasharray': '3 3' });
+    const tip = [C.x + S, C.y];
+    const qm = [tip[0] + S * pm[0], tip[1] - S * pm[1]], kn = [tip[0] + S * pn[0], tip[1] - S * pn[1]];
+    arrow(tip[0], tip[1], qm[0], qm[1], QC, 1.6, '4 3');
+    arrow(tip[0], tip[1], kn[0], kn[1], KC, 1.6, '4 3');
+    arrow(C.x, C.y, tip[0], tip[1], GRAY, 2.5);
+    arrow(C.x, C.y, qm[0], qm[1], QC, 3.2);
+    arrow(C.x, C.y, kn[0], kn[1], KC, 3.2);
+    txt('q = k', { x: tip[0] - 4, y: tip[1] + 17, 'text-anchor': 'end', 'font-size': 11.5, fill: MUTED, ...halo });
+    const lab = (p, s2, col, other) => { const a = Math.atan2(C.y - p[1], p[0] - C.x), b = Math.atan2(C.y - other[1], other[0] - C.x), dy = a >= b ? -8 : 12; txt(s2, { x: p[0] + 8, y: p[1] + dy, 'font-size': 13, 'font-weight': 800, fill: col, ...halo }); };
+    lab(qm, 'q + p(m)', QC, kn); lab(kn, 'k + p(n)', KC, qm);
+    txt(`score (q + p(m))·(k + p(n)) = ${f2(s)}`, { x: C.x, y: 446, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 800, fill: INK });
+  }
+
+  // ---- step 4: three pairs at three speeds ------------------------------------------------
+  function drawSpeeds(V) {
+    const th = thetas(Math.pow(10, V.lb)), cy = 116, r = 56, cxs = [82, 230, 378], d = V.d;
+    th.forEach((w, j) => {
+      const cx = cxs[j], a = d * w;
+      txt(`pair ${j + 1}${j === 0 ? ' (fast)' : j === 2 ? ' (slow)' : ''}`, { x: cx, y: cy - r - 30, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 800, fill: PAIRC[j] });
+      txt(`θ = ${f3(w)} rad/cell`, { x: cx, y: cy - r - 14, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+      el('circle', { cx, cy, r, fill: 'none', stroke: '#d9d5cc' });
+      el('line', { x1: cx - r - 6, y1: cy, x2: cx + r + 6, y2: cy, stroke: '#ece9e1' });
+      if (a >= 2 * Math.PI - 1e-6) el('circle', { cx, cy, r: r * 0.5, fill: 'none', stroke: PAIRC[j], opacity: 0.3 });
+      arc(cx, cy, r * 0.5, 0, a % (2 * Math.PI), { stroke: PAIRC[j], 'stroke-width': 2.2 });
+      arrow(cx, cy, cx + r, cy, QC, 2.6);
+      const [x, y] = pol(cx, cy, r, a); arrow(cx, cy, x, y, KC, 2.6);
+      txt(`angle ${f2(a)} rad`, { x: cx, y: cy + r + 18, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+      txt(`cos = ${f2(Math.cos(a))}`, { x: cx, y: cy + r + 34, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 800, fill: INK });
+    });
+    const X0 = 52, X1 = 440, Y0 = 236, Y1 = 410, xm = (v) => X0 + (X1 - X0) * v / 60, ym = (v) => (Y0 + Y1) / 2 - (Y1 - Y0) / 2 * v;
+    [-1, 0, 1].forEach(v => { el('line', { x1: X0, y1: ym(v), x2: X1, y2: ym(v), stroke: v ? '#ece9e1' : '#d9d5cc' }); txt(String(v).replace('-', '−'), { x: X0 - 6, y: ym(v) + 4, 'text-anchor': 'end', 'font-size': 10, fill: MUTED }); });
+    for (let v = 0; v <= 60; v += 10) txt(String(v), { x: xm(v), y: Y1 + 14, 'text-anchor': 'middle', 'font-size': 10, fill: MUTED });
+    txt('offset n − m (grid cells)', { x: (X0 + X1) / 2, y: Y1 + 30, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+    txt('score', { x: X0 - 6, y: Y0 - 8, 'text-anchor': 'end', 'font-size': 11, fill: MUTED });
+    const path = (fn) => { let s = ''; for (let i = 0; i <= 480; i++) { const v = i / 8; s += (i ? 'L' : 'M') + xm(v).toFixed(1) + ',' + ym(fn(v)).toFixed(1); } return s; };
+    th.forEach((w, j) => el('path', { d: path(v => Math.cos(v * w)), fill: 'none', stroke: PAIRC[j], 'stroke-width': 1.3, opacity: 0.7 }));
+    const avg = (v) => (Math.cos(v * th[0]) + Math.cos(v * th[1]) + Math.cos(v * th[2])) / 3;
+    el('path', { d: path(avg), fill: 'none', stroke: INK, 'stroke-width': 3 });
+    el('line', { x1: xm(d), y1: Y0 - 4, x2: xm(d), y2: Y1, stroke: INK, 'stroke-dasharray': '3 3' });
+    th.forEach((w, j) => el('circle', { cx: xm(d), cy: ym(Math.cos(d * w)), r: 3.5, fill: PAIRC[j] }));
+    el('circle', { cx: xm(d), cy: ym(avg(d)), r: 6, fill: INK, stroke: '#fff', 'stroke-width': 2 });
+    const right = xm(d) > X1 - 120;
+    txt(`average ${f2(avg(d))}`, { x: xm(d) + (right ? -10 : 10), y: ym(avg(d)) - 10, 'text-anchor': right ? 'end' : 'start', 'font-size': 13, 'font-weight': 800, fill: INK, ...halo });
+  }
+
+  // ---- step 5: three thirds of a head, a 2-D slice of the grid ----------------------------
+  const HX0 = 51, HY0 = 72, CELL = 17;
+  const lvl5 = () => (t === 0 ? 0 : t === 1 ? 1 : t === 2 ? 2 : 3);
+  const learned = () => step === 5 && t === 5 && pref === 'learn';
+  const shift5 = () => (t === 4 ? SH5 : { x: 0, y: 0 });
+  function terms5(dx, dy, dzz, lvl) {
+    const th = thetas(base), offs = [dx, dy, dzz], out = [];
+    for (let a = 0; a < lvl; a++) th.forEach((w, j) => { const phi = learned() && a === 0 ? -3 * w : 0; out.push({ ax: 'xyz'[a], j, w, off: offs[a], phi, ang: offs[a] * w + phi, c: Math.cos(offs[a] * w + phi) }); });
+    return out;
+  }
+  const score5 = (dx, dy, dzz, lvl) => { const T = terms5(dx, dy, dzz, lvl); return T.reduce((s, v) => s + v.c, 0) / T.length; };
+  const heat = (v) => {                              // fixed scale: 0 white -> 1 dark teal (gamma 1.6 for contrast), negative light orange
+    if (v < 0) { const k = Math.min(1, -v * 2.5) * 0.55; return `rgb(${Math.round(255 - k * 38)},${Math.round(255 - k * 120)},${Math.round(255 - k * 220)})`; }
+    const k = Math.pow(Math.min(1, v), 1.6); return `rgb(${Math.round(255 - k * 247)},${Math.round(255 - k * 179)},${Math.round(255 - k * 158)})`;
+  };
+  function drawAxes() {
+    const lvl = lvl5(), sh = shift5(), p = { x: P.x + sh.x, y: P.y + sh.y }, k = { x: K.x + sh.x, y: K.y + sh.y };
+    // the 18 channels of one head
+    const BX = 50, BW = 20;
+    'xyz'.split('').forEach((ax, a) => {
+      for (let c = 0; c < 6; c++) {
+        const on = lvl > a;
+        el('rect', { x: BX + (a * 6 + c) * BW + (c % 2 ? 0 : 1), y: 14, width: BW - 1, height: 18, rx: c % 2 ? 0 : 3, fill: AXC[ax], opacity: t === 0 || on ? 0.9 : 0.18 });
+      }
+      txt(`${ax}: 6 channels = 3 pairs`, { x: BX + (a * 6 + 3) * BW, y: 48, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': lvl > a ? 700 : 400, fill: lvl > a || t === 0 ? AXC[ax] : '#a3a9b2' });
+    });
+    // the grid
+    for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) {
+      const x = HX0 + gx * CELL, y = HY0 + (G - 1 - gy) * CELL;
+      const v = lvl ? score5(gx - p.x, gy - p.y, dz, lvl) : 0;
+      el('rect', { x, y, width: CELL, height: CELL, fill: lvl ? heat(v) : '#fff', stroke: '#eceae4', 'stroke-width': 0.6, class: 'hit', 'data-gx': gx, 'data-gy': gy });
+    }
+    el('rect', { x: HX0, y: HY0, width: G * CELL, height: G * CELL, fill: 'none', stroke: '#d9d5cc' });
+    for (let v = 0; v < G; v += 5) {
+      txt(String(v), { x: HX0 + (v + 0.5) * CELL, y: HY0 + G * CELL + 13, 'text-anchor': 'middle', 'font-size': 9.5, fill: MUTED });
+      txt(String(v), { x: HX0 - 5, y: HY0 + (G - 1 - v + 0.5) * CELL + 3.5, 'text-anchor': 'end', 'font-size': 9.5, fill: MUTED });
+    }
+    txt('x (grid cells)', { x: HX0 + G * CELL / 2, y: HY0 + G * CELL + 27, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+    txt('y', { x: HX0 - 22, y: HY0 + G * CELL / 2, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+    if (lvl) {                                              // colour key, right of the map
+      const LX = HX0 + G * CELL + 14, H = G * CELL;
+      for (let i = 0; i < 40; i++) el('rect', { x: LX, y: HY0 + i * H * 0.85 / 40, width: 10, height: H * 0.85 / 40 + 0.5, fill: heat(1 - i / 40) });
+      el('rect', { x: LX, y: HY0 + H * 0.88, width: 10, height: H * 0.12, fill: heat(-0.4) });
+      [[1, 0], [0.5, 0.5], [0, 1]].forEach(([v, f]) => txt(String(v), { x: LX + 13, y: HY0 + f * H * 0.85 + 4, 'font-size': 9.5, fill: MUTED }));
+      txt('< 0', { x: LX + 13, y: HY0 + H * 0.94 + 4, 'font-size': 9.5, fill: MUTED });
+      txt('score', { x: LX + 5, y: HY0 - 8, 'text-anchor': 'middle', 'font-size': 9.5, fill: MUTED });
+    }
+    const mark = (q, col, lab) => {
+      const x = HX0 + (q.x + 0.5) * CELL, y = HY0 + (G - 1 - q.y + 0.5) * CELL;
+      el('circle', { cx: x, cy: y, r: 7, fill: col, stroke: '#fff', 'stroke-width': 2 });
+      txt(lab, { x: x + 9, y: y - 8, 'font-size': 13, 'font-weight': 800, fill: col, ...halo });
+    };
+    if (t === 4) {                                          // where P and K were before the shift
+      [[P, QC], [K, KC]].forEach(([q, col]) => el('circle', { cx: HX0 + (q.x + 0.5) * CELL, cy: HY0 + (G - 1 - q.y + 0.5) * CELL, r: 7, fill: 'none', stroke: col, 'stroke-dasharray': '2 2' }));
+    }
+    mark(k, KC, 'K'); mark(p, QC, 'P');
+  }
+
+  function drawStage() {
+    board.innerHTML = '';
+    const V = tw.cur;
+    if (step <= 3) { drawRows(V); if (step === 3) drawApeDial(V); else drawRopeDial(V); }
+    else if (step === 4) drawSpeeds(V);
+    else drawAxes();
+  }
+
+  // ---- captions ---------------------------------------------------------------------------
+  function captionText() {
+    const m = m0, n = n0, gap = m - n;
+    if (step === 1) {
+      const head = `<span class="n">Step 1 · rotate by position (${t}/3)</span>`;
+      if (t === 0) return head + `Two tokens: the <span class="q">query</span> at position m = ${m}, the <span class="k">key</span> at n = ${n}. Take two channels of each: q = k = (1, 0). Attention scores a pair with the dot product, here q·k = 1, and it would be 1 at <b>any</b> positions: attention alone does not know where the tokens are. RoPE (rotary position embedding) fixes that with one rotation. Press <b>Next</b>.`;
+      if (t === 1) return head + `Rotate the query by an angle proportional to its position: mθ = ${m} × 0.5 = <b>${f2(m * TH)} rad</b> (${Math.round(m * TH * 180 / Math.PI)}°). θ = 0.5 rad per position is this pair's speed.`;
+      if (t === 2) return head + `Rotate the key by its own position: nθ = ${n} × 0.5 = <b>${f2(n * TH)} rad</b> (${Math.round(n * TH * 180 / Math.PI)}°).`;
+      return head + `The dot product of two unit vectors is the cosine of the angle between them. That angle is (m − n)θ = ${gap} × 0.5 = ${f2(gap * TH)} rad, so the score is cos ${f2(gap * TH)} = <b>${f2(Math.cos(gap * TH))}</b>. Only the gap between the positions entered. Click the rows to move a token.`;
+    }
+    if (step === 2) {
+      const head = `<span class="n">Step 2 · shift both tokens (shift +${t})</span>`;
+      if (t === 0) return head + `Now move both tokens by the same amount, as if the whole scene moved. Press <b>Next</b> or <b>Play</b> and watch the angle between the arrows.`;
+      const s = head + `Shift +${t}: m = ${m + t}, n = ${n + t}. Both arrows turned by ${t} × 0.5 = ${f2(t * TH)} rad more, so the angle between them is still (m − n)θ = ${f2(gap * TH)} rad and the score is still <b>${f2(Math.cos(gap * TH))}</b>.`;
+      return t === maxShift() ? s + ` That is slide 10's identity R(mθ)ᵀR(nθ) = R((n − m)θ): two points ${Math.abs(gap)} cells apart get the same score anywhere in the scene.` : s;
+    }
+    if (step === 3) {
+      const head = `<span class="n">Step 3 · the older way: add a position vector (shift +${t})</span>`, s0 = ape(m, n).s, st = ape(m + t, n + t).s;
+      if (t === 0) return head + `APE (absolute position embedding) <b>adds</b> a position vector p(m) = (sin mθ, cos mθ) to the token instead of rotating it (dashed arrows). Same tokens as before; score ${f2(s0)}. Press <b>Next</b> or <b>Play</b> to shift both, as in step 2.`;
+      const s = head + `Shift +${t}: the two tokens are still ${Math.abs(gap)} apart, but the score is now <b>${f2(st)}</b> (it was ${f2(s0)}). With APE the network must learn from data that a shifted scene is the same scene; with RoPE that is built in.`;
+      return t === maxShift() ? s + ` LitePT measured both (Table 17, nuScenes): APE 80.2 mIoU (mean intersection over union), PointROPE 82.2.` : s;
+    }
+    if (step === 4) {
+      const head = `<span class="n">Step 4 · one speed per pair (offset ${t})</span>`, th = thetas(base);
+      const ang = th.map(w => t * w), cs = ang.map(Math.cos), av = (cs[0] + cs[1] + cs[2]) / 3;
+      if (t === 0) return head + `One pair cannot tell all offsets apart: its cosine repeats after every full turn. So RoPE gives every pair of channels its own speed, θ<sub>j</sub> = b<sup>−2j/d</sup>. One axis of a LitePT head has d = 6 channels = 3 pairs; with base b = ${base} the speeds are ${th.map(f3).join(', ')} rad per grid cell. Think of the three hands of a clock. Offset 0: all aligned, score 1. Press <b>Next</b> or <b>Play</b>.`;
+      if (base === 100) {
+        if (t === 1) return head + `Offset 1 cell: the fast pair, the "second hand", turned 1 rad (57°); the slow pairs hardly moved. Score ${f2(av)}.`;
+        if (t === 3) return head + `Offset 3: the fast pair is half a turn away (cos ${f2(cs[0])}); the middle pair has turned ${f2(ang[1])} rad. Score ${f2(av)}.`;
+        if (t === 6) return head + `Offset 6: the fast pair is almost back to the start (6 of 6.28 rad), so on its own it cannot tell offset 6 from offset 0 (cos ${f2(cs[0])}). The middle pair can: it has turned ${f2(ang[1])} rad (cos ${f2(cs[1])}). As on a clock: the second hand alone repeats every minute, the minute hand tells the minutes apart.`;
+        if (t === 12) return head + `Offset 12: the three angles are ${ang.map(f2).join(', ')} rad. Read together, the three hands are in a different position for every offset up to 135 cells, so the angles work as a fingerprint of the offset. The chart is the score when q = k: highest at 0, but not a smooth hill. Trained q and k decide which offsets score high (step 5).`;
+        if (t === 29) return head + `Offset 29: the middle pair completes a full turn (2π / 0.215 = 29 cells). Only the slow pair, the "hour hand" with one turn every 135 cells, still tells this offset from 0.`;
+        if (t === 60) return head + `Offset 60. Now change the base. <b>b = 10</b>: all pairs fast, every hand wraps around within a few cells. <b>b = 10000</b>: the slow pairs barely turn inside a patch, so their channels carry little. LitePT's Table 6: b = 10, 100, 1000, 10000 give 81.7, 82.2, 81.8, 81.3 mIoU, and 79.6 without PointROPE.`;
+      }
+      return head + `Offset ${t} cells with base b = ${base}: the three angles are ${ang.map(f2).join(', ')} rad; score ${f2(av)}. Drag the slider, or change b.`;
+    }
+    const head = `<span class="n">Step 5 · PointROPE: three axes (${t}/5)</span>`, sh = shift5();
+    const dx = K.x - P.x, dy = K.y - P.y;
+    if (t === 0) return head + `A point has three coordinates. PointROPE splits each head's channels into thirds: one LitePT head has 18 channels, 6 for x, 6 for y, 6 for z, i.e. 3 rotating pairs per axis with the speeds of step 4. Below: a slice of the grid, the query point <span class="q">P</span> and a key point <span class="k">K</span>.`;
+    if (t === 1) return head + `The x third is rotated by the point's x coordinate, in grid cells. Its part of the score depends only on the x offset Δx: <b>vertical stripes</b>. Every cell shows the score a key would get there (colour key on the right). Click a cell to move K.`;
+    if (t === 2) return head + `Add the y third, rotated by y. The score is the <b>sum</b> of an x part and a y part, so it is highest where both offsets are small: the bright cross centred on P.`;
+    if (t === 3) return head + `Add the z third. The map shows keys at height offset Δz = ${sg(dz) || 0} (choose below); away from Δz = 0 the whole map dims. K is at offset (${sg(dx) || 0}, ${sg(dy) || 0}, ${sg(dz) || 0}): score <b>${f2(score5(dx, dy, dz, 3))}</b>. The panel lists all nine pairs.`;
+    if (t === 4) return head + `Shift the whole scene by (${sh.x}, ${sh.y}) cells, as in step 2. The pattern moves with P and keeps its shape, and K keeps its score <b>${f2(score5(dx, dy, dz, 3))}</b>. Translation invariance in 3-D, with zero learned parameters. Choose "query P" and click to move P yourself.`;
+    return head + `In a trained network q and k are not equal. If the learned key is its query turned back by 3 cells' worth of angle (k = R(−3θ)q in every x pair), the best key sits <b>3 cells to the right</b> of P: a preferred direction, learned without any position table. Switch between "equal" and "learned example". The split matters too: 6:6:6 gives 82.2 mIoU, 4:4:10 and 8:8:2 give 80.3 (LitePT, Table 16).`;
+  }
+
+  // ---- the panel --------------------------------------------------------------------------
+  function renderWork() {
+    let h = '';
+    const m = m0, n = n0;
+    if (step === 1) {
+      const qt = [Math.cos(m * TH), Math.sin(m * TH)], kt = [Math.cos(n * TH), Math.sin(n * TH)];
+      h += `<span class="lab">the rotation</span><span class="m">R(α) = [cos α, −sin α; sin α, cos α]</span> <span class="quiet">turns a 2-D vector by α, counter-clockwise. θ = 0.5 rad per position.</span>`;
+      h += `<span class="lab">the numbers</span><table class="calc"><tr><th>token</th><th>before</th><th>rotated by</th><th>after</th></tr>`;
+      h += `<tr class="${t === 1 ? 'now' : ''}"><td><span class="q">query</span>, m = ${m}</td><td>(1, 0)</td><td>${t >= 1 ? f2(m * TH) + ' rad' : '·'}</td><td>${t >= 1 ? `q̃ = (${f2(qt[0])}, ${f2(qt[1])})` : '·'}</td></tr>`;
+      h += `<tr class="${t === 2 ? 'now' : ''}"><td><span class="k">key</span>, n = ${n}</td><td>(1, 0)</td><td>${t >= 2 ? f2(n * TH) + ' rad' : '·'}</td><td>${t >= 2 ? `k̃ = (${f2(kt[0])}, ${f2(kt[1])})` : '·'}</td></tr></table>`;
+      h += `<span class="lab">the score</span>` + (t >= 3 ? `<span class="m">q̃·k̃ = ${f2(qt[0])}×${f2(kt[0])} + ${f2(qt[1])}×${f2(kt[1])} = <b>${f2(qt[0] * kt[0] + qt[1] * kt[1])}</b> = cos(${f2((m - n) * TH)})</span>` : `<span class="quiet">${t === 0 ? 'q·k = 1×1 + 0×0 = 1' : 'after both rotations'}</span>`);
+      h += `<p class="quiet" style="margin:0.5rem 0 0">Slide 10's worked example: q = k = (1, 0), θ = 0.5, m = 3, n = 1, score cos 1 = 0.54.</p>`;
+    }
+    if (step === 2 || step === 3) {
+      h += `<span class="lab">score after each shift</span><table class="calc"><tr><th>shift</th><th>m</th><th>n</th><th>m − n</th><th>RoPE: rotate</th><th>APE: add</th></tr>`;
+      for (let s = 0; s <= maxShift(); s++) {
+        const hide = s > t;
+        h += `<tr class="${s === t ? 'now' : ''}"><td>+${s}</td><td>${m + s}</td><td>${n + s}</td><td>${m - n}</td><td class="${hide ? 'blank' : ''}">${hide ? '·' : f2(Math.cos((m - n) * TH))}</td><td class="${hide || step === 2 ? 'blank' : ''}">${hide || step === 2 ? '·' : f2(ape(m + s, n + s).s)}</td></tr>`;
+      }
+      h += `</table>`;
+      if (step === 3) {
+        const { pm, pn, s } = ape(m + t, n + t);
+        h += `<span class="lab">why APE changes: expand the dot product (shift +${t})</span><table class="calc"><tr><th>term</th><th>depends on</th><th>value</th></tr>
+          <tr><td>q·k</td><td>features only</td><td>${f2(1)}</td></tr>
+          <tr><td>q·p(n)</td><td>where the key is</td><td>${f2(pn[0])}</td></tr>
+          <tr><td>p(m)·k</td><td>where the query is</td><td>${f2(pm[0])}</td></tr>
+          <tr><td>p(m)·p(n) = cos((m − n)θ)</td><td>the offset only</td><td>${f2(pm[0] * pn[0] + pm[1] * pn[1])}</td></tr>
+          <tr class="now"><td>score</td><td></td><td>${f2(s)}</td></tr></table>
+          <p class="quiet" style="margin:0.5rem 0 0">The two middle terms depend on absolute positions. To keep the numbers small, the learned projections W<sub>Q</sub>, W<sub>K</sub> are left out (taken as the identity).</p>`;
+      } else h += `<p class="quiet" style="margin:0.5rem 0 0">The APE column fills in at step 3.</p>`;
+    }
+    if (step === 4) h += `<span class="lab" id="w4lab">offset n − m</span><input type="range" id="dslider" min="0" max="60" step="1" value="${t}" aria-label="offset"><div id="w4"></div>`;
+    if (step === 5) {
+      const lvl = lvl5(), dx = K.x - P.x, dy = K.y - P.y;
+      if (lvl === 0) {
+        h += `<span class="lab">one head, 18 channels</span><table class="calc"><tr><th>third</th><th>channels</th><th>pairs</th><th>rotated by</th></tr>${'xyz'.split('').map(a => `<tr><td><span class="sw" style="background:${AXC[a]}"></span>${a}</td><td>6</td><td>3</td><td>the point's ${a}</td></tr>`).join('')}</table>`;
+        h += `<p class="quiet" style="margin:0.5rem 0 0">Hence LitePT's channel counts are divisible by 6: LitePT-S uses 36, 72, 144, 252, 504 instead of PTv3's 32, …, 512.</p>`;
+      } else {
+        const T = terms5(dx, dy, dz, lvl), sc = T.reduce((s, v) => s + v.c, 0) / T.length;
+        h += `<span class="lab">K − P = (${sg(dx) || 0}, ${sg(dy) || 0}${lvl === 3 ? ', ' + (sg(dz) || 0) : ''}) grid cells</span>`;
+        h += `<table class="calc"><tr><th>third</th><th>pair</th><th>θ</th><th>angle = offset × θ${learned() ? ' + φ' : ''}</th><th>cos</th></tr>`;
+        T.forEach(v => { h += `<tr><td><span class="sw" style="background:${AXC[v.ax]}"></span>${v.ax}</td><td>${v.j + 1}</td><td>${f3(v.w)}</td><td>${sg(v.off) || 0} × ${f3(v.w)}${v.phi ? ' − ' + f2(-v.phi) : ''} = ${f2(v.ang)}</td><td>${f2(v.c)}</td></tr>`; });
+        h += `<tr class="now"><td colspan="4">score = average of the ${T.length} cosines</td><td>${f2(sc)}</td></tr></table>`;
+        h += `<span class="lab">the paper (LitePT, nuScenes mIoU)</span><table class="calc"><tr><th>position encoding (Table 17)</th><th>mIoU</th></tr><tr><td>none</td><td>79.6</td></tr><tr><td>APE, sinusoidal (step 3)</td><td>80.2</td></tr><tr><td>RPE, learned relative</td><td>80.6</td></tr><tr class="now"><td>PointROPE</td><td>82.2</td></tr></table>`;
+        h += `<p class="quiet" style="margin:0.4rem 0 0">RPE: relative position encoding, a learned table of offsets. Split x:y:z (Table 16): 6:6:6 → 82.2; 4:4:10 and 8:8:2 → 80.3.</p>`;
+      }
+    }
+    work.innerHTML = h;
+    const sl = document.getElementById('dslider');
+    if (sl) { sl.addEventListener('input', () => { stop(); t = Number(sl.value); draw(true, 160); }); fillW4(); }
+  }
+
+  function fillW4() {                               // step 4's tables, refilled while the slider is dragged
+    const box = document.getElementById('w4'); if (!box) return;
+    const th = thetas(base), avg = th.reduce((s, v) => s + Math.cos(t * v), 0) / 3;
+    document.getElementById('w4lab').textContent = `offset n − m: ${t} grid cells`;
+    let h = `<span class="lab">the three pairs of one axis (base b = ${base})</span><table class="calc"><tr><th>pair</th><th>θ (rad/cell)</th><th>one turn every</th><th>angle now</th><th>cos</th></tr>`;
+    th.forEach((w, j) => { h += `<tr><td><span class="sw" style="background:${PAIRC[j]}"></span>${j + 1}</td><td>${f3(w)}</td><td>${(2 * Math.PI / w).toFixed(1)} cells</td><td>${f2(t * w)}</td><td>${f2(Math.cos(t * w))}</td></tr>`; });
+    h += `<tr class="now"><td>average</td><td></td><td></td><td></td><td>${f2(avg)}</td></tr></table>`;
+    h += `<span class="lab">the paper (LitePT, Table 6, nuScenes mIoU)</span><table class="calc"><tr><th>base b</th><th>none</th><th>10</th><th>100</th><th>1000</th><th>10000</th></tr><tr><td>mIoU</td><td>79.6</td>${[10, 100, 1000, 10000].map(b => `<td class="${b === base ? 'now' : ''}">${PAPER6[b]}</td>`).join('')}</tr></table>`;
+    box.innerHTML = h;
+  }
+
+  // ---- drawing everything -----------------------------------------------------------------
+  function setSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); }
+  function draw(keepWork, dur) {
+    tweenTo(target(), dur === undefined ? 550 : dur);
+    if (keepWork) fillW4(); else renderWork();
+    caption.innerHTML = captionText();
+    document.querySelectorAll('#steps button').forEach(b => { const s = Number(b.dataset.s); b.classList.toggle('on', s === step); b.classList.toggle('done', s < step); });
+    document.getElementById('back').disabled = step === 1 && t === 0;
+    document.getElementById('next').textContent = step === 5 && t === 5 ? 'Start over ↺' : 'Next ›';
+    const play = document.getElementById('play'); play.hidden = !(step === 2 || step === 3 || step === 4);
+    play.textContent = timer ? '❚❚ Pause' : (t === maxT() ? '↺ Play again' : step === 4 ? '▶ Play the offsets' : '▶ Play the shift');
+    document.getElementById('o-base').hidden = step !== 4; setSeg('base', base);
+    document.getElementById('o-who').hidden = !(step === 5 && t >= 1); setSeg('who', who);
+    document.getElementById('o-dz').hidden = !(step === 5 && t >= 3); setSeg('dz', dz);
+    document.getElementById('o-pref').hidden = !(step === 5 && t === 5); setSeg('pref', pref);
+    document.getElementById('tick').textContent = step === 2 || step === 3 ? `shift ${t} of ${maxShift()}` : step === 4 ? `offset ${t} of 60` : '';
+    document.getElementById('hint').textContent = step <= 3 ? 'click a circle in the query or key row to move that token' : step === 5 && t >= 1 ? 'click a cell to move ' + (who === 'k' ? 'the key K' : 'the query P') : '';
+  }
+
+  // ---- navigation -------------------------------------------------------------------------
+  function stop() { clearTimeout(timer); timer = null; }
+  function next() {
+    stop();
+    if (step === 4) { const nx = D4.find(v => v > t); if (nx !== undefined) t = nx; else { step = 5; t = 0; } }
+    else if (t < maxT()) t++; else if (step === 5) { step = 1; t = 0; } else { step++; t = 0; }
+    draw();
+  }
+  function back() {
+    stop();
+    if (step === 4) { const pv = [...D4].reverse().find(v => v < t); if (pv !== undefined) t = pv; else { step = 3; t = maxShift(); } }
+    else if (t > 0) t--; else if (step > 1) { step--; t = step === 4 ? 60 : maxT(); }
+    draw();
+  }
+  function play() {
+    if (timer) { stop(); draw(); return; }
+    if (t === maxT()) t = 0;
+    const dt = step === 4 ? 140 : 900;
+    const tick = () => { if (!(step >= 2 && step <= 4) || t >= maxT()) { stop(); draw(); return; } t++; timer = setTimeout(tick, dt); draw(false, step === 4 ? dt : 650); };
+    timer = setTimeout(tick, 250); draw();
+  }
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('back').addEventListener('click', back);
+  document.getElementById('play').addEventListener('click', play);
+  const seg = (id, fn) => document.getElementById(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { fn(b.dataset.v); draw(); } });
+  seg('base', v => { base = Number(v); });
+  seg('who', v => { who = v; });
+  seg('dz', v => { dz = Number(v); });
+  seg('pref', v => { pref = v; });
+  document.getElementById('steps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stop(); step = Number(b.dataset.s); t = 0; draw(); } });
+  document.addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') back(); });
+  board.addEventListener('click', (ev) => {
+    const hit = ev.target.closest('.hit'); if (!hit) return;
+    if (hit.dataset.row) {
+      const p = Number(hit.dataset.p), s = (step === 2 || step === 3) ? t : 0;
+      if (hit.dataset.row === 'q') m0 = Math.max(0, p - s); else n0 = Math.max(0, p - s);
+      if (step >= 2) t = Math.min(t, maxShift());
+      stop(); draw();
+    } else if (hit.dataset.gx !== undefined && step === 5 && t >= 1) {
+      const sh = shift5(), q = { x: Number(hit.dataset.gx) - sh.x, y: Number(hit.dataset.gy) - sh.y };
+      if (q.x < 0 || q.y < 0 || q.x >= G || q.y >= G) return;
+      if (who === 'k') K = q; else P = q;
+      draw();
+    }
+  });
+  const hs = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(kv => kv.split('=')));
+  if (hs.s) step = Math.max(1, Math.min(5, Number(hs.s)) || 1);
+  if (hs.t !== undefined) t = Math.max(0, Math.min(maxT(), Number(hs.t) || 0));
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<svg viewBox="0 0 1000 250" width="1000" height="250" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1000" height="250" fill="#ffffff"/>
+<text x="30" y="26" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="start">context vector z⁽²⁾ = Σⱼ α₂ⱼ · v⁽ʲ⁾   (the second point, as in the book's Figure 3.17)</text>
+<text x="60" y="89" font-size="12" font-weight="700" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.32</text>
+<text x="92" y="89" font-size="14" font-weight="400" fill="#5b6472" text-anchor="middle">×</text>
+<rect x="106" y="70" width="56" height="28" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="134.0" y="88.5" font-size="11" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.25</text>
+<rect x="162" y="70" width="56" height="28" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="190.0" y="88.5" font-size="11" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.25</text>
+<text x="162" y="114" font-size="10.5" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">v⁽1⁾</text>
+<text x="270" y="89" font-size="16" font-weight="400" fill="#5b6472" text-anchor="middle">+</text>
+<text x="360" y="89" font-size="12" font-weight="700" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<text x="392" y="89" font-size="14" font-weight="400" fill="#5b6472" text-anchor="middle">×</text>
+<rect x="406" y="70" width="56" height="28" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="434.0" y="88.5" font-size="11" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.60</text>
+<rect x="462" y="70" width="56" height="28" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="490.0" y="88.5" font-size="11" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.57</text>
+<text x="462" y="114" font-size="10.5" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">v⁽2⁾</text>
+<text x="570" y="89" font-size="16" font-weight="400" fill="#5b6472" text-anchor="middle">+</text>
+<text x="660" y="89" font-size="12" font-weight="700" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<text x="692" y="89" font-size="14" font-weight="400" fill="#5b6472" text-anchor="middle">×</text>
+<rect x="706" y="70" width="56" height="28" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="734.0" y="88.5" font-size="11" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.53</text>
+<rect x="762" y="70" width="56" height="28" rx="3" fill="#f5f0fd" stroke="#6d28d9" stroke-width="1.2"/>
+<text x="790.0" y="88.5" font-size="11" font-weight="500" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.50</text>
+<text x="762" y="114" font-size="10.5" font-weight="400" fill="#6d28d9" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">v⁽3⁾</text>
+<text x="460.0" y="150" font-size="18" font-weight="400" fill="#5b6472" text-anchor="middle">=</text>
+<rect x="480.0" y="136" width="64" height="28" rx="3" fill="#eaf6ee" stroke="#15803d" stroke-width="1.6"/>
+<text x="512.0" y="154.5" font-size="11.5" font-weight="700" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.46</text>
+<rect x="544.0" y="136" width="64" height="28" rx="3" fill="#eaf6ee" stroke="#15803d" stroke-width="1.6"/>
+<text x="576.0" y="154.5" font-size="11.5" font-weight="700" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.44</text>
+<text x="544.0" y="182" font-size="11" font-weight="400" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">z⁽²⁾  [2]</text>
+<text x="500.0" y="222" font-size="11.5" font-weight="700" fill="#d97706" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">first coordinate: 0.32·0.25 + 0.34·0.60 + 0.34·0.53 = 0.46    ← the point's own feature mixed with its two patch-mates</text>
+</svg>

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid, cells, patches, attention, step by step</title>
+<link rel="stylesheet" href="assets/tutorial.css">
+<style>
+  .wrap { max-width: 1180px; }
+  .step-head { margin-bottom: 0.8rem; }
+  .story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+  @media (max-width: 900px) { .story { grid-template-columns: 1fr; } }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; }
+  .stage svg { width: 100%; height: auto; display: block; max-height: calc(100vh - 300px); min-height: 300px; }
+  .stage .hint { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 0.2rem; }
+  .steps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.8rem; }
+  .steps button { font: inherit; font-size: 0.86rem; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; }
+  .steps button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .steps button.done { color: var(--ink); border-color: var(--accent); }
+  .caption { background: var(--card); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 0.7rem 1rem; font-size: 1rem; line-height: 1.5; }
+  .caption .n { display: block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin: 0.6rem 0; }
+  .ctrl .big { font-size: 1rem; padding: 0.45rem 1.1rem; }
+  .ctrl .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .ctrl .tick { font-size: 0.85rem; color: var(--muted); }
+  .btn[hidden] { display: none; }
+  .work { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 1rem 0.6rem; font-size: 0.95rem; }
+  .work .lab { font: 700 0.72rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0.6rem 0 0.3rem; display: block; }
+  .work .lab:first-child { margin-top: 0.1rem; }
+  .work .quiet { color: var(--muted); font-size: 0.86rem; }
+  .work p { margin: 0.4rem 0; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+  .strip { display: grid; gap: 3px; }
+  .prow { display: flex; align-items: center; gap: 4px; }
+  .prow .pl { width: 4.2rem; font-size: 0.75rem; color: var(--muted); }
+  .chip { width: 1.15rem; height: 1.15rem; border-radius: 50%; display: inline-grid; place-items: center; font: 800 0.66rem/1 -apple-system, sans-serif; color: #fff; }
+  .chip.me { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1f2430; }
+  table.reach { border-collapse: collapse; font-size: 0.88rem; width: 100%; }
+  table.reach th, table.reach td { padding: 0.12rem 0.35rem; border-bottom: 1px solid var(--line); text-align: center; }
+  table.reach th:first-child, table.reach td:first-child { text-align: left; }
+  table.reach th { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+  table.reach td.now, table.reach th.now { background: #fff3c4; font-weight: 700; }
+  table.reach tr.me td { background: #fff3c4; }
+  .h1c { color: #0e7490; font-weight: 700; } .h2c { color: #6d28d9; font-weight: 700; }
+  kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Lessons">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=3">← slide 3</a><span class="sep">·</span>
+  <a href="index.html">Map</a>
+  <a href="curves.html">Lecture 1: the four curves</a>
+  <a href="shiftorder.html">Lecture 1: Shift Order</a>
+</nav>
+
+<header class="step-head">
+  <span class="step-badge">Lecture 2 · slide 3 · the PTv3 block on a toy slice</span>
+  <h1>Grid, Cells, Patches, Attention</h1>
+  <p class="lede">A 32 cm × 32 cm slice through the corner of a room, seen from the side: a wall, the floor and a shoebox. <b>Next</b> or <kbd>→</kbd> to step; <b>click a point</b> to follow it instead of P.</p>
+</header>
+
+<div class="steps" id="steps">
+  <button type="button" data-s="1">1 · Grid size</button>
+  <button type="button" data-s="2">2 · Stride and cell size</button>
+  <button type="button" data-s="3">3 · Patches</button>
+  <button type="button" data-s="4">4 · Attention in a patch</button>
+  <button type="button" data-s="5">5 · Between patches</button>
+</div>
+
+<div class="story">
+  <div class="stage">
+    <svg id="board" viewBox="0 0 460 470" role="img" aria-label="Toy slice of a room: points, grid cells and patches"></svg>
+    <div class="hint" id="hint">click a point to follow it</div>
+  </div>
+  <div>
+    <div class="caption" id="caption"></div>
+    <div class="ctrl">
+      <button class="btn big" type="button" id="back">‹ Back</button>
+      <button class="btn big primary" type="button" id="next">Next ›</button>
+      <button class="btn big" type="button" id="play">▶ Play</button>
+      <span class="tick" id="tick"></span>
+    </div>
+    <div class="work" id="work"></div>
+  </div>
+</div>
+
+<div class="box note" style="margin-top:1.4rem">
+  <span class="box-tag">What is real and what is toy</span>
+  Real, as in PTv3: the grid size g = 2 cm, one token per occupied cell, cell indices halved at every pooling, Z-order codes, patches cut from the sorted list, softmax(q · k / √d) inside each patch only, several heads, xCPE before attention. Toy: 2-D instead of 3-D (cells are squares, one pooling merges 2 × 2 = 4 cells instead of 2 × 2 × 2 = 8), patches of 8 tokens instead of 1024, 4 channels in 2 heads instead of 32 to 512 channels in heads of 16, and invented 2-number features so the scores can be done by hand. In PTv3, q, k and v come from learned matrices W<sub>q</sub>, W<sub>k</sub>, W<sub>v</sub>; here all three are the identity.
+</div>
+
+<nav class="stepnav">
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=3">← back to slide 3</a>
+  <a href="../Lectures/Supervise_Learning/PTv3_lecture2_slides.html#p=4">slide 4: three routes away from PTv3 →</a>
+</nav>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ---- data: 117 raw points (x cm, z cm, surface) in a 32 x 32 cm side view of a room corner -----------
+  const RAW = [[0.9,3.8,'w'], [1.2,2.2,'w'], [1.1,2.3,'w'], [1.0,4.2,'w'], [0.7,4.3,'w'], [1.2,4.9,'w'], [1.1,7.8,'w'], [0.7,7.1,'w'], [0.8,8.2,'w'], [0.7,9.1,'w'], [1.0,8.9,'w'], [1.0,9.1,'w'], [1.0,10.3,'w'], [0.7,10.5,'w'], [1.0,11.4,'w'], [1.0,13.0,'w'], [1.0,13.5,'w'], [0.9,13.7,'w'], [1.1,15.5,'w'], [1.1,14.6,'w'], [1.3,15.0,'w'], [1.3,16.6,'w'], [0.9,16.4,'w'], [0.8,17.4,'w'], [0.7,17.0,'w'], [1.1,19.4,'w'], [0.9,19.6,'w'], [1.1,21.2,'w'], [1.2,20.9,'w'], [1.0,21.8,'w'], [1.1,22.3,'w'], [1.3,23.3,'w'], [0.9,24.6,'w'], [0.7,25.3,'w'], [0.8,24.9,'w'], [0.7,24.3,'w'], [0.8,26.4,'w'], [1.3,26.8,'w'], [1.0,26.3,'w'], [1.2,29.7,'w'], [0.8,29.6,'w'], [0.9,28.9,'w'], [1.8,0.7,'f'], [0.4,0.7,'f'], [0.5,0.9,'f'], [1.2,0.7,'f'], [2.4,0.9,'f'], [3.2,0.8,'f'], [5.3,0.9,'f'], [5.2,1.0,'f'], [4.2,1.2,'f'], [6.8,0.8,'f'], [7.0,0.8,'f'], [6.5,1.2,'f'], [6.9,0.6,'f'], [8.3,0.9,'f'], [9.1,1.2,'f'], [10.3,0.7,'f'], [10.8,1.0,'f'], [13.2,0.9,'f'], [12.3,0.9,'f'], [13.8,0.9,'f'], [14.3,0.6,'f'], [14.7,0.7,'f'], [15.6,0.7,'f'], [16.5,1.2,'f'], [16.8,1.0,'f'], [18.7,1.4,'s'], [18.5,1.2,'s'], [19.1,3.0,'s'], [18.6,2.8,'s'], [18.8,3.1,'s'], [19.0,5.2,'s'], [18.6,5.4,'s'], [18.7,4.6,'s'], [18.8,6.5,'s'], [19.1,7.4,'s'], [18.8,7.5,'s'], [19.1,9.3,'s'], [19.1,8.9,'s'], [19.1,9.8,'s'], [18.3,10.5,'t'], [18.9,10.7,'t'], [19.0,11.1,'t'], [21.0,10.9,'t'], [21.5,10.5,'t'], [23.7,11.0,'t'], [23.4,10.8,'t'], [24.9,10.9,'t'], [24.3,11.1,'t'], [25.4,10.8,'t'], [27.4,10.6,'t'], [26.4,10.6,'t'], [29.5,10.6,'t'], [29.6,11.1,'t'], [29.3,10.7,'t'], [29.1,10.5,'t'], [31.5,11.0,'t'], [30.3,11.0,'t'], [31.3,0.9,'s'], [30.8,1.6,'s'], [30.9,0.6,'s'], [30.9,3.4,'s'], [31.2,3.1,'s'], [31.2,2.3,'s'], [31.2,5.3,'s'], [31.2,5.0,'s'], [30.7,5.6,'s'], [31.0,4.4,'s'], [31.1,7.5,'s'], [30.8,7.5,'s'], [31.1,6.4,'s'], [30.7,6.4,'s'], [30.7,9.5,'s'], [30.8,9.1,'s'], [31.2,8.6,'s'], [31.0,9.0,'s']];
+  const G = 2, SIDE = 32, K = 8, SURF = { f: 'floor', w: 'wall', s: 'box side', t: 'box top' };
+  const CH = [32, 64, 128, 256, 512];                                                       // PTv3 channels per stage
+  const PCOL = ['#0e7490', '#d97706', '#6d28d9', '#15803d', '#be123c', '#2563eb'];          // one colour per patch
+  const AMBER = '#d97706', INK = '#1f2430', MUTED = '#5b6472', H1 = '#0e7490', H2 = '#6d28d9';
+  const fl = Math.floor, key = (a, b) => a + ',' + b;
+  const f1 = (v) => v.toFixed(1), f2 = (v) => v.toFixed(2), f3 = (v) => v.toFixed(3);
+  const pair = (v) => '(' + v.map(f2).join(', ') + ')';
+
+  // ---- grid sampling: one token per occupied 2 cm cell, keeping the point nearest the cell centre --------
+  const CELL = new Map();
+  RAW.forEach(([x, z], i) => { const a = fl(x / G), b = fl(z / G), k = key(a, b); if (!CELL.has(k)) CELL.set(k, { a, b, raw: [] }); CELL.get(k).raw.push(i); });
+  const TOK = [...CELL.values()];
+  TOK.forEach((c, i) => {
+    const cx = (c.a + 0.5) * G, cz = (c.b + 0.5) * G, d = (j) => (RAW[j][0] - cx) ** 2 + (RAW[j][1] - cz) ** 2;
+    c.i = i; c.keep = c.raw.reduce((m, j) => (d(j) < d(m) ? j : m)); c.x = RAW[c.keep][0]; c.z = RAW[c.keep][1]; c.kind = RAW[c.keep][2];
+  });
+  const tokOfRaw = RAW.map(([x, z]) => CELL.get(key(fl(x / G), fl(z / G))).i);
+  const tokAt = (a, b) => CELL.get(key(a, b));
+
+  // ---- serialization: Z-order (x bit in the even places, z bit in the odd ones) and Trans-Z -------------
+  const morton = (x, y) => { let c = 0; for (let i = 0; i < 4; i++) c |= (((x >> i) & 1) << (2 * i)) | (((y >> i) & 1) << (2 * i + 1)); return c; };
+  const CODE = { z: (a, b) => morton(a, b), tz: (a, b) => morton(b, a) };
+  function cut(cells, curve) {
+    const seq = cells.map((_, i) => i).sort((p, q) => CODE[curve](cells[p].a, cells[p].b) - CODE[curve](cells[q].a, cells[q].b));
+    const pos = []; seq.forEach((i, r) => { pos[i] = r; });
+    return { seq, pos, pid: pos.map((r) => fl(r / K)), n: Math.ceil(cells.length / K) };
+  }
+  const CZ = cut(TOK, 'z'), CTZ = cut(TOK, 'tz');
+  const members = (C, i) => C.seq.slice(C.pid[i] * K, C.pid[i] * K + K);
+
+  // ---- pooling: stage s groups the E0 cells by (a >> s, b >> s); the token sits at its children's mean ---
+  const STAGES = [0, 1, 2, 3, 4].map((s) => {
+    const m = new Map();
+    TOK.forEach((c) => { const a = c.a >> s, b = c.b >> s, k = key(a, b); if (!m.has(k)) m.set(k, { a, b, kids: [] }); m.get(k).kids.push(c.i); });
+    const cells = [...m.values()];
+    cells.forEach((q) => { q.x = q.kids.reduce((t, i) => t + TOK[i].x, 0) / q.kids.length; q.z = q.kids.reduce((t, i) => t + TOK[i].z, 0) / q.kids.length; });
+    const idx = new Map(cells.map((q, i) => [key(q.a, q.b), i]));
+    return { s, size: G << s, cells, of: (i) => idx.get(key(TOK[i].a >> s, TOK[i].b >> s)), cz: cut(cells, 'z') };
+  });
+
+  // ---- toy features: 4 channels = 2 heads of 2; q = k = v = the head's two numbers --------------------
+  const HEADS = [
+    (c) => (c.kind === 'f' || c.kind === 't' ? [2, 0] : [0, 2]),   // head 1: horizontal or vertical surface
+    (c) => (c.b <= 1 ? [2, 0] : [0, 2]),                             // head 2: low (z below 4 cm) or higher
+  ];
+  const HEADWORD = [['horizontal', 'vertical'], ['low', 'high']];
+  const word = (h, c) => HEADWORD[h][HEADS[h](c)[0] ? 0 : 1];
+  function attend(qi, mem, h) {
+    const q = HEADS[h](TOK[qi]);
+    const rows = mem.map((j) => { const k = HEADS[h](TOK[j]), s = (q[0] * k[0] + q[1] * k[1]) / Math.SQRT2; return { j, k, s, e: Math.exp(s) }; });
+    const Z = rows.reduce((t, r) => t + r.e, 0); rows.forEach((r) => { r.w = r.e / Z; });
+    return { q, rows, Z, out: [0, 1].map((d) => rows.reduce((t, r) => t + r.w * r.k[d], 0)) };
+  }
+
+  // ---- state -------------------------------------------------------------------------------------------
+  const P0 = tokAt(4, 0).i, B0 = tokAt(5, 0).i;                  // step 5 always follows these two
+  const TMAX = { 1: 2, 2: 4, 3: 1, 4: 3, 5: 4 };
+  let step = 1, t = 0, P = P0, R = TOK[P0].keep, timer = null;
+
+  // ---- svg helpers -------------------------------------------------------------------------------------
+  const board = document.getElementById('board'), work = document.getElementById('work'), caption = document.getElementById('caption');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (p || board).appendChild(e); return e; };
+  const txt = (s, a, p) => { const e = el('text', a, p); e.textContent = s; return e; };
+  const halo = { stroke: '#fff', 'stroke-width': 3.5, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+  // the board shows a square window of the slice: all of it, or a zoom on P's patch (steps 4, 5)
+  const FR = { ox: 46, oy: 12, w: 400 }, W = 460, FULL = { x0: 0, z0: 0, span: SIDE };
+  let VIEW = FULL;
+  const S = () => FR.w / VIEW.span;
+  const X = (x) => FR.ox + (x - VIEW.x0) * S(), Y = (z) => FR.oy + FR.w - (z - VIEW.z0) * S();
+  const inView = (x, z) => x >= VIEW.x0 && x <= VIEW.x0 + VIEW.span && z >= VIEW.z0 && z <= VIEW.z0 + VIEW.span;
+  function zoomOn(ids) {          // smallest window (a multiple of 4 cm, on the 2 cm grid) around these tokens
+    const xs = ids.map((i) => TOK[i].x), zs = ids.map((i) => TOK[i].z);
+    const span = Math.min(SIDE, Math.max(8, Math.ceil((Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) + 4) / 4 - 1e-9) * 4));
+    const lo = (c) => Math.max(0, Math.min(SIDE - span, 2 * fl((c - span / 2) / 2)));
+    return { x0: lo((Math.max(...xs) + Math.min(...xs)) / 2), z0: lo((Math.max(...zs) + Math.min(...zs)) / 2), span };
+  }
+  function frame() {
+    el('rect', { x: FR.ox, y: FR.oy, width: FR.w, height: FR.w, fill: '#fff', stroke: '#d9d5cc' });
+    const d = VIEW.span <= 12 ? 2 : VIEW.span <= 24 ? 4 : 8;
+    for (let v = 0; v <= VIEW.span; v += d) {
+      txt(VIEW.x0 + v, { x: X(VIEW.x0 + v), y: FR.oy + FR.w + 17, 'text-anchor': 'middle', 'font-size': 10, fill: MUTED });
+      txt(VIEW.z0 + v, { x: FR.ox - 6, y: Y(VIEW.z0 + v) + 3.5, 'text-anchor': 'end', 'font-size': 10, fill: MUTED });
+    }
+    txt(VIEW.span < SIDE ? `x (cm), zoomed in on ${VIEW.span} cm` : 'x (cm)', { x: FR.ox + FR.w / 2, y: FR.oy + FR.w + 31, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED });
+    const my = FR.oy + FR.w / 2;
+    txt('z (cm)', { x: 14, y: my, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED, transform: `rotate(-90 14 ${my})` });
+  }
+  function gridLines(size) {
+    const g = el('g', { stroke: size === G ? '#eceae4' : '#c9ccd1', 'stroke-width': size === G ? 1 : 1.2 });
+    const x1 = VIEW.x0, x2 = VIEW.x0 + VIEW.span, z1 = VIEW.z0, z2 = VIEW.z0 + VIEW.span;
+    for (let v = 0; v <= SIDE; v += size) {
+      if (v >= x1 && v <= x2) el('line', { x1: X(v), y1: Y(z1), x2: X(v), y2: Y(z2) }, g);
+      if (v >= z1 && v <= z2) el('line', { x1: X(x1), y1: Y(v), x2: X(x2), y2: Y(v) }, g);
+    }
+  }
+  const cellRect = (a, b, size, attrs) => el('rect', { x: X(a * size), y: Y((b + 1) * size), width: size * S(), height: size * S(), ...attrs });
+  const status = (s) => txt(s, { x: W / 2, y: 463, 'text-anchor': 'middle', 'font-size': 12, fill: MUTED });
+  const dot = (c, r, fill, extra) => (inView(c.x, c.z) ? el('circle', { cx: X(c.x), cy: Y(c.z), r, fill, ...(extra || {}) }) : null);
+  function sideLabel(c, s, attrs) {   // labels go right of vertical surfaces (left on the far wall), below horizontal ones
+    const vert = c.kind === 'w' || c.kind === 's', left = vert && c.x > SIDE - 4;
+    txt(s, { x: X(c.x) + (vert ? (left ? -9 : 9) : 0), y: Y(c.z) + (vert ? 3.5 : 17), 'text-anchor': vert ? (left ? 'end' : 'start') : 'middle', ...halo, ...attrs });
+  }
+  function tag(c, s, opt) {
+    const o = opt || {};
+    el('circle', { cx: X(c.x), cy: Y(c.z), r: o.r || 9, fill: 'none', stroke: o.stroke || INK, 'stroke-width': 2.2 });
+    txt(s, { x: X(c.x) + (o.dx === undefined ? 11 : o.dx), y: Y(c.z) + (o.dy === undefined ? -10 : o.dy), 'font-size': 15, 'font-weight': 800, fill: INK, ...halo });
+  }
+  function arrowDefs() {
+    const d = el('defs', {}), m = el('marker', { id: 'ah', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, d);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: AMBER }, m);
+  }
+  function arc(x1, y1, x2, y2, attrs) {
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+    let nx = -dy / L, ny = dx / L; if (ny > 0) { nx = -nx; ny = -ny; }
+    const b = 0.35 * L + 10;
+    el('path', { d: `M${x1},${y1} Q${mx + nx * b},${my + ny * b} ${x2},${y2}`, fill: 'none', 'stroke-linecap': 'round', ...attrs });
+  }
+
+  // ---- step 1: the grid and grid sampling --------------------------------------------------------------
+  function draw1() {
+    frame();
+    if (t >= 2) TOK.forEach((c) => cellRect(c.a, c.b, G, { fill: '#e8f4f6' }));
+    if (t >= 1) gridLines(G);
+    const c = TOK[tokOfRaw[R]];
+    if (t >= 1) cellRect(c.a, c.b, G, { fill: 'none', stroke: AMBER, 'stroke-width': 2.4 });
+    RAW.forEach(([x, z], i) => {
+      const kept = TOK[tokOfRaw[i]].keep === i;
+      if (t < 2) el('circle', { cx: X(x), cy: Y(z), r: 2.6, fill: MUTED });
+      else el('circle', { cx: X(x), cy: Y(z), r: kept ? 4.4 : 2, fill: kept ? '#0e7490' : '#b6bcc4' });
+    });
+    tag({ x: RAW[R][0], z: RAW[R][1] }, 'P', { r: 8 });
+    if (t === 0) {
+      const lab = { 'font-size': 13, fill: '#8a919c', 'font-style': 'italic' };
+      txt('wall', { x: X(2.6), y: Y(22), ...lab });
+      txt('floor', { x: X(9.5), y: Y(3.3), ...lab });
+      txt('shoebox', { x: X(25), y: Y(5.5), 'text-anchor': 'middle', ...lab });
+      txt('air: no points', { x: X(20), y: Y(22), 'text-anchor': 'middle', ...lab });
+    }
+    status(t === 0 ? `${RAW.length} raw points from the scanner` : t === 1 ? 'grid size g = 2 cm: 16 × 16 cells' : `one point per occupied cell: ${RAW.length} points → ${TOK.length} tokens`);
+  }
+
+  // ---- step 2: pooling, stride and cell size -----------------------------------------------------------
+  function drawStage(s, colour) {
+    const st = STAGES[s];
+    frame();
+    st.cells.forEach((q, i) => cellRect(q.a, q.b, st.size, colour ? { fill: PCOL[st.cz.pid[i]], opacity: 0.16 } : { fill: '#e8f4f6' }));
+    gridLines(st.size);
+    const mine = st.cells[st.of(colour ? P0 : P)];
+    cellRect(mine.a, mine.b, st.size, { fill: 'none', stroke: AMBER, 'stroke-width': 2.6 });
+    TOK.forEach((c) => dot(c, s ? 2.2 : 4.4, s ? '#a3a9b2' : '#0e7490'));
+    if (s) st.cells.forEach((q, i) => el('circle', { cx: X(q.x), cy: Y(q.z), r: 6, fill: colour ? PCOL[st.cz.pid[i]] : '#0e7490', stroke: '#fff', 'stroke-width': 1.6 }));
+    return st;
+  }
+  function draw2() {
+    const st = drawStage(t, false);
+    tag(TOK[P], 'P', { r: 7 });
+    status(`E${t}: stride ${1 << t}×, cell ${st.size} cm, ${st.cells.length} token${st.cells.length > 1 ? 's' : ''}`);
+  }
+
+  // ---- step 3: serialize along Z-order, cut into patches of K ------------------------------------------
+  function curveLines(C, onlyPatch, plain) {
+    for (let r = 1; r < C.seq.length; r++) {
+      const a = TOK[C.seq[r - 1]], b = TOK[C.seq[r]], same = C.pid[a.i] === C.pid[b.i];
+      if (onlyPatch !== undefined && !(same && C.pid[a.i] === onlyPatch)) continue;
+      const L = { x1: X(a.x), y1: Y(a.z), x2: X(b.x), y2: Y(b.z) };
+      if (plain) el('line', { ...L, stroke: '#9aa1ab', 'stroke-width': 1.2, opacity: 0.85 });
+      else el('line', same ? { ...L, stroke: PCOL[C.pid[a.i]], 'stroke-width': 2.2, opacity: 0.6 } : { ...L, stroke: '#9aa1ab', 'stroke-width': 1.1, 'stroke-dasharray': '3 3', opacity: 0.7 });
+    }
+  }
+  function draw3() {
+    frame(); gridLines(G);
+    curveLines(CZ, undefined, t === 0);
+    TOK.forEach((c) => {
+      dot(c, 5.5, t ? PCOL[CZ.pid[c.i]] : '#0e7490', { stroke: '#fff', 'stroke-width': 1.5 });
+      sideLabel(c, CZ.pos[c.i] + 1, { 'font-size': 9, fill: MUTED });
+    });
+    tag(TOK[P], 'P', { r: 8.5, dx: 4, dy: -14 });
+    status(t ? `${CZ.n} patches of K = ${K}, cut from the Z-order sequence` : `Z-order: the ${TOK.length} tokens as one sequence (numbers = positions)`);
+  }
+
+  // ---- step 4: multi-head attention inside P's patch ---------------------------------------------------
+  function draw4() {
+    const mem = members(CZ, P), inP = new Set(mem), col = PCOL[CZ.pid[P]];
+    VIEW = zoomOn(mem);
+    frame(); gridLines(G);
+    TOK.forEach((c) => { if (!inP.has(c.i)) dot(c, 4, '#d4d7dc'); });
+    const h = t === 1 ? 0 : t === 2 ? 1 : -1;
+    let A = null;
+    if (h >= 0) {
+      A = attend(P, mem, h);
+      A.rows.forEach((r) => { if (r.j !== P) arc(X(TOK[P].x), Y(TOK[P].z), X(TOK[r.j].x), Y(TOK[r.j].z), { stroke: h ? H2 : H1, 'stroke-width': 0.8 + 22 * r.w, opacity: 0.75 }); });
+    }
+    mem.forEach((j) => dot(TOK[j], 6, col, { stroke: '#fff', 'stroke-width': 1.5 }));
+    if (A) A.rows.forEach((r) => sideLabel(TOK[r.j], f2(r.w), { 'font-size': 11, 'font-weight': 700, fill: h ? H2 : H1 }));
+    tag(TOK[P], 'P', { r: 9.5, dx: 4, dy: -14 });
+    if (t === 3) {
+      const o1 = attend(P, mem, 0).out, o2 = attend(P, mem, 1).out, bx = FR.ox + FR.w - 224, by = FR.oy + 14;
+      el('rect', { x: bx, y: by, width: 210, height: 52, rx: 8, fill: '#fff', stroke: '#d9d5cc' });
+      txt("P's 4 new channels", { x: bx + 105, y: by + 18, 'text-anchor': 'middle', 'font-size': 12, fill: MUTED });
+      const tt = txt('', { x: bx + 105, y: by + 39, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700 });
+      const sp = (s, fill) => { const e = document.createElementNS(NS, 'tspan'); e.setAttribute('fill', fill); e.textContent = s; tt.appendChild(e); };
+      sp('[', INK); sp(`${f2(o1[0])}, ${f2(o1[1])}`, H1); sp('  |  ', MUTED); sp(`${f2(o2[0])}, ${f2(o2[1])}`, H2); sp(']', INK);
+    }
+    status(h < 0 ? (t === 3 ? 'head 1 | head 2, concatenated' : `P's patch: ${mem.length} tokens; the other ${TOK.length - mem.length} are not looked at`) : `head ${h + 1}: line width = attention weight of P`);
+  }
+
+  // ---- step 5: between patches -------------------------------------------------------------------------
+  function drawMatrix() {
+    const n = TOK.length, cs = 8.6, ox = 84, oy = 54, L = n * cs;
+    txt('keys, in Z order →', { x: ox + L / 2, y: oy - 24, 'text-anchor': 'middle', 'font-size': 12, fill: MUTED });
+    txt('queries, in Z order →', { x: ox - 28, y: oy + L / 2, 'text-anchor': 'middle', 'font-size': 12, fill: MUTED, transform: `rotate(90 ${ox - 28} ${oy + L / 2})` });
+    el('rect', { x: ox, y: oy, width: L, height: L, fill: '#fff', stroke: '#d9d5cc' });
+    for (let p = 0; p < CZ.n; p++) {
+      const a = p * K, m = Math.min(K, n - a);
+      el('rect', { x: ox + a * cs, y: oy + a * cs, width: m * cs, height: m * cs, fill: PCOL[p], 'fill-opacity': 0.16, stroke: PCOL[p] });
+      txt(`patch ${p + 1}`, { x: ox + (a + m / 2) * cs, y: oy + (a + m) * cs + 13, 'text-anchor': 'middle', 'font-size': 10, fill: PCOL[p], 'font-weight': 700 });
+    }
+    const rP = CZ.pos[P0], rB = CZ.pos[B0], A = attend(P0, members(CZ, P0), 0);
+    A.rows.forEach((r) => el('rect', { x: ox + CZ.pos[r.j] * cs, y: oy + rP * cs, width: cs, height: cs, fill: H1, 'fill-opacity': Math.min(1, 0.12 + 4 * r.w) }));
+    el('rect', { x: ox, y: oy + rP * cs, width: L, height: cs, fill: 'none', stroke: AMBER, 'stroke-width': 1.8 });
+    el('rect', { x: ox + rB * cs, y: oy, width: cs, height: L, fill: 'none', stroke: INK, 'stroke-width': 1.2, 'stroke-dasharray': '3 2' });
+    txt('P', { x: ox - 6, y: oy + rP * cs + cs - 1, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 800, fill: INK });
+    txt('B', { x: ox + rB * cs + cs / 2, y: oy - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: INK });
+    const ex = ox + rB * cs + cs / 2, ey = oy + rP * cs + cs / 2;
+    el('circle', { cx: ex, cy: ey, r: 7, fill: 'none', stroke: '#be123c', 'stroke-width': 2 });
+    el('line', { x1: ex + 6, y1: ey - 5, x2: ex + 40, y2: ey - 30, stroke: '#be123c', 'stroke-width': 1.4 });
+    txt('weight of P on B: 0', { x: ex + 44, y: ey - 38, 'font-size': 12, 'font-weight': 700, fill: '#be123c', ...halo });
+    txt('(never computed)', { x: ex + 44, y: ey - 24, 'font-size': 11, fill: '#be123c', ...halo });
+    status(`one block computes ${CZ.n} × ${K} × ${K} = ${CZ.n * K * K} of the ${n} × ${n} = ${n * n} scores`);
+  }
+  function drawCurveView(C, focus) {
+    frame(); gridLines(G);
+    const mem = new Set(members(C, P0));
+    if (focus) curveLines(C, C.pid[P0]);
+    TOK.forEach((c) => dot(c, 5.5, PCOL[C.pid[c.i]], { stroke: '#fff', 'stroke-width': 1.5, opacity: !focus || mem.has(c.i) ? 1 : 0.25 }));
+    tag(TOK[P0], 'P', { r: 8.5, dx: -22, dy: -10 });
+    tag(TOK[B0], 'B', { r: 8.5, dx: 4, dy: -13 });
+  }
+  function draw5() {
+    if (t === 0) return drawMatrix();
+    if (t === 1) {
+      VIEW = { x0: 0, z0: 0, span: 16 };
+      arrowDefs();
+      drawCurveView(CZ, false);
+      const p = TOK[P0];
+      const x0 = X((p.a - 1) * G), y0 = Y((p.b + 2) * G), h = Math.min(3 * G * S(), FR.oy + FR.w - y0);
+      el('rect', { x: x0, y: y0, width: 3 * G * S(), height: h, fill: AMBER, 'fill-opacity': 0.08, stroke: AMBER, 'stroke-width': 2, 'stroke-dasharray': '5 3' });
+      txt('xCPE window (3 × 3 cells)', { x: x0 + 1.5 * G * S(), y: y0 - 8, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: AMBER, ...halo });
+      TOK.filter((c) => c.i !== P0 && Math.abs(c.a - p.a) <= 1 && Math.abs(c.b - p.b) <= 1).forEach((c) => {
+        const dx = X(p.x) - X(c.x), dy = Y(p.z) - Y(c.z), L = Math.hypot(dx, dy);
+        el('line', { x1: X(c.x) + dx / L * 9, y1: Y(c.z) + dy / L * 9, x2: X(p.x) - dx / L * 12, y2: Y(p.z) - dy / L * 12, stroke: AMBER, 'stroke-width': 2.4, 'marker-end': 'url(#ah)' });
+      });
+      return status('block 1, before attention: xCPE mixes P with B, across the cut');
+    }
+    if (t === 2) { VIEW = zoomOn(members(CTZ, P0)); drawCurveView(CTZ, true); return status('block 2 cuts along Trans-Z: P and B in one patch'); }
+    const st = drawStage(t === 3 ? 1 : 3, true);
+    if (t === 3) { tag(TOK[P0], 'P', { r: 6, dx: -20, dy: -9 }); tag(TOK[B0], 'B', { r: 6, dx: 6, dy: -11 }); }
+    status(t === 3 ? `E1 (4 cm cells): P and B are one token; ${st.cells.length} tokens, ${st.cz.n} patches` : `E3 (16 cm cells): ${st.cells.length} tokens, one patch holds the whole slice`);
+  }
+
+  // ---- captions -----------------------------------------------------------------------------------------
+  function captionText() {
+    const n = (s) => `<span class="n">${s}</span>`;
+    if (step === 1) {
+      const h = n(`Step 1 · the grid (${t + 1}/3)`);
+      if (t === 0) return h + `<b>The raw scan.</b> ${RAW.length} points on a wall, the floor and a shoebox. Points lie only on surfaces; the air is empty. Press <b>Next</b>.`;
+      if (t === 1) return h + `<b>The grid.</b> Cut space into squares of side <b>g = 2 cm</b>, the <b>grid size</b> (cubes in 3-D). A point's cell is its coordinates divided by g, rounded down. P's cell is outlined.`;
+      return h + `<b>Grid sampling.</b> Keep one point per occupied cell: ${RAW.length} points → <b>${TOK.length} tokens</b>. A token is one occupied cell; its whole-number index is what serialization and pooling use. Empty cells are not stored at all.`;
+    }
+    if (step === 2) {
+      const st = STAGES[t], h = n(`Step 2 · stride and cell size: E${t} (${t + 1}/5)`);
+      if (t === 0) return h + `<b>E0 works on the 2 cm cells of step 1</b>: stride 1×, cell size 2 cm. <b>Next</b> pools.`;
+      return h + `<b>One more pooling.</b> Each 2 × 2 block of cells (2 × 2 × 2 in 3-D) becomes one cell, so the <b>stride</b> doubles to ${1 << t}× and the <b>cell size</b> doubles to ${st.size} cm. <b>Cell size = stride × g</b> = ${1 << t} × 2 cm. ${st.cells.length} token${st.cells.length > 1 ? 's' : ''} left.${t === 4 ? ' One 32 cm cell holds the whole slice.' : ''}`;
+    }
+    if (step === 3) {
+      const h = n(`Step 3 · patches (${t + 1}/2)`);
+      if (t === 0) return h + `<b>Serialize.</b> Give each token the Z-order code of its cell and sort: the thin line visits the ${TOK.length} tokens in that order; the small numbers are positions along it. Neighbours in space mostly get nearby positions, with a few long jumps.`;
+      return h + `<b>Cut into patches.</b> Positions 1–8 are patch 1, 9–16 patch 2, and so on: ${CZ.n} patches of K = ${K} (PTv3: K = 1024). A patch is a run along the curve, not a square in space: patch 1 mixes floor and wall, patch 3 holds both sides of the box, 12 cm apart.`;
+    }
+    if (step === 4) {
+      const mem = members(CZ, P), h = n(`Step 4 · attention inside one patch (${t + 1}/4)`);
+      if (t === 0) return h + `<b>P only looks inside its own patch.</b> Its ${mem.length} patch-mates are coloured; the other ${TOK.length - mem.length} tokens are invisible to P in this block. Each token has 4 channels, split into <b>2 heads of 2 channels</b> (panel).`;
+      if (t === 3) return h + `<b>Combine the heads.</b> Each head returns a weighted average of its values. Putting the two heads side by side gives P's 4 new channels; then the output matrix W<sub>o</sub> and the skip: x ← x + MHSA(LN(x)).`;
+      const A = attend(P, mem, t - 1), ws = A.rows.map((r) => r.w), hi = Math.max(...ws), lo = Math.min(...ws);
+      const head = t === 1 ? `<b class="h1c">Head 1</b> (channels 1–2; toy meaning: horizontal or vertical surface)` : `<b class="h2c">Head 2</b> (channels 3–4; toy meaning: low or high)`;
+      return h + `${head}. Score = q · k / √2, then softmax over the ${mem.length} patch-mates. Line width = weight: ${hi - lo > 1e-9 ? `<b>${f2(hi)}</b> to each token like P, <b>${f2(lo)}</b> to the others` : `all equal, <b>${f2(hi)}</b>: this head sees no difference here`}.${t === 2 ? ' Same patch, other channels, other weights: compare the two heads in the panel.' : ''}`;
+    }
+    const h = n(`Step 5 · between patches (${t + 1}/5)`);
+    if (t === 0) return h + `<b>The cut.</b> The attention matrix of one block: rows = queries, columns = keys, both in Z order. Only the ${CZ.n} diagonal blocks are computed. P (position ${CZ.pos[P0] + 1}) and B (position ${CZ.pos[B0] + 1}) are neighbours in space and on the curve, but the cut falls between them: <b>P's weight on B is 0</b>. Three things carry information across the cut. <b>Next</b>.`;
+    if (t === 1) return h + `<b>1 · xCPE.</b> Before attention, every block runs a 3 × 3 × 3 sparse convolution (3 × 3 here). It mixes each token with its occupied neighbour cells, whatever their patch. P's window holds (3, 0), P and B.`;
+    if (t === 2) return h + `<b>2 · The next curve.</b> Block 2 cuts along Trans-Z (Shift Order, Lecture 1 slide 28). P and B are now at positions ${CTZ.pos[P0] + 1} and ${CTZ.pos[B0] + 1}: same patch, so attention links them directly.`;
+    if (t === 3) return h + `<b>3 · Pooling.</b> At E1 the 4 cm cell (2, 0) holds both (4, 0) and (5, 0): P and B become one token. ${STAGES[1].cells.length} tokens make ${STAGES[1].cz.n} patches.`;
+    return h + `<b>Deeper, a patch covers more space.</b> Same K, bigger cells: at E3, 3 tokens of 16 cm, and one patch holds the whole slice. In PTv3 the deep patches cover whole rooms (panel).`;
+  }
+
+  // ---- the panel ----------------------------------------------------------------------------------------
+  const lab = (s) => `<span class="lab">${s}</span>`;
+  const cellName = (c) => `(${c.a}, ${c.b})`;
+  const bin4 = (v) => v.toString(2).padStart(4, '0');
+  function strip(C, mark) {
+    let h = '<div class="strip">';
+    for (let k = 0; k < C.n; k++) h += `<div class="prow"><span class="pl">patch ${k + 1}</span>${C.seq.slice(k * K, (k + 1) * K).map((i) => `<span class="chip${mark[i] ? ' me' : ''}" style="background:${PCOL[k]}">${mark[i] || ''}</span>`).join('')}</div>`;
+    return h + '</div>';
+  }
+  function renderWork() {
+    let h = '';
+    if (step === 1) {
+      const [x, z, k] = RAW[R], c = TOK[tokOfRaw[R]];
+      h += lab('the point P') + `<p>x = <b>${f1(x)}</b> cm, z = <b>${f1(z)}</b> cm (a ${SURF[k]} point)</p>`;
+      if (t >= 1) h += lab('its cell (grid size 2 cm)') + `<p class="mono">(⌊x / g⌋, ⌊z / g⌋) = (⌊${f1(x)} / 2⌋, ⌊${f1(z)} / 2⌋) = (⌊${f2(x / G)}⌋, ⌊${f2(z / G)}⌋) = <b>${cellName(c)}</b></p><p class="quiet">The cell covers x = ${c.a * G}–${(c.a + 1) * G} cm and z = ${c.b * G}–${(c.b + 1) * G} cm.</p>`;
+      if (t >= 2) {
+        const others = c.raw.map((j) => `(${f1(RAW[j][0])}, ${f1(RAW[j][1])})`).join(', ');
+        h += lab('grid sampling: one point per occupied cell') + `<p>Cell ${cellName(c)} holds ${c.raw.length} raw point${c.raw.length > 1 ? 's' : ''}: ${others}. Kept: <b>(${f1(c.x)}, ${f1(c.z)})</b>, the one nearest the cell centre (${c.a * G + 1}, ${c.b * G + 1}).${c.keep === R ? '' : ' P itself is dropped; its cell lives on as that token.'}</p><p>Whole slice: <b>${RAW.length} raw points → ${TOK.length} tokens</b>.</p>`;
+      }
+      h += `<p class="quiet">In 3-D a cell is a cube of side g. PTv3: g = 2 cm indoors, 5 cm outdoors (Table 16). In training it keeps a random point of each cell; here the one nearest the centre, so the example stays fixed.</p>`;
+    }
+    if (step === 2) {
+      const c = TOK[P], st = STAGES[t];
+      h += `<table class="reach"><tr><th>encoder stage</th>${STAGES.map((q) => `<th class="${q.s === t ? 'now' : ''}">E${q.s}</th>`).join('')}</tr>`;
+      const row = (name, f) => `<tr><td>${name}</td>${STAGES.map((q) => `<td class="${q.s === t ? 'now' : ''}">${f(q)}</td>`).join('')}</tr>`;
+      h += row('grid stride', (q) => `${1 << q.s}×`) + row('cell size', (q) => `${q.size} cm`) + row('tokens (this slice)', (q) => q.cells.length) + row("P's cell", (q) => `(${c.a >> q.s}, ${c.b >> q.s})`) + row('channels C (PTv3)', (q) => CH[q.s]) + '</table>';
+      h += lab(`P at E${t}`) + `<p>Cell size = stride × g = ${1 << t} × 2 cm = <b>${st.size} cm</b>.</p><p class="mono">(⌊x / ${st.size}⌋, ⌊z / ${st.size}⌋) = (⌊${f1(c.x)} / ${st.size}⌋, ⌊${f1(c.z)} / ${st.size}⌋) = <b>(${c.a >> t}, ${c.b >> t})</b></p>`;
+      if (t) {
+        const q = st.cells[st.of(P)], kids = q.kids.map((i) => cellName(TOK[i]));
+        h += `<p class="quiet">The same as halving P's E0 index ${cellName(c)} ${t === 1 ? 'once' : t + ' times'}, rounding down each time.</p>`;
+        h += lab(`what P's E${t} token holds`) + `<p>${kids.length <= 8 ? `E0 tokens ${kids.join(', ')}` : `${kids.length} E0 tokens`}. Its feature: a linear layer, then the maximum over its E${t - 1} children; channels ${CH[t - 1]} → ${CH[t]}.</p>`;
+      }
+      h += `<p class="quiet">Here one pooling merges 2 × 2 cells; in 3-D, 2 × 2 × 2 = 8. The tokens roughly halve per stage here because the points lie on lines; on real surfaces about 4× fewer per stage.</p>`;
+    }
+    if (step === 3) {
+      const c = TOK[P], code = CODE.z(c.a, c.b), pos = CZ.pos[P], pid = CZ.pid[P];
+      const pairs = [3, 2, 1, 0].map((i) => `${(c.b >> i) & 1}${(c.a >> i) & 1}`).join(' ');
+      h += lab("the Z-order code of P's cell") + `<p>x index ${c.a} = <span class="mono">${bin4(c.a)}</span>₂, z index ${c.b} = <span class="mono">${bin4(c.b)}</span>₂. Interleave the bits, z bit then x bit at each level, from the top:</p><p class="mono">${pairs} ₂ = <b>${code}</b></p>`;
+      h += lab(`sort all ${TOK.length} codes`) + `<p>P is at position <b>${pos + 1}</b> of ${TOK.length}.</p>`;
+      if (t >= 1) {
+        h += lab(`cut into patches of K = ${K}`) + `<p>Positions ${pid * K + 1}–${Math.min(TOK.length, pid * K + K)} are patch <b>${pid + 1}</b>, so P is in patch ${pid + 1}.</p>` + strip(CZ, { [P]: 'P' });
+        const nb = tokAt(c.a + 1, c.b);
+        if (nb && CZ.pid[nb.i] !== pid) h += `<p>Note P's right-hand neighbour ${cellName(nb)}: code ${CODE.z(nb.a, nb.b)}, position ${CZ.pos[nb.i] + 1}, so patch ${CZ.pid[nb.i] + 1}.${P === P0 ? ' Step 5 comes back to it.' : ''}</p>`;
+      }
+      h += `<p class="quiet">PTv3: K = 1024 and four curves, one per block in turn. Lecture 1 slides 25–28 and their animations: <a href="curves.html">the curves</a>, <a href="encoding.html">the code</a>, <a href="shiftorder.html">Shift Order</a>.</p>`;
+    }
+    if (step === 4) {
+      const mem = members(CZ, P);
+      if (t === 0) {
+        h += lab(`P's patch (patch ${CZ.pid[P] + 1}): ${mem.length} tokens, 4 channels each`) + `<table class="reach"><tr><th>token</th><th>surface</th><th><span class="h1c">head 1</span> (ch 1–2)</th><th><span class="h2c">head 2</span> (ch 3–4)</th></tr>`;
+        mem.forEach((j) => { const c = TOK[j]; h += `<tr class="${j === P ? 'me' : ''}"><td>${cellName(c)}${j === P ? ' = P' : ''}</td><td>${SURF[c.kind]}</td><td>(${HEADS[0](c).join(', ')}) ${word(0, c)}</td><td>(${HEADS[1](c).join(', ')}) ${word(1, c)}</td></tr>`; });
+        h += `</table><p class="quiet">Head 1: (2, 0) = horizontal surface, (0, 2) = vertical. Head 2: (2, 0) = low (z below 4 cm), (0, 2) = higher. Invented numbers, so you can compute by hand; PTv3 learns its features. Toy: q = k = v = the head's two numbers.</p>`;
+      } else if (t <= 2) {
+        const hh = t - 1, A = attend(P, mem, hh), cls = hh ? 'h2c' : 'h1c';
+        h += lab(`head ${hh + 1}, with P as the query: (${A.q.join(', ')})`);
+        h += `<table class="reach"><tr><th>key token</th><th>k</th><th>score q · k / √2</th><th>e<sup>score</sup></th><th>weight</th></tr>`;
+        A.rows.forEach((r) => { h += `<tr class="${r.j === P ? 'me' : ''}"><td>${cellName(TOK[r.j])}${r.j === P ? ' = P' : ''}</td><td>(${r.k.join(', ')})</td><td>${f2(r.s)}</td><td>${f2(r.e)}</td><td class="${cls}">${f3(r.w)}</td></tr>`; });
+        h += `</table><p>Weight = e<sup>score</sup> / ${f2(A.Z)} (the sum). They add up to 1.</p><p>Output of head ${hh + 1} = Σ weight × v = <b class="${cls}">${pair(A.out)}</b></p>`;
+        if (hh === 0) h += `<p class="quiet">Worked: same kind gives (2, 0) · (2, 0) / √2 = 4 / 1.414 = 2.83, e<sup>2.83</sup> = 16.9; different kind gives 0, e<sup>0</sup> = 1.</p>`;
+      } else {
+        const A1 = attend(P, mem, 0), A2 = attend(P, mem, 1);
+        h += lab('the two heads side by side') + `<table class="reach"><tr><th>key token</th><th><span class="h1c">head 1</span> weight</th><th><span class="h2c">head 2</span> weight</th></tr>`;
+        A1.rows.forEach((r, n) => { h += `<tr class="${r.j === P ? 'me' : ''}"><td>${cellName(TOK[r.j])} ${SURF[TOK[r.j].kind]}</td><td class="h1c">${f3(r.w)}</td><td class="h2c">${f3(A2.rows[n].w)}</td></tr>`; });
+        h += `</table>` + lab('concatenate') + `<p><span class="h1c">${pair(A1.out)}</span> + <span class="h2c">${pair(A2.out)}</span> → <b>[${A1.out.map(f2).join(', ')}, ${A2.out.map(f2).join(', ')}]</b>, P's 4 new channels.</p>`;
+        h += `<p class="quiet">Then W<sub>o</sub> (a C × C matrix) and the skip, x ← x + MHSA(LN(x)); the toy leaves out LN and W<sub>o</sub>. PTv3 gives every head 16 channels: 4 heads at 64 channels (E1) up to 32 heads at 512 (E4), Table 15.</p>`;
+      }
+    }
+    if (step === 5) {
+      const p = TOK[P0], b = TOK[B0];
+      if (t === 0) {
+        h += lab('P and B') + `<table class="reach"><tr><th></th><th>cell</th><th>Z code</th><th>position</th><th>patch</th></tr><tr><td>P</td><td>${cellName(p)}</td><td>${CODE.z(p.a, p.b)}</td><td>${CZ.pos[P0] + 1}</td><td>${CZ.pid[P0] + 1}</td></tr><tr><td>B</td><td>${cellName(b)}</td><td>${CODE.z(b.a, b.b)}</td><td>${CZ.pos[B0] + 1}</td><td>${CZ.pid[B0] + 1}</td></tr></table><p>Next to each other in space (one cell apart) and on the curve (codes ${CODE.z(p.a, p.b)} and ${CODE.z(b.a, b.b)}), yet in different patches. The cut has to fall somewhere.</p>`;
+        h += lab('what the cut saves') + `<p>This slice: ${CZ.n} × ${K} × ${K} = ${CZ.n * K * K} scores instead of ${TOK.length} × ${TOK.length} = ${TOK.length * TOK.length}.</p><p>PTv3, for example N = 100 000 tokens and K = 1024: N × K ≈ 1.0 × 10<sup>8</sup> scores instead of N² = 10<sup>10</sup>, about 100× fewer.</p><p class="quiet">P's row is shaded with its head-1 weights from step 4.</p>`;
+      }
+      if (t === 1) {
+        const nb = TOK.filter((c) => Math.abs(c.a - p.a) <= 1 && Math.abs(c.b - p.b) <= 1);
+        h += lab('the convolution window around P: 3 × 3 cells') + `<table class="reach"><tr><th>occupied cell</th><th>Z patch</th></tr>${nb.map((c) => `<tr class="${c.i === P0 ? 'me' : ''}"><td>${cellName(c)}${c.i === P0 ? ' = P' : c.i === B0 ? ' = B' : ''}</td><td>${CZ.pid[c.i] + 1}</td></tr>`).join('')}</table>`;
+        h += `<p>The window does not know about patches, so B's feature reaches P here, before attention. Row −1 lies below the floor: empty cells are skipped (sparse convolution).</p><p class="quiet">In 3-D the window has 3 × 3 × 3 = 27 cells, each with its own C × C weight matrix.</p>`;
+      }
+      if (t === 2) {
+        const A = attend(P0, members(CTZ, P0), 0), wB = A.rows.find((r) => r.j === B0).w;
+        h += lab('the same two tokens, two curves') + `<table class="reach"><tr><th>block</th><th>curve</th><th>P position</th><th>B position</th><th>same patch?</th></tr><tr><td>1</td><td>Z</td><td>${CZ.pos[P0] + 1}</td><td>${CZ.pos[B0] + 1}</td><td>no</td></tr><tr><td>2</td><td>Trans-Z</td><td>${CTZ.pos[P0] + 1}</td><td>${CTZ.pos[B0] + 1}</td><td><b>yes</b>, patch ${CTZ.pid[P0] + 1}</td></tr></table>`;
+        h += `<p>Head-1 weight of P on B: <b>0</b> in block 1, <b class="h1c">${f3(wB)}</b> in block 2.</p><p class="quiet">Trans-Z swaps the roles of x and z in the code. PTv3 rotates through four curves (Z, Trans-Z, Hilbert, Trans-Hilbert) block by block, so the cuts keep moving.</p>`;
+      }
+      if (t === 3) {
+        const st = STAGES[1], q = st.cells[st.of(P0)];
+        h += lab('E1: 4 cm cells') + `<p>Cell (${q.a}, ${q.b}) holds E0 tokens ${q.kids.map((i) => cellName(TOK[i])).join(' and ')}, i.e. P and B. Their features are merged (a linear layer, then the maximum), channels 32 → 64.</p><p>${st.cells.length} tokens, Z-order patches of up to 8: ${Array.from({ length: st.cz.n }, (_, k) => Math.min(K, st.cells.length - k * K)).join(' + ')}.</p>`;
+      }
+      if (t === 4) {
+        h += lab('this slice') + `<p>Tokens per stage: ${STAGES.map((q) => q.cells.length).join(' → ')}. From E3 on, one patch of 8 holds everything.</p>`;
+        h += lab('PTv3: how wide is a patch of 1024 tokens?') + `<table class="reach"><tr><th>stage</th><th>cell</th><th>patch ≈ 32 × 32 cells</th></tr>${STAGES.map((q) => `<tr><td>E${q.s}</td><td>${q.size} cm</td><td>${(32 * q.size / 100).toFixed(2)} m wide</td></tr>`).join('')}</table>`;
+        h += `<p class="quiet">Rough: if the points cover a flat surface, one token per cell, 1024 tokens make a square of 32 × 32 cells. At E0 a patch is a 64 cm piece of surface; at E4 it is about 10 m across, a whole room.</p>`;
+      }
+    }
+    work.innerHTML = h;
+  }
+
+  // ---- drawing and navigation ---------------------------------------------------------------------------
+  function draw() {
+    board.innerHTML = '';
+    VIEW = FULL;
+    [draw1, draw2, draw3, draw4, draw5][step - 1]();
+    renderWork();
+    caption.innerHTML = captionText();
+    document.querySelectorAll('#steps button').forEach((b) => { const s = Number(b.dataset.s); b.classList.toggle('on', s === step); b.classList.toggle('done', s < step); });
+    document.getElementById('back').disabled = step === 1 && t === 0;
+    document.getElementById('next').textContent = step === 5 && t === TMAX[5] ? 'Start over ↺' : 'Next ›';
+    const play = document.getElementById('play');
+    play.textContent = timer ? '❚❚ Pause' : (t === TMAX[step] ? '↺ Play this step again' : '▶ Play this step');
+    document.getElementById('tick').textContent = `part ${t + 1} of ${TMAX[step] + 1}`;
+    document.getElementById('hint').textContent = step === 5 ? 'step 5 follows P = (4, 0) and its neighbour B = (5, 0)' : 'click a point to follow it';
+  }
+  function stop() { clearTimeout(timer); timer = null; }
+  function next() { stop(); if (t < TMAX[step]) t++; else if (step === 5) { step = 1; t = 0; } else { step++; t = 0; } draw(); }
+  function back() { stop(); if (t > 0) t--; else if (step > 1) { step--; t = TMAX[step]; } draw(); }
+  function play() {
+    if (timer) { stop(); draw(); return; }
+    if (t === TMAX[step]) t = 0;
+    const tick = () => { if (t >= TMAX[step]) { stop(); draw(); return; } t++; timer = setTimeout(tick, 1800); draw(); };
+    timer = setTimeout(tick, 600); draw();
+  }
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('back').addEventListener('click', back);
+  document.getElementById('play').addEventListener('click', play);
+  document.getElementById('steps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stop(); step = Number(b.dataset.s); t = 0; draw(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') back(); });
+  board.addEventListener('click', (ev) => {
+    if (step === 5) return;
+    const pt = board.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(board.getScreenCTM().inverse());
+    let best = -1, bd = 14 * 14;
+    if (step === 1) {
+      RAW.forEach(([x, z], i) => { const d = (X(x) - q.x) ** 2 + (Y(z) - q.y) ** 2; if (d < bd) { bd = d; best = i; } });
+      if (best >= 0) { R = best; P = tokOfRaw[best]; draw(); }
+    } else {
+      TOK.forEach((c) => { const d = (X(c.x) - q.x) ** 2 + (Y(c.z) - q.y) ** 2; if (d < bd) { bd = d; best = c.i; } });
+      if (best >= 0) { P = best; R = TOK[best].keep; draw(); }
+    }
+  });
+  const hs = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map((kv) => kv.split('=')));
+  if (hs.s) step = Math.max(1, Math.min(5, Number(hs.s) || 1));
+  if (hs.t !== undefined) t = Math.max(0, Math.min(TMAX[step], Number(hs.t) || 0));
+  if (hs.p) { const [a, b] = hs.p.split(',').map(Number), c = tokAt(a, b); if (c) { P = c.i; R = c.keep; } }
+  draw();
+})();
+</script>
+</body>
+</html>

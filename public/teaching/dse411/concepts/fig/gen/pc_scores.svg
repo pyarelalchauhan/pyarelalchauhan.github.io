@@ -1,0 +1,59 @@
+<svg viewBox="0 0 1000 300" width="1000" height="300" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1000" height="300" fill="#ffffff"/>
+<text x="30" y="26" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="start">attention scores ω = q · kᵀ  (3 × 3)                    weights α = softmax(ω / √2) row by row</text>
+<text x="152" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 6578</text>
+<text x="592" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 6578</text>
+<text x="216" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7554</text>
+<text x="656" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7554</text>
+<text x="280" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7561</text>
+<text x="720" y="54" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7561</text>
+<text x="112" y="81" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 6578</text>
+<text x="552" y="81" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 6578</text>
+<text x="112" y="111" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7554</text>
+<text x="552" y="111" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7554</text>
+<text x="112" y="141" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7561</text>
+<text x="552" y="141" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="end" font-family="ui-monospace,Menlo,Consolas,monospace">pt 7561</text>
+<rect x="120" y="62" width="64" height="30" rx="2" fill="#ffffff" stroke="#1f2430" stroke-width="1"/>
+<text x="152.0" y="81.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.02</text>
+<rect x="184" y="62" width="64" height="30" rx="2" fill="#ffffff" stroke="#1f2430" stroke-width="1"/>
+<text x="216.0" y="81.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.06</text>
+<rect x="248" y="62" width="64" height="30" rx="2" fill="#ffffff" stroke="#1f2430" stroke-width="1"/>
+<text x="280.0" y="81.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.05</text>
+<rect x="120" y="92" width="64" height="30" rx="2" fill="#fff7ed" stroke="#d97706" stroke-width="1.5"/>
+<text x="152.0" y="111.5" font-size="12" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.05</text>
+<rect x="184" y="92" width="64" height="30" rx="2" fill="#fff7ed" stroke="#d97706" stroke-width="1.5"/>
+<text x="216.0" y="111.5" font-size="12" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.16</text>
+<rect x="248" y="92" width="64" height="30" rx="2" fill="#fff7ed" stroke="#d97706" stroke-width="1.5"/>
+<text x="280.0" y="111.5" font-size="12" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.14</text>
+<rect x="120" y="122" width="64" height="30" rx="2" fill="#ffffff" stroke="#1f2430" stroke-width="1"/>
+<text x="152.0" y="141.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.04</text>
+<rect x="184" y="122" width="64" height="30" rx="2" fill="#ffffff" stroke="#1f2430" stroke-width="1"/>
+<text x="216.0" y="141.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.14</text>
+<rect x="248" y="122" width="64" height="30" rx="2" fill="#ffffff" stroke="#1f2430" stroke-width="1"/>
+<text x="280.0" y="141.5" font-size="12" font-weight="500" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.12</text>
+<path d="M322,107 L468,107" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="395" y="99" font-size="10.5" font-weight="400" fill="#5b6472" text-anchor="middle">÷ √d_k = 1.414, softmax</text>
+<rect x="560" y="62" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="592.0" y="81.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.33</text>
+<rect x="624" y="62" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="656.0" y="81.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="688" y="62" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="720.0" y="81.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="560" y="92" width="64" height="30" rx="2" fill="#fff7ed" stroke="#d97706" stroke-width="1.5"/>
+<text x="592.0" y="111.5" font-size="12" font-weight="700" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.32</text>
+<rect x="624" y="92" width="64" height="30" rx="2" fill="#fff7ed" stroke="#d97706" stroke-width="1.5"/>
+<text x="656.0" y="111.5" font-size="12" font-weight="700" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="688" y="92" width="64" height="30" rx="2" fill="#fff7ed" stroke="#d97706" stroke-width="1.5"/>
+<text x="720.0" y="111.5" font-size="12" font-weight="700" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="560" y="122" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="592.0" y="141.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.32</text>
+<rect x="624" y="122" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="656.0" y="141.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<rect x="688" y="122" width="64" height="30" rx="2" fill="#eaf6ee" stroke="#15803d" stroke-width="1"/>
+<text x="720.0" y="141.5" font-size="12" font-weight="500" fill="#15803d" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">0.34</text>
+<text x="770" y="111" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">← sums to 1.00</text>
+<text x="30" y="190" font-size="12" font-weight="700" fill="#d97706" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">ω₂₁ = q⁽²⁾ · k⁽¹⁾ = 0.13·0.09 + 0.46·0.08 = 0.05</text>
+<text x="30" y="218" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">raw dot products of the un-projected features would give the row [0.27, 0.38, 0.35]: symmetric, parameter-free, origin-dependent</text>
+<text x="500.0" y="268" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle">in the real patch the same two matrices are 64 × 64; at the paper's patch size they are 1 024 × 1 024, one per head</text>
+</svg>

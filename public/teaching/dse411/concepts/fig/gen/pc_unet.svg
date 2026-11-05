@@ -1,0 +1,53 @@
+<svg viewBox="0 0 1040 340" width="1040" height="340" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<rect x="0" y="0" width="1040" height="340" fill="#ffffff"/>
+<text x="30" y="26" font-size="12.5" font-weight="700" fill="#1f2430" text-anchor="start">the U, with the point counts measured on the car: pool down the left, unpool + skip up the right</text>
+<rect x="40" y="56" width="150" height="32" rx="5" fill="#f0f0f0" stroke="#6b7280" stroke-width="1.3"/>
+<text x="115.0" y="77" font-size="11" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">embed  24 949 × 32</text>
+<rect x="100" y="102" width="150" height="32" rx="5" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.3"/>
+<text x="175.0" y="123" font-size="11" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">enc1  2 009 × 64</text>
+<text x="92" y="123" font-size="9" font-weight="400" fill="#5b6472" text-anchor="end">×2 blocks, 4 heads</text>
+<path d="M80,88 L130,101" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="140" y="97" font-size="9" font-weight="400" fill="#5b6472" text-anchor="start">pool ×2</text>
+<rect x="160" y="148" width="150" height="32" rx="5" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.3"/>
+<text x="235.0" y="169" font-size="11" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">enc2  501 × 128</text>
+<text x="152" y="169" font-size="9" font-weight="400" fill="#5b6472" text-anchor="end">×2 blocks, 8 heads</text>
+<path d="M140,134 L190,147" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="200" y="143" font-size="9" font-weight="400" fill="#5b6472" text-anchor="start">pool ×2</text>
+<rect x="220" y="194" width="150" height="32" rx="5" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.3"/>
+<text x="295.0" y="215" font-size="11" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">enc3  116 × 256</text>
+<text x="212" y="215" font-size="9" font-weight="400" fill="#5b6472" text-anchor="end">×6 blocks, 16 heads</text>
+<path d="M200,180 L250,193" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="260" y="189" font-size="9" font-weight="400" fill="#5b6472" text-anchor="start">pool ×2</text>
+<rect x="280" y="240" width="150" height="32" rx="5" fill="#d4f5cf" stroke="#3c9a34" stroke-width="1.3"/>
+<text x="355.0" y="261" font-size="11" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">enc4  29 × 512</text>
+<text x="272" y="261" font-size="9" font-weight="400" fill="#5b6472" text-anchor="end">×2 blocks, 32 heads</text>
+<path d="M260,226 L310,239" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="320" y="235" font-size="9" font-weight="400" fill="#5b6472" text-anchor="start">pool ×2</text>
+<rect x="560" y="194" width="150" height="32" rx="5" fill="#eaf6ee" stroke="#15803d" stroke-width="1.3"/>
+<text x="635.0" y="215" font-size="11" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">dec4  116 × 256</text>
+<rect x="620" y="148" width="150" height="32" rx="5" fill="#eaf6ee" stroke="#15803d" stroke-width="1.3"/>
+<text x="695.0" y="169" font-size="11" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">dec3  501 × 128</text>
+<path d="M670,194 L740,181" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="678" y="192" font-size="9" font-weight="400" fill="#5b6472" text-anchor="end">unpool</text>
+<rect x="680" y="102" width="150" height="32" rx="5" fill="#eaf6ee" stroke="#15803d" stroke-width="1.3"/>
+<text x="755.0" y="123" font-size="11" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">dec2  2 009 × 64</text>
+<path d="M730,148 L800,135" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="738" y="146" font-size="9" font-weight="400" fill="#5b6472" text-anchor="end">unpool</text>
+<rect x="740" y="56" width="150" height="32" rx="5" fill="#eaf6ee" stroke="#15803d" stroke-width="1.3"/>
+<text x="815.0" y="77" font-size="11" font-weight="700" fill="#1f2430" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">dec1  24 949 × 64</text>
+<path d="M790,102 L860,89" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="798" y="100" font-size="9" font-weight="400" fill="#5b6472" text-anchor="end">unpool</text>
+<path d="M430,256.0 L580,227" fill="none" stroke="#1f2430" stroke-width="1.4" marker-end="url(#ah)"/>
+<line x1="375" y1="118.0" x2="680" y2="118.0" stroke="#5b6472" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="527.5" y="114.0" font-size="9" font-weight="400" fill="#5b6472" text-anchor="middle">skip (concat)</text>
+<line x1="435" y1="164.0" x2="620" y2="164.0" stroke="#5b6472" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="527.5" y="160.0" font-size="9" font-weight="400" fill="#5b6472" text-anchor="middle">skip (concat)</text>
+<line x1="495" y1="210.0" x2="560" y2="210.0" stroke="#5b6472" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="527.5" y="206.0" font-size="9" font-weight="400" fill="#5b6472" text-anchor="middle">skip (concat)</text>
+<path d="M890,72.0 L916,72.0" fill="none" stroke="#15803d" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="920" y="69" font-size="10.5" font-weight="700" fill="#15803d" text-anchor="start">head</text>
+<text x="920" y="82" font-size="9.5" font-weight="400" fill="#15803d" text-anchor="start" font-family="ui-monospace,Menlo,Consolas,monospace">(24 949, classes)</text>
+<text x="520.0" y="296" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle">this mini model: 13 067 874 parameters (attention + MLP only).  Paper PTv3 with the same depths/channels/heads: 46.2 M  including the sparse-conv layers</text>
+<text x="520.0" y="320" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="middle" font-style="italic">GPT has no U: one resolution, 12 identical blocks, 124 M parameters</text>
+</svg>
