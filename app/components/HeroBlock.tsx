@@ -17,8 +17,7 @@ const N_READ = READINGS.length; // scan, street view, classes, instances, access
 const HOLD_MS = 6500; // time on one reading while they cycle, before anyone touches the figure
 const BG = [11 / 255, 15 / 255, 18 / 255];
 const SWEEP_MS = 800;
-const SWING = 0.5; // the block swings this far either side of the side view, rad
-const SWING_MS = 46000; // there and back
+const SPIN = 0.00008; // rad per ms: a full turn in about 80 s
 const DRIVE_MS = 17000; // one run down the street at eye height
 const EYE = 1.7; // metres above the road
 const BUILD_MS = 3000; // the block drawn along the survey path, once, on load
@@ -403,8 +402,8 @@ export default function HeroBlock() {
 
     let dead = false, raf = 0, visible = false, loaded = false, started = false;
     let W = 0, H = 0, dpr = 1;
-    let placed = false, swingOff = 0, swingAmp = SWING; // in a tall frame the swing is about a diagonal view
-    let az = -1.15, el = 0.5, side0 = -Math.PI / 2, phase = Math.asin((-1.15 + Math.PI / 2) / SWING), cur = still ? 2 : 0, next = -1, buildFrom = -1, sweepFrom = 0, holdFrom = 0, auto = true; // auto: the readings cycle until someone takes over
+    let placed = false;
+    let az = -1.15, el = 0.5, cur = still ? 2 : 0, next = -1, buildFrom = -1, sweepFrom = 0, holdFrom = 0, auto = true; // auto: the readings cycle until someone takes over
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
     let div = 0.76, gripping = false, gx = 0, gy = 0, lastM: Mat | null = null; // the divider, as a share of the street's length
@@ -659,8 +658,7 @@ export default function HeroBlock() {
       resize();
       if (!W || !H) return;
       const aspect = W / H, tall = aspect < 1.4;
-      swingOff = tall ? 0.72 : 0; swingAmp = tall ? 0.2 : SWING;
-      if (!placed) { placed = true; if (tall) { az = side0 + swingOff; el = 0.66; phase = 0; } }
+      if (!placed) { placed = true; if (tall) { az = -0.85; el = 0.66; } } // a tall frame starts on the diagonal, from higher up
       const fovO = 0.18; // a long lens: the near end of the street stays in frame
       // far enough that the block fits both ways at this angle: its length across the view when
       // seen from the side, its length up the view when seen from an end
@@ -799,11 +797,8 @@ export default function HeroBlock() {
       const now = performance.now(), dt = Math.min(64, now - last);
       last = now;
       const moving = !still && !drive && driveK === 0 && !dragging && !gripping && !pointer && now - idleFrom > 2500;
-      // a slow swing either side of the side view, where the street fills the frame
-      if (moving) {
-        phase += (dt * 2 * Math.PI) / SWING_MS;
-        az += (side0 + swingOff + swingAmp * Math.sin(phase) - az) * Math.min(1, dt / 700);
-      }
+      // a slow full turn: slower while the street lies across the view, quicker past its ends
+      if (moving) az += SPIN * dt * (0.55 + 1.7 * Math.cos(az) * Math.cos(az));
       if (auto && !still && !drive && next < 0 && buildFrom < 0 && !pointer && !dragging && !gripping && now - holdFrom > (cur === ACCESS ? 1.6 : 1) * HOLD_MS) show((cur + 1) % N_READ);
       draw(now, dt);
       if (visible && !document.hidden && (moving || next >= 0 || dragging || drive || driveK > 0 || !still)) raf = requestAnimationFrame(tick);
@@ -861,9 +856,6 @@ export default function HeroBlock() {
     };
     const up = () => {
       dragging = false; idleFrom = performance.now();
-      // carry on swinging about whichever side of the street now faces the camera
-      side0 = Math.round((az - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2;
-      phase = Math.asin(Math.max(-1, Math.min(1, (az - side0 - swingOff) / swingAmp)));
       cv.style.cursor = "grab";
       tick();
     };
