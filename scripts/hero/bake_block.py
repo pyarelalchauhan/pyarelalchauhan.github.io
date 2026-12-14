@@ -11,6 +11,7 @@ so every number in block.json comes from one pass.
 
 block.bin, little endian, N records back to back as separate arrays:
     uint16 xyz[3N]   position, (xyz / 65535) * size + min  (metres; x along the street, z up)
+    uint16 rgb[N]    camera colour, 5-6-5 bits; 0 = the point has none
     uint8  inten[N]  lidar intensity
     uint8  fine[N]   fine class id (block.json "fine_rgb"); 255 = drawn only in the Access reading
     uint8  inst[N]   0 = no instance colour, else 1 + (instance mod 255)
@@ -111,8 +112,11 @@ with h5py.File(ROOT / H5, "r") as f:
         kp = (d < a.half) & (q[:, 0] > stL[0, 0] - 1) & (q[:, 0] < stL[-1, 0] + 1) \
             & (q[:, 2] - stL[near, 2] < a.top) & (q[:, 2] - stL[near, 2] > -1.5)
         parts.append((q[kp], near[kp], lab[ok][kp], f["scenes/intensity"][j, :n][ok][kp],
-                      f["scenes/global_ids"][j, :n][ok][kp], f["scenes/normals"][j, :n][ok][kp]))
-P, near, fine, inten, gid, nrm = (np.concatenate([p[i] for p in parts]) for i in range(6))
+                      f["scenes/global_ids"][j, :n][ok][kp], f["scenes/normals"][j, :n][ok][kp],
+                      f["scenes/rgb"][j, :n][ok][kp]))
+P, near, fine, inten, gid, nrm, rgb = (np.concatenate([p[i] for p in parts]) for i in range(7))
+has_rgb = rgb.any(1)                         # the camera saw only part of the scan
+print(f"camera colour on {has_rgb.mean():.1%} of the points")
 # a fixed light from one side and above; the normals' sign is not reliable, so both faces are lit
 nl = np.nan_to_num(nrm.astype(np.float32))
 nl[:, :2] = nl[:, :2] @ R.T
@@ -126,14 +130,15 @@ print(f"{len(sel)} scenes, {len(P):,} points in the block")
 
 
 def thin(base):
-    """One point per voxel, voxel size by parent class."""
+    """One point per voxel, voxel size by parent class; a point with camera colour if the voxel has one."""
     out = []
     for p in np.unique(parent):
         s = np.where(parent == p)[0]
         v = base * VOX.get(int(p), 0.8)
         key = np.floor(P[s] / v).astype(np.int64)
         key = (key[:, 0] * 73856093) ^ (key[:, 1] * 19349663) ^ (key[:, 2] * 83492791)
-        out.append(s[np.unique(key, return_index=True)[1]])
+        o = np.lexsort((~has_rgb[s], key))
+        out.append(s[o[np.unique(key[o], return_index=True)[1]]])
     return np.sort(np.concatenate(out))
 
 
@@ -144,6 +149,8 @@ for _ in range(18):                          # bisect the voxel size to the poin
     lo, hi = (mid, hi) if len(s) > a.target else (lo, mid)
 print(f"voxel {mid * 100:.1f} cm -> {len(s):,} points")
 P, near, parent, fine, inten, inst, shade = P[s], near[s], parent[s], fine[s], inten[s], inst[s], shade[s]
+rgb, has_rgb = rgb[s].astype(np.uint16), has_rgb[s]
+rgb565 = np.where(has_rgb, np.maximum(((rgb[:, 0] >> 3) << 11) | ((rgb[:, 1] >> 2) << 5) | (rgb[:, 2] >> 3), 1), 0)
 
 b_inst = np.where(np.isin(parent, THING12) & (inst >= 0), 1 + (inst % 255), 0).astype(np.uint8)
 # road points take the access class of their station
@@ -201,6 +208,7 @@ out = Path(a.out)
 out.mkdir(parents=True, exist_ok=True)
 with open(out / "block.bin", "wb") as f:
     f.write(q16.tobytes())
+    f.write(np.concatenate([rgb565, np.zeros(len(X), np.uint16)]).astype("<u2").tobytes())
     f.write(np.concatenate([inten, np.zeros(len(X), np.uint8)]).astype(np.uint8).tobytes())
     f.write(np.concatenate([fine, np.full(len(X), 255, np.uint8)]).astype(np.uint8).tobytes())
     f.write(np.concatenate([b_inst, np.zeros(len(X), np.uint8)]).tobytes())
@@ -215,6 +223,7 @@ meta = dict(
     length_m=round(float(stL[-1, 0] - stL[0, 0]), 1),
     fine_rgb=fine_rgb,
     cut_fine=[i for i in range(68) if pid[i] in CUT12],
+    colour_share=round(float(has_rgb.mean()), 3),
     classes_present=int(len(np.unique(fine))),
     instances=int(len(np.unique(inst[b_inst > 0]))),
     access=dict(

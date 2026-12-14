@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import meta from "../../public/hero/block.json";
 import { heroBlock } from "../lib/site";
 
-// One street of Azad Market as a point cloud, read four ways: the tabs change what the points
-// show, dragging turns the block, and (with a mouse) a lens shows the other three readings of the
+// One street of Azad Market as a point cloud, read five ways: the tabs change what the points
+// show, dragging turns the block, and (with a mouse) a lens shows the other four readings of the
 // ground under it. The data is baked by scripts/hero/bake_block.py; its layout is described there.
 
 const READINGS = heroBlock.readings;
-const ACCESS = 3;
+const ACCESS = 4;
+const N_READ = READINGS.length; // scan, street view, classes, instances, access
 const BG = [11 / 255, 15 / 255, 18 / 255];
 const LENS_R = 74; // CSS px
 const HOLD_MS = 6500; // time on one reading while cycling
@@ -23,7 +24,7 @@ const INSTANCE_HUES = [
 
 const VERT = `
 attribute vec3 aPos;
-attribute vec4 aC0, aC1, aC2, aC3;
+attribute vec4 aC0, aC1, aC2, aC3, aC4;
 uniform mat4 uMvp;
 uniform vec3 uMin, uSize;
 uniform vec2 uView;      // canvas size, CSS px
@@ -31,11 +32,11 @@ uniform float uPx;       // point size at distance 1, device px
 uniform float uDist;     // camera distance
 uniform float uCur, uNext, uSweep;
 uniform vec3 uLens;      // x, y (CSS px, y down), radius; radius 0 = off
-uniform vec3 uOther;     // the reading in each third of the lens
+uniform vec4 uOther;     // the reading in each quarter of the lens
 uniform vec3 uCut;       // near wall: side (+1 / -1), how much of it is cut (0..1), one metre
 varying vec4 vCol;
 vec4 pick(float m) {
-  return m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : aC3));
+  return m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : (m < 3.5 ? aC3 : aC4)));
 }
 void main() {
   vec3 w = uMin + aPos * uSize;
@@ -46,8 +47,8 @@ void main() {
   vec2 px = vec2(p.x / p.w * 0.5 + 0.5, 0.5 - p.y / p.w * 0.5) * uView;
   vec2 d = px - uLens.xy;
   if (uLens.z > 0.0 && dot(d, d) < uLens.z * uLens.z) {
-    float s = floor((atan(d.y, d.x) + 3.14159265) / 2.0943951);
-    m = s < 0.5 ? uOther.x : (s < 1.5 ? uOther.y : uOther.z);
+    float s = floor((atan(d.y, d.x) + 3.14159265) / 1.5707963);
+    m = s < 0.5 ? uOther.x : (s < 1.5 ? uOther.y : (s < 2.5 ? uOther.z : uOther.w));
     glow = 0.0;
   }
   vec4 c = pick(m);
@@ -57,7 +58,7 @@ void main() {
   bool wall = aC0.a > 0.5 && aC0.a < 0.9 && w.z > 0.9 * uCut.z && w.y * uCut.x > 1.0 * uCut.z;
   bool cut = wall && fract(sin(dot(aPos, vec3(12.9898, 78.233, 37.719))) * 43758.5453) < uCut.y;
   gl_Position = c.a < 0.5 || cut ? vec4(2.0, 2.0, 2.0, 1.0) : p;
-  gl_PointSize = clamp(uPx / p.w * (m > 2.5 && aC0.a < 0.5 ? 1.5 : 1.0), 1.0, 7.0);
+  gl_PointSize = clamp(uPx / p.w * (m > 3.5 && aC0.a < 0.5 ? 1.5 : 1.0), 1.0, 7.0);
 }`;
 
 const FRAG = `
@@ -98,13 +99,14 @@ function mvp(az: number, el: number, dist: number, aspect: number, fovY: number,
   ]);
 }
 
-/** The four colourings of every point, RGBA. Alpha: 0 hides the point in that reading, 191 marks a
+/** The five colourings of every point, RGBA. Alpha: 0 hides the point in that reading, 191 marks a
  *  point of the walls (the near one is cut away), 255 is any other point. */
 function colours(buf: ArrayBuffer) {
   const n = meta.n;
-  const inten = new Uint8Array(buf, 6 * n, n), fine = new Uint8Array(buf, 7 * n, n);
-  const inst = new Uint8Array(buf, 8 * n, n), acc = new Uint8Array(buf, 9 * n, n), shade = new Uint8Array(buf, 10 * n, n);
-  const out = [0, 1, 2, 3].map(() => new Uint8Array(4 * n));
+  const rgb = new Uint16Array(buf, 6 * n, n);
+  const inten = new Uint8Array(buf, 8 * n, n), fine = new Uint8Array(buf, 9 * n, n);
+  const inst = new Uint8Array(buf, 10 * n, n), acc = new Uint8Array(buf, 11 * n, n), shade = new Uint8Array(buf, 12 * n, n);
+  const out = READINGS.map(() => new Uint8Array(4 * n));
   const pal = meta.fine_rgb, A = heroBlock.accessLegend.map((c) => hex(c.color));
   const wall = new Set(meta.cut_fine);
   const put = (o: Uint8Array, j: number, r: number, g: number, b: number, a: number) => {
@@ -114,28 +116,35 @@ function colours(buf: ArrayBuffer) {
     const j = 4 * i;
     if (fine[i] === 255) { // drawn only in the Access reading
       const c = A[acc[i] - 1] ?? A[4];
-      put(out[3], j, c[0] * 1.1, c[1] * 1.1, c[2] * 1.1, 255);
+      put(out[4], j, c[0] * 1.1, c[1] * 1.1, c[2] * 1.1, 255);
       continue;
     }
     const g = Math.pow(inten[i] / 255, 0.6), sh = shade[i] / 255, al = wall.has(fine[i]) ? 191 : 255;
     const lit = 0.42 + 0.5 * sh + 0.3 * g; // surfaces: mostly the light, a little of the return
     const s = (44 + 230 * Math.sqrt(g)) * (0.72 + 0.28 * sh);
     put(out[0], j, s * 0.95, s, s * 1.06, al);
+    if (rgb[i]) { // 5-6-5 bits; darkened a little, the sunlit walls are close to white
+      const q = rgb[i], r = (q >> 11) / 31, gr = ((q >> 5) & 63) / 63, b = (q & 31) / 31;
+      put(out[1], j, 235 * Math.pow(r, 1.35), 235 * Math.pow(gr, 1.35), 235 * Math.pow(b, 1.35), al);
+    } else { // the camera did not see this point: a dark ghost of the scan
+      const v = 16 + 44 * g * (0.6 + 0.4 * sh);
+      put(out[1], j, v, v, v * 1.1, al);
+    }
     const c = pal[fine[i]], lift = fine[i] === 13 ? 30 : 0; // the road is nearly black otherwise
-    put(out[1], j, c[0] * lit + lift, c[1] * lit + lift, c[2] * lit + lift, al);
+    put(out[2], j, c[0] * lit + lift, c[1] * lit + lift, c[2] * lit + lift, al);
     if (inst[i]) {
       const h = INSTANCE_HUES[(inst[i] * 7) % INSTANCE_HUES.length];
-      put(out[2], j, h[0] * lit, h[1] * lit, h[2] * lit, al);
+      put(out[3], j, h[0] * lit, h[1] * lit, h[2] * lit, al);
     } else {
       const v = 34 + 70 * g * (0.6 + 0.4 * sh);
-      put(out[2], j, v, v, v * 1.06, al);
+      put(out[3], j, v, v, v * 1.06, al);
     }
     if (acc[i]) {
       const a = A[acc[i] - 1], m = 0.5 + 0.3 * g;
-      put(out[3], j, a[0] * m, a[1] * m, a[2] * m, al);
+      put(out[4], j, a[0] * m, a[1] * m, a[2] * m, al);
     } else {
       const v = (22 + 46 * g) * (0.65 + 0.35 * sh);
-      put(out[3], j, v, v, v * 1.08, al);
+      put(out[4], j, v, v, v * 1.08, al);
     }
   }
   return out;
@@ -149,7 +158,7 @@ export default function HeroBlock() {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const lens = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState(1); // Classes first: it is what the poster shows
+  const [mode, setMode] = useState(2); // Classes first: it is what the poster shows
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [mouse, setMouse] = useState(false);
@@ -165,7 +174,7 @@ export default function HeroBlock() {
 
     let dead = false, raf = 0, visible = false, loaded = false, started = false;
     let W = 0, H = 0, dpr = 1;
-    let az = -1.15, el = 0.5, cur = 1, next = -1, sweepFrom = 0, holdFrom = performance.now(), pinnedUntil = 0;
+    let az = -1.15, el = 0.5, cur = 2, next = -1, sweepFrom = 0, holdFrom = performance.now(), pinnedUntil = 0;
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
     const U: Record<string, WebGLUniformLocation | null> = {};
@@ -209,7 +218,7 @@ export default function HeroBlock() {
         if (!r.ok) throw new Error(String(r.status));
         const buf = await r.arrayBuffer();
         if (dead) return;
-        if (buf.byteLength !== 11 * meta.n) throw new Error("size");
+        if (buf.byteLength !== 13 * meta.n) throw new Error("size");
         attrib("aPos", new Uint16Array(buf, 0, 3 * meta.n), 3, gl!.UNSIGNED_SHORT);
         colours(buf).forEach((c, i) => attrib("aC" + i, c, 4, gl!.UNSIGNED_BYTE));
         loaded = true;
@@ -256,8 +265,8 @@ export default function HeroBlock() {
       gl!.uniform1f(U.uNext, next < 0 ? cur : next);
       gl!.uniform1f(U.uSweep, sweep);
       const here = next >= 0 ? next : cur;
-      const others = [0, 1, 2, 3].filter((m) => m !== here);
-      gl!.uniform3f(U.uOther, others[0], others[1], others[2]);
+      const others = READINGS.map((_, m) => m).filter((m) => m !== here);
+      gl!.uniform4f(U.uOther, others[0], others[1], others[2], others[3]);
       const on = pointer && !dragging;
       gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? LENS_R : 0);
       if (lens.current) {
@@ -276,7 +285,7 @@ export default function HeroBlock() {
       const moving = !still && !dragging && !pointer && now - idleFrom > 2500;
       // slower while the street lies across the view, quicker past its ends
       if (moving) az += SPIN * dt * (0.55 + 1.7 * Math.cos(az) * Math.cos(az));
-      if (!still && next < 0 && !pointer && !dragging && now > pinnedUntil && now - holdFrom > HOLD_MS) go((cur + 1) % 4, false);
+      if (!still && next < 0 && !pointer && !dragging && now > pinnedUntil && now - holdFrom > HOLD_MS) go((cur + 1) % N_READ, false);
       draw(now);
       if (visible && !document.hidden && (moving || next >= 0 || dragging || !still)) raf = requestAnimationFrame(tick);
     }
@@ -349,12 +358,12 @@ export default function HeroBlock() {
     };
   }, []);
 
-  const others = [0, 1, 2, 3].filter((m) => m !== mode);
+  const others = READINGS.map((_, m) => m).filter((m) => m !== mode);
   const onKey = (e: React.KeyboardEvent) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const m = (mode + d + 4) % 4;
+    const m = (mode + d + N_READ) % N_READ;
     api.current?.go(m, true);
     (e.currentTarget.children[m] as HTMLElement | undefined)?.focus();
   };
@@ -393,7 +402,7 @@ export default function HeroBlock() {
             >
               <g stroke="rgba(255,255,255,.75)" strokeWidth="1" fill="none">
                 <circle r={LENS_R} />
-                {[-180, -60, 60].map((a) => (
+                {[-180, -90, 0, 90].map((a) => (
                   <line
                     key={a}
                     x1={0}
@@ -405,14 +414,14 @@ export default function HeroBlock() {
                 ))}
               </g>
             </svg>
-            {[-120, 0, 120].map((a, i) => (
+            {[-135, -45, 45, 135].map((a, i) => (
               <span
                 key={a}
                 className="absolute whitespace-nowrap rounded bg-black/65 px-1.5 py-0.5 text-[11px] leading-none text-white"
                 style={{
                   left: (LENS_R + 8) * Math.cos((a * Math.PI) / 180),
                   top: (LENS_R + 8) * Math.sin((a * Math.PI) / 180),
-                  transform: `translate(${a === 0 ? "0" : "-100%"}, -50%)`,
+                  transform: `translate(${Math.abs(a) < 90 ? "0" : "-100%"}, -50%)`,
                 }}
               >
                 {READINGS[others[i]].name}
@@ -427,7 +436,7 @@ export default function HeroBlock() {
           role="tablist"
           aria-label="Reading"
           onKeyDown={onKey}
-          className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm"
+          className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[13px] sm:gap-x-6 sm:text-sm"
         >
           {READINGS.map((r, i) => (
             <button
@@ -454,7 +463,7 @@ export default function HeroBlock() {
           {heroBlock.caption}
           {!failed && (
             <>
-              {" "}Drag to turn it{mouse ? "; hover to see the same ground in the other three readings" : ""}.
+              {" "}Drag to turn it{mouse ? "; hover to see the same ground in the other four readings" : ""}.
             </>
           )}{" "}
           <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className="link-underline">
@@ -469,7 +478,7 @@ export default function HeroBlock() {
           </p>
         )}
         <ul className="flex min-h-[1.25rem] flex-wrap gap-x-3 gap-y-1 text-xs">
-          {(failed ? heroBlock.classLegend : mode === ACCESS ? heroBlock.accessLegend.slice(0, 4) : mode === 1 ? heroBlock.classLegend : []).map((c) => (
+          {(failed ? heroBlock.classLegend : mode === ACCESS ? heroBlock.accessLegend.slice(0, 4) : mode === 2 ? heroBlock.classLegend : []).map((c) => (
             <li key={c.label} className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"

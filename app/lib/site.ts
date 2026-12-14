@@ -52,13 +52,17 @@ export const heroBlock = {
   width: 1696,
   height: 742,
   label:
-    "A street in Azad Market, Bhopal, as a slowly turning point cloud: shop fronts on both sides, overhead wires fanning from electric poles, parked two-wheelers. Tabs show it as raw scan, hand-labelled classes, separate objects, and emergency-vehicle access.",
-  caption: "One street in Azad Market, Bhopal, read four ways.",
+    "A street in Azad Market, Bhopal, as a slowly turning point cloud: shop fronts on both sides, overhead wires fanning from electric poles, parked two-wheelers. Tabs show it as raw scan, camera colour, hand-labelled classes, separate objects, and emergency-vehicle access.",
+  caption: "One street in Azad Market, Bhopal, read five ways.",
   viewerUrl: "https://geoai4cities.github.io/bhopalmls/#scenes",
   readings: [
     {
       name: "Scan",
       note: "What a handheld laser scanner recorded on a walk down this street in March 2023. These 78 m hold 6.7 million points; 240 thousand are drawn here, each shaded by the strength of its return.",
+    },
+    {
+      name: "Street view",
+      note: "The same points in the colours of the camera images taken during the survey. The camera reached about 40% of the scanned points; where it did not, the scan is left dark.",
     },
     {
       name: "Classes",
