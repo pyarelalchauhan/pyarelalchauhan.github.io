@@ -11,12 +11,11 @@ import { heroBlock } from "../lib/site";
 
 const READINGS = heroBlock.readings;
 const ACCESS = 4;
-const N_READ = READINGS.length; // scan, street view, classes, instances, access
+const ALL = 5; // not a reading of its own: the five, in stretches along the street
+const ORDER = [ALL, 0, 1, 2, 3, 4]; // the tabs, left to right
 const BG = [11 / 255, 15 / 255, 18 / 255];
-const LENS_R = 74; // CSS px
-const HOLD_MS = 6500; // time on one reading while cycling
 const SWEEP_MS = 1300;
-const PIN_MS = 24000; // after a click, stay on that reading this long
+const DRIFT = 0.00006; // All: stretches per ms that the boundaries move
 const SWING = 0.5; // the block swings this far either side of the side view, rad
 const SWING_MS = 46000; // there and back
 const DRIVE_MS = 17000; // one run down the street at eye height
@@ -47,9 +46,8 @@ uniform vec3 uMin, uSize;
 uniform vec2 uView;      // canvas size, CSS px
 uniform float uDist;     // camera distance
 uniform float uCur, uNext, uSweep;
-uniform vec3 uLens;      // x, y (CSS px, y down), radius; radius 0 = off
-uniform vec4 uOther;     // the reading in each sector of the lens
-uniform float uSectors;  // how many sectors: 3 or 4
+uniform float uDiv;      // the divider: past this x the street stays raw scan; above 1 = no divider
+uniform float uShift;    // All: how far the five stretches have drifted, in stretches
 uniform vec3 uCut;       // near wall: side (+1 / -1), how much of it is cut (0..1), one metre
 uniform float uBuild;    // how far along x the block is drawn yet; above 1.2 = all of it
 uniform float uPick;     // the object under the pointer (its id / 255), 0 = none
@@ -61,12 +59,12 @@ float reading(vec3 pos, vec4 p, out float glow) {
   float edge = pos.x - uSweep;
   float m = edge < 0.0 ? uNext : uCur;
   glow = (uSweep > 0.0 ? trail(edge) : 0.0) + (uBuild < 1.2 ? trail(pos.x - uBuild) : 0.0);
-  vec2 d = vec2(p.x / p.w * 0.5 + 0.5, 0.5 - p.y / p.w * 0.5) * uView - uLens.xy;
-  if (uLens.z > 0.0 && dot(d, d) < uLens.z * uLens.z) {
-    float s = floor((atan(d.y, d.x) + 3.14159265) / (6.2831853 / uSectors));
-    m = s < 0.5 ? uOther.x : (s < 1.5 ? uOther.y : (s < 2.5 ? uOther.z : uOther.w));
-    glow = 0.0;
-  }
+  if (m > 4.5) { // all five, one stretch of the street each
+    float b = pos.x * 5.0 - uShift, f = fract(b);
+    m = floor(mod(b, 5.0));
+    glow += smoothstep(0.035, 0.0, min(f, 1.0 - f)) * 0.7;
+  } else if (pos.x > uDiv) m = 0.0;
+  glow += smoothstep(0.005, 0.0, abs(pos.x - uDiv)) * 0.8;
   return m;
 }
 vec3 fogged(vec3 c, float glow, vec4 p) {
@@ -185,15 +183,12 @@ precision mediump float;
 uniform vec4 uColor;
 uniform vec3 uDimM;      // the box in metres
 uniform vec2 uView;
-uniform float uDpr, uCur, uNext, uSweep, uFace;
-uniform vec3 uLens;
+uniform float uDpr, uCur, uNext, uSweep, uFace, uDiv, uPlain;
 varying vec3 vB;
 varying float vX;
 void main() {
-  // only where the block shows Access: not past the sweep, not inside the lens
-  if ((vX < uSweep ? uNext : uCur) < ${ACCESS - 0.5}) discard;
-  vec2 d = vec2(gl_FragCoord.x / uDpr, uView.y - gl_FragCoord.y / uDpr) - uLens.xy;
-  if (uLens.z > 0.0 && dot(d, d) < uLens.z * uLens.z) discard;
+  // a vehicle shows only where the block shows Access; the divider's own plane (uPlain) always
+  if (uPlain < 0.5 && (abs((vX < uSweep ? uNext : uCur) - ${ACCESS}.0) > 0.5 || vX > uDiv)) discard;
   // distance to the box's edges: on a face one of these is 0, near an edge two are small
   vec3 e = vec3(0.5 - abs(vB.x), 0.5 - abs(vB.y), min(vB.z, 1.0 - vB.z)) * uDimM;
   float mid = e.x + e.y + e.z - min(e.x, min(e.y, e.z)) - max(e.x, max(e.y, e.z));
@@ -241,7 +236,7 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uLens", "uOther", "uSectors", "uCut", "uBuild", "uPick"];
+const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uDiv", "uShift", "uCut", "uBuild", "uPick"];
 
 type Mat = Float32Array;
 
@@ -274,7 +269,7 @@ function colours(buf: ArrayBuffer) {
   const rgb = new Uint16Array(buf, 6 * n, n);
   const inten = new Uint8Array(buf, 8 * n, n), fine = new Uint8Array(buf, 9 * n, n);
   const inst = new Uint8Array(buf, 10 * n, n), acc = new Uint8Array(buf, 11 * n, n), shade = new Uint8Array(buf, 12 * n, n);
-  const out = READINGS.map(() => new Uint8Array(4 * n));
+  const out = [0, 1, 2, 3, 4].map(() => new Uint8Array(4 * n));
   const pal = meta.fine_rgb, A = heroBlock.accessLegend.map((c) => hex(c.color));
   const wall = new Set(meta.cut_fine), surface = new Set(meta.surface_fine);
   const put = (o: Uint8Array, j: number, r: number, g: number, b: number, a: number) => {
@@ -365,12 +360,6 @@ function overLane(xyz: Uint16Array, i: number) {
   return Math.abs(y - centre(x).y) < VEHICLES[2].dim[1] / 2;
 }
 
-/** What the lens shows over reading `m`: the others, without Access, whose rungs and posts mean
- *  little inside a small circle. */
-function lensReadings(m: number) {
-  return READINGS.map((_, i) => i).filter((i) => i !== m && i !== ACCESS);
-}
-
 // The street's centerline, for the vehicles and the drive. It wanders by the width of a parked
 // scooter, so across the street it is smoothed.
 const ST = meta.stations;
@@ -405,34 +394,35 @@ function hex(h: string) {
 export default function HeroBlock() {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const lens = useRef<HTMLDivElement>(null);
-  const tag = useRef<HTMLSpanElement>(null);
-  const ring = useRef<HTMLDivElement>(null);
+  const grip = useRef<HTMLDivElement>(null);
+  const gripSides = useRef<(HTMLSpanElement | null)[]>([]);
+  const bands = useRef<(HTMLSpanElement | null)[]>([]);
   const marks = useRef<(HTMLDivElement | null)[]>([]);
   const [mode, setMode] = useState(0); // the scan first: the block is drawn as the scanner went
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [mouse, setMouse] = useState(false);
   const [driving, setDriving] = useState(false);
-  const [compare, setCompare] = useState(false);
-  const api = useRef<{ go: (m: number, pin: boolean) => void; drive: () => void; lens: () => void } | null>(null);
+  const [card, setCard] = useState<{ title: string; rows: string[][] } | null>(null);
+  const api = useRef<{ go: (m: number) => void; drive: () => void; clear: () => void } | null>(null);
 
   useEffect(() => {
     const cv = canvas.current, box = wrap.current;
     if (!cv || !box) return;
     setMouse(window.matchMedia("(hover: hover) and (pointer: fine)").matches);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) setMode(ALL); // nothing is drawn in stages: all five at once
     const gl = cv.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
     if (!gl) { setFailed(true); return; }
 
     let dead = false, raf = 0, visible = false, loaded = false, started = false;
     let W = 0, H = 0, dpr = 1;
-    let az = -1.15, el = 0.5, side0 = -Math.PI / 2, phase = Math.asin((-1.15 + Math.PI / 2) / SWING), cur = 0, next = -1, buildFrom = -1, sweepFrom = 0, holdFrom = performance.now(), pinnedUntil = 0;
+    let az = -1.15, el = 0.5, side0 = -Math.PI / 2, phase = Math.asin((-1.15 + Math.PI / 2) / SWING), cur = still ? ALL : 0, next = -1, buildFrom = -1, sweepFrom = 0;
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
     let xyz: Uint16Array | null = null, fineOf: Uint8Array | null = null, instOf: Uint8Array | null = null;
-    let picked = "", pickedInst = 0;
-    let lensOn = false, lensTouch = false; // the lens is on; a finger is holding it
+    let picked = "", hoverInst = 0, selInst = 0; // the object under the pointer, and the one clicked
+    let div = 0.76, gripping = false, gx = 0, gy = 0, lastM: Mat | null = null; // the divider, as a share of the street's length
     let drive = false, driveT = 0, driveK = 0, yaw = 0, pitch = 0; // the run down the street, and how far the camera has gone over to it
     const walls = new Set(meta.cut_fine);
 
@@ -485,7 +475,7 @@ export default function HeroBlock() {
     let atlas: WebGLTexture | null = null;
 
     // the vehicles: a unit box, and the street's centerline to drive it along
-    const veh = program(BOX_VERT, BOX_FRAG, ["uC", "uDim", "uAxis", "uColor", "uDimM", "uDpr", "uFace"]);
+    const veh = program(BOX_VERT, BOX_FRAG, ["uC", "uDim", "uAxis", "uColor", "uDimM", "uDpr", "uFace", "uPlain"]);
     if (veh) {
       const v: number[] = [];
       for (let ax = 0; ax < 3; ax++) for (const s of [0, 1]) {
@@ -536,8 +526,7 @@ export default function HeroBlock() {
         attrib(pts!, "aPos", xyz, 3, gl!.UNSIGNED_SHORT);
         colours(buf).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
         loaded = true;
-        holdFrom = performance.now();
-        if (!still) buildFrom = holdFrom;
+        if (!still) buildFrom = performance.now();
         setReady(true);
         tick();
       } catch {
@@ -597,10 +586,9 @@ export default function HeroBlock() {
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
     }
 
-    /** The point under the pointer, nearest the camera: its class and its height above the road. */
+    /** The point under (px, py), nearest the camera: its index, or -1. */
     function pick(M: Mat, px: number, py: number, side: number, cutK: number) {
-      pickedInst = 0;
-      if (!xyz || !fineOf) return "";
+      if (!xyz || !fineOf) return -1;
       const w2 = W / dpr / 2, h2 = H / dpr / 2;
       const kx = (size[0] * unit) / 65535, ky = (size[1] * unit) / 65535, kz = (size[2] * unit) / 65535;
       const ox = min[0] * unit, oy = min[1] * unit, oz = min[2] * unit;
@@ -616,15 +604,48 @@ export default function HeroBlock() {
         if (cutK > 0.5 && walls.has(fineOf[i]) && z > 0.9 * unit && y * side > unit) continue; // the wall cut away
         best = i; bw = w;
       }
-      if (best < 0) return "";
-      pickedInst = instOf ? instOf[best] : 0;
-      const name = meta.fine_names[fineOf[best]];
-      const x = (ox + xyz[3 * best] * kx) / unit, up = (oz + xyz[3 * best + 2] * kz) / unit - centre(x).z;
-      const flat = meta.surface_fine.includes(fineOf[best]);
-      return !flat && up > 0.6 ? `${name} · ${up.toFixed(1)} m above the road` : name;
+      return best;
     }
 
-    function vehicles(now: number, dt: number, M: Mat, on: boolean, lensR: number, sweep: number, inside: boolean, camX: number) {
+    /** What the card says of point i: its object's size if it belongs to one. */
+    function describe(i: number) {
+      const P = (j: number, a: number) => meta.min[a] + (xyz![3 * j + a] / 65535) * meta.size[a];
+      const id = instOf![i], f = fineOf![i], m = (v: number) => `${v.toFixed(1)} m`;
+      const up = P(i, 2) - centre(P(i, 0)).z;
+      if (!id) {
+        const rows = meta.surface_fine.includes(f) ? [] : [["Above the road", m(up)]];
+        return { id, title: meta.fine_names[f], rows: [...rows, ["Object", "not split into objects"]] };
+      }
+      let n = 0;
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (let j = 0; j < meta.n_cloud; j++) {
+        if (instOf![j] !== id) continue;
+        n++;
+        for (let a = 0; a < 3; a++) { const v = P(j, a); if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+      }
+      const road = centre((lo[0] + hi[0]) / 2).z;
+      return {
+        id, title: meta.fine_names[f],
+        rows: [
+          ["Top above the road", m(hi[2] - road)],
+          ["Along the street", m(hi[0] - lo[0])],
+          ["Across it", m(hi[1] - lo[1])],
+          ["Points drawn", n.toLocaleString("en-US")],
+        ],
+      };
+    }
+
+    /** A place given in metres, on the screen in CSS px; w <= 0 means behind the camera. */
+    function screen(M: Mat, xm: number, ym: number, zm: number) {
+      const x = xm * unit, y = ym * unit, z = zm * unit, w = M[3] * x + M[7] * y + M[11] * z + M[15];
+      return {
+        x: ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) * (W / dpr / 2),
+        y: (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) * (H / dpr / 2),
+        w,
+      };
+    }
+
+    function vehicles(now: number, dt: number, M: Mat, sweep: number, divAt: number, inside: boolean, camX: number) {
       if (!veh) return;
       use(veh);
       const U = veh.U;
@@ -635,7 +656,8 @@ export default function HeroBlock() {
       gl!.uniform1f(U.uNext, next < 0 ? cur : next);
       gl!.uniform1f(U.uSweep, sweep);
       gl!.uniform1f(U.uFace, inside ? 0.05 : 0.3);
-      gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? lensR : 0);
+      gl!.uniform1f(U.uDiv, divAt);
+      gl!.uniform1f(U.uPlain, 0);
       gl!.enable(gl!.BLEND);
       gl!.blendFuncSeparate(gl!.SRC_ALPHA, gl!.ONE_MINUS_SRC_ALPHA, gl!.ZERO, gl!.ONE);
       gl!.depthMask(false);
@@ -664,6 +686,27 @@ export default function HeroBlock() {
       gl!.disable(gl!.BLEND);
     }
 
+    /** The divider: a faint plane across the street at x (a share of its length). */
+    function plane(M: Mat, at: number) {
+      if (!veh) return;
+      use(veh);
+      const U = veh.U, w = size[1], h = size[2];
+      gl!.uniformMatrix4fv(U.uMvp, false, M);
+      gl!.uniform1f(U.uPlain, 1);
+      gl!.uniform1f(U.uFace, 0.07);
+      gl!.uniform3f(U.uC, (min[0] + at * size[0]) * unit, (min[1] + w / 2) * unit, min[2] * unit);
+      gl!.uniform3f(U.uDim, 0.1 * unit, w * unit, h * unit);
+      gl!.uniform3f(U.uDimM, 0.1, w, h);
+      gl!.uniform2f(U.uAxis, 1, 0);
+      gl!.uniform4f(U.uColor, 0.62, 0.9, 1, 0.9);
+      gl!.enable(gl!.BLEND);
+      gl!.blendFuncSeparate(gl!.SRC_ALPHA, gl!.ONE_MINUS_SRC_ALPHA, gl!.ZERO, gl!.ONE);
+      gl!.depthMask(false);
+      gl!.drawArrays(gl!.TRIANGLES, 0, 36);
+      gl!.depthMask(true);
+      gl!.disable(gl!.BLEND);
+    }
+
     function draw(now: number, dt: number) {
       resize();
       if (!W || !H) return;
@@ -681,7 +724,7 @@ export default function HeroBlock() {
       // and the one on the drive, at eye height on the centerline; the view goes from one to the other
       if (drive) {
         driveT += dt / DRIVE_MS;
-        if (driveT >= 1) { drive = false; setDriving(false); idleFrom = now; holdFrom = now; }
+        if (driveT >= 1) { drive = false; setDriving(false); idleFrom = now; }
       }
       driveK = Math.min(1, Math.max(0, driveK + ((drive ? 1 : -1) * dt) / 1300));
       const kk = driveK * driveK * (3 - 2 * driveK);
@@ -706,42 +749,51 @@ export default function HeroBlock() {
       let build = 2;
       if (buildFrom >= 0) {
         build = ((now - buildFrom) / BUILD_MS) * 1.2;
-        if (build >= 1.2) { build = 2; buildFrom = -1; holdFrom = now; }
+        if (build >= 1.2) { build = 2; buildFrom = -1; next = ALL; sweepFrom = now; setMode(ALL); } // drawn: now all five
       }
       let sweep = 0;
       if (next >= 0) {
         const t = Math.min(1, (now - sweepFrom) / SWEEP_MS);
         sweep = t * t * (3 - 2 * t) * 1.12; // past the end, so the line's trail leaves too
-        if (t >= 1) { cur = next; next = -1; sweep = 0; holdFrom = now; }
+        if (t >= 1) { cur = next; next = -1; sweep = 0; }
       }
       const side = Math.sin(az), k = Math.min(1, Math.max(0, (Math.abs(side) - 0.12) / 0.3));
       const cutK = k * k * (3 - 2 * k) * (1 - kk); // nothing is cut away on the drive
-      const here = next >= 0 ? next : cur;
-      const others = lensReadings(here);
-      // hovering names and lights up what is under the pointer; the lens is extra, on its button,
-      // and not on the drive
-      const hover = !!pointer && !dragging;
-      const on = hover && lensOn && driveK === 0;
-      if (lens.current) {
-        lens.current.style.opacity = hover ? "1" : "0";
-        if (hover) lens.current.style.transform = `translate(${pointer!.x}px,${pointer!.y}px)`;
+      lastM = M;
+      // the divider is there in the four readings that differ from the raw scan, and not on the drive
+      const split = (m: number) => m > 0 && m < ALL;
+      const divAt = (split(cur) || split(next)) && kk === 0 ? div : 2;
+      const shift = still ? 0 : now * DRIFT;
+      const showing = (xn: number) => (xn < sweep ? next : cur); // the tab's reading at a share of the street
+      // hovering lights up the object under the pointer; a click keeps it lit and opens its card
+      const hover = !!pointer && !dragging && !gripping;
+      const key = hover ? `${pointer!.x},${pointer!.y},${az.toFixed(4)},${el.toFixed(4)},${W},${driveK},${driveT},${yaw},${pitch}` : "";
+      if (key !== picked) {
+        picked = key;
+        const i = hover ? pick(M, pointer!.x, pointer!.y, side > 0 ? 1 : -1, cutK) : -1;
+        hoverInst = i >= 0 ? instOf![i] : 0;
+        if (!dragging) cv!.style.cursor = i >= 0 ? "pointer" : "grab";
       }
-      const lensR = Math.min(LENS_R, (H / dpr) * 0.24); // smaller in a short frame
-      if (ring.current) {
-        ring.current.style.opacity = on ? "1" : "0";
-        ring.current.style.transform = `scale(${(lensR / LENS_R).toFixed(3)})`;
+      // the divider's handle, on the road under its plane, with the name of each side
+      if (grip.current) {
+        const xm = min[0] + div * size[0], c = centre(xm);
+        const a = screen(M, xm, c.y, c.z), b = screen(M, xm + 2, c.y, c.z);
+        const shows = divAt <= 1 && a.w > 0;
+        grip.current.style.opacity = shows ? "1" : "0";
+        grip.current.style.pointerEvents = shows ? "auto" : "none";
+        grip.current.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
+        const tab = READINGS[split(next) ? next : split(cur) ? cur : 2].name, right = b.x > a.x; // is the scan side to the right?
+        if (gripSides.current[0]) gripSides.current[0]!.textContent = right ? tab : READINGS[0].name;
+        if (gripSides.current[1]) gripSides.current[1]!.textContent = right ? READINGS[0].name : tab;
       }
-      if (tag.current) {
-        // under the lens, or above it in the lower half of the frame, clear of the buttons
-        tag.current.style.top = `${!on ? 16 : hover && pointer!.y > H / dpr / 2 ? -lensR - 40 : lensR + 22}px`;
-        const key = hover ? `${pointer!.x},${pointer!.y},${az.toFixed(4)},${el.toFixed(4)},${W},${driveK},${driveT},${yaw},${pitch}` : "";
-        if (key !== picked) {
-          picked = key;
-          pickedInst = 0;
-          const t = hover ? pick(M, pointer!.x, pointer!.y, side > 0 ? 1 : -1, cutK) : "";
-          tag.current.textContent = t;
-          tag.current.style.opacity = t ? "1" : "0";
-        }
+      // All: the name of each stretch, above its middle
+      for (let i = 0; i < 5; i++) {
+        const e = bands.current[i];
+        if (!e) continue;
+        const xn = (((i + 0.5 + shift) / 5) % 1 + 1) % 1, q = screen(M, min[0] + xn * size[0], 0, 10.5);
+        const shows = showing(xn) === ALL && kk === 0 && q.w > 0 && xn > 0.05 && xn < 0.95;
+        e.style.opacity = shows ? "1" : "0";
+        e.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
       }
       // the two numbers of the Access reading, pinned where they were measured
       MARKS.forEach((q, i) => {
@@ -751,8 +803,8 @@ export default function HeroBlock() {
         const w = M[3] * x + M[7] * y + M[11] * z + M[15];
         const sx = ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) * (W / dpr / 2);
         const sy = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) * (H / dpr / 2);
-        const shows = w > 0 && ((q[0] - min[0]) / size[0] < sweep ? next : cur) === ACCESS
-          && !(on && Math.hypot(sx - pointer!.x, sy - pointer!.y) < lensR + 30);
+        const xn = (q[0] - min[0]) / size[0];
+        const shows = w > 0 && showing(xn) === ACCESS && xn < divAt;
         e.style.opacity = shows ? "1" : "0";
         e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
       });
@@ -762,23 +814,22 @@ export default function HeroBlock() {
         gl!.uniformMatrix4fv(U.uMvp, false, M);
         gl!.uniform2f(U.uView, W / dpr, H / dpr);
         gl!.uniform1f(U.uDist, fogFrom);
-        gl!.uniform1f(U.uPick, pickedInst / 255);
+        gl!.uniform1f(U.uPick, (hoverInst || selInst) / 255);
         gl!.uniform3f(U.uCut, side > 0 ? 1 : -1, cutK, unit);
         gl!.uniform1f(U.uCur, cur);
         gl!.uniform1f(U.uNext, next < 0 ? cur : next);
         gl!.uniform1f(U.uSweep, sweep);
         gl!.uniform1f(U.uBuild, build);
-        gl!.uniform4f(U.uOther, others[0], others[1], others[2], others[3] ?? 0);
-        gl!.uniform1f(U.uSectors, others.length);
-        gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? lensR : 0);
+        gl!.uniform1f(U.uDiv, divAt);
+        gl!.uniform1f(U.uShift, shift);
       };
       const toTex = !!post && fboOk;
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, toTex ? fbo : null);
       gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
       gl!.activeTexture(gl!.TEXTURE0);
       gl!.bindTexture(gl!.TEXTURE_2D, atlas);
-      // the mesh is not in Scan; the lens always holds a reading that has it
-      if (meshOn && msh && (on || cur > (texOn ? 0 : 1) || next > (texOn ? 0 : 1))) {
+      // the mesh is not in Scan
+      if (meshOn && msh && (cur > (texOn ? 0 : 1) || next > (texOn ? 0 : 1))) {
         shared(msh);
         gl!.uniform1f(msh.U.uCutK, cutK);
         gl!.uniform1f(msh.U.uTex, texOn ? 1 : 0);
@@ -792,7 +843,8 @@ export default function HeroBlock() {
       gl!.uniform1f(pts!.U.uMesh, meshOn ? 1 : 0);
       gl!.uniform1f(pts!.U.uTex, texOn ? 1 : 0);
       gl!.drawArrays(gl!.POINTS, 0, meta.n);
-      if (cur === ACCESS || next === ACCESS) vehicles(now, dt, M, on, lensR, sweep, kk > 0.5, camX);
+      if (cur === ACCESS || next === ACCESS) vehicles(now, dt, M, sweep, divAt, kk > 0.5, camX);
+      if (divAt <= 1) plane(M, divAt);
       if (!toTex) return;
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
       gl!.disable(gl!.DEPTH_TEST);
@@ -815,20 +867,19 @@ export default function HeroBlock() {
       if (dead || !loaded) return;
       const now = performance.now(), dt = Math.min(64, now - last);
       last = now;
-      const moving = !still && !drive && driveK === 0 && !dragging && !pointer && now - idleFrom > 2500;
+      const moving = !still && !drive && driveK === 0 && !dragging && !gripping && !pointer && now - idleFrom > 2500;
       // a slow swing either side of the side view, where the street fills the frame
       if (moving) {
         phase += (dt * 2 * Math.PI) / SWING_MS;
         az += (side0 + SWING * Math.sin(phase) - az) * Math.min(1, dt / 700);
       }
-      if (!still && !drive && next < 0 && buildFrom < 0 && !pointer && !dragging && now > pinnedUntil && now - holdFrom > (cur === ACCESS ? 1.6 : 1) * HOLD_MS) go((cur + 1) % N_READ, false);
       draw(now, dt);
       if (visible && !document.hidden && (moving || next >= 0 || dragging || drive || driveK > 0 || !still)) raf = requestAnimationFrame(tick);
     }
 
-    function go(m: number, pin: boolean) {
+    function go(m: number) {
       const now = performance.now();
-      if (pin) pinnedUntil = now + PIN_MS;
+      buildFrom = -1;
       if (m === (next >= 0 ? next : cur)) return;
       if (next >= 0) cur = next;
       if (still) { cur = m; next = -1; } else { next = m; sweepFrom = now; }
@@ -844,26 +895,16 @@ export default function HeroBlock() {
       setDriving(drive);
       tick();
     }
-    function toggleLens() {
-      lensOn = !lensOn;
-      // without a mouse the lens starts in the middle, and a finger on the figure moves it
-      if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-        pointer = lensOn ? { x: W / dpr / 2, y: H / dpr / 2 } : null;
-        cv!.style.touchAction = lensOn ? "none" : "";
-      }
-      setCompare(lensOn);
-      tick();
-    }
-    api.current = { go, drive: toggleDrive, lens: toggleLens };
+    function clear() { selInst = 0; setCard(null); tick(); }
+    api.current = { go, drive: toggleDrive, clear };
 
     const at = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
+    let pressX = 0, pressY = 0;
     const down = (e: PointerEvent) => {
-      // with the lens on, a finger moves the lens and does not turn the block
-      if (lensOn && !drive && e.pointerType !== "mouse") { lensTouch = true; pointer = at(e); tick(); return; }
-      dragging = true; lx = e.clientX; ly = e.clientY;
+      dragging = true; lx = pressX = e.clientX; ly = pressY = e.clientY;
       cv.setPointerCapture(e.pointerId);
       cv.style.cursor = "grabbing";
       tick();
@@ -879,11 +920,20 @@ export default function HeroBlock() {
         }
         lx = e.clientX; ly = e.clientY;
       }
-      pointer = e.pointerType === "mouse" || lensTouch ? at(e) : lensOn ? pointer : null;
+      pointer = e.pointerType === "mouse" ? at(e) : null;
       tick();
     };
-    const up = () => {
-      if (lensTouch) { lensTouch = false; return; } // the lens stays where the finger left it
+    const up = (e: PointerEvent) => {
+      // a press that did not move is a click: it selects the object there, or lets go of the last
+      if (dragging && e.type === "pointerup" && lastM && Math.hypot(e.clientX - pressX, e.clientY - pressY) < 5) {
+        const q = at(e), sd = Math.sin(az), k = Math.min(1, Math.max(0, (Math.abs(sd) - 0.12) / 0.3));
+        const i = pick(lastM, q.x, q.y, sd > 0 ? 1 : -1, driveK > 0 ? 0 : k * k * (3 - 2 * k));
+        if (i < 0) { selInst = 0; setCard(null); } else {
+          const d = describe(i);
+          selInst = d.id;
+          setCard({ title: d.title, rows: d.rows });
+        }
+      }
       dragging = false; idleFrom = performance.now();
       // carry on swinging about whichever side of the street now faces the camera
       side0 = Math.round((az - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2;
@@ -891,12 +941,31 @@ export default function HeroBlock() {
       cv.style.cursor = "grab";
       tick();
     };
-    const leave = (e: PointerEvent) => { if (e.pointerType === "mouse") pointer = null; tick(); };
+    const leave = () => { pointer = null; tick(); };
     cv.addEventListener("pointerdown", down);
     cv.addEventListener("pointermove", move);
     cv.addEventListener("pointerup", up);
     cv.addEventListener("pointercancel", up);
     cv.addEventListener("pointerleave", leave);
+
+    // the divider's handle: dragging it moves the divider along the street, whichever way that
+    // runs on the screen
+    const g = grip.current;
+    const gDown = (e: PointerEvent) => { gripping = true; gx = e.clientX; gy = e.clientY; g!.setPointerCapture(e.pointerId); e.preventDefault(); tick(); };
+    const gMove = (e: PointerEvent) => {
+      if (!gripping || !lastM) return;
+      const xm = min[0] + div * size[0], c = centre(xm);
+      const a = screen(lastM, xm, c.y, c.z), b = screen(lastM, xm + 2, c.y, c.z);
+      const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+      if (l2 > 1e-6) div = Math.min(1, Math.max(0.02, div + (2 * ((e.clientX - gx) * dx + (e.clientY - gy) * dy)) / l2 / size[0]));
+      gx = e.clientX; gy = e.clientY;
+      tick();
+    };
+    const gUp = () => { gripping = false; idleFrom = performance.now(); tick(); };
+    g?.addEventListener("pointerdown", gDown);
+    g?.addEventListener("pointermove", gMove);
+    g?.addEventListener("pointerup", gUp);
+    g?.addEventListener("pointercancel", gUp);
 
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
@@ -920,19 +989,21 @@ export default function HeroBlock() {
       cv.removeEventListener("pointerup", up);
       cv.removeEventListener("pointercancel", up);
       cv.removeEventListener("pointerleave", leave);
+      g?.removeEventListener("pointerdown", gDown);
+      g?.removeEventListener("pointermove", gMove);
+      g?.removeEventListener("pointerup", gUp);
+      g?.removeEventListener("pointercancel", gUp);
       cv.removeEventListener("webglcontextlost", lost);
     };
   }, []);
 
-  const others = lensReadings(mode);
-  const step = 360 / others.length;
   const onKey = (e: React.KeyboardEvent) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const m = (mode + d + N_READ) % N_READ;
-    api.current?.go(m, true);
-    (e.currentTarget.children[m] as HTMLElement | undefined)?.focus();
+    const k = (ORDER.indexOf(mode) + d + ORDER.length) % ORDER.length;
+    api.current?.go(ORDER[k]);
+    (e.currentTarget.children[k] as HTMLElement | undefined)?.focus();
   };
 
   return (
@@ -956,52 +1027,50 @@ export default function HeroBlock() {
         )}
         {!failed && (
           <div
-            ref={lens}
+            ref={grip}
             aria-hidden="true"
-            className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-150"
+            className="absolute left-0 top-0 cursor-ew-resize touch-none select-none opacity-0 transition-opacity duration-300"
           >
-            <div ref={ring} className="origin-top-left opacity-0 transition-opacity duration-150">
-            <svg
-              width={2 * LENS_R + 2}
-              height={2 * LENS_R + 2}
-              viewBox={`${-LENS_R - 1} ${-LENS_R - 1} ${2 * LENS_R + 2} ${2 * LENS_R + 2}`}
-              className="absolute"
-              style={{ left: -LENS_R - 1, top: -LENS_R - 1 }}
-            >
-              <g stroke="rgba(255,255,255,.75)" strokeWidth="1" fill="none">
-                <circle r={LENS_R} />
-                {others.map((_, i) => -180 + i * step).map((a) => (
-                  <line
-                    key={a}
-                    x1={0}
-                    y1={0}
-                    x2={LENS_R * Math.cos((a * Math.PI) / 180)}
-                    y2={LENS_R * Math.sin((a * Math.PI) / 180)}
-                    strokeOpacity=".45"
-                  />
-                ))}
-              </g>
-            </svg>
-            {others.map((_, i) => -180 + (i + 0.5) * step).map((a, i) => (
+            <span className="absolute -left-[15px] -top-[15px] flex h-[30px] w-[30px] items-center justify-center rounded-full bg-white text-[13px] leading-none text-slate-900 shadow-lg ring-2 ring-black/30">
+              ⟷
+            </span>
+            {[0, 1].map((i) => (
               <span
-                key={a}
-                className="absolute whitespace-nowrap rounded bg-black/65 px-1.5 py-0.5 text-[11px] leading-none text-white"
-                style={{
-                  left: (LENS_R + 8) * Math.cos((a * Math.PI) / 180),
-                  top: (LENS_R + 8) * Math.sin((a * Math.PI) / 180),
-                  transform: `translate(${Math.abs(a) < 90 ? "0" : "-100%"}, -50%)`,
-                  transition: "none",
-                }}
-              >
-                {READINGS[others[i]].name}
-              </span>
+                key={i}
+                ref={(e) => { gripSides.current[i] = e; }}
+                className="pointer-events-none absolute top-[-9px] whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] leading-none text-white"
+                style={i ? { left: 22 } : { right: 22 }}
+              />
             ))}
-            </div>
+          </div>
+        )}
+        {!failed &&
+          READINGS.slice(0, 5).map((r, i) => (
             <span
-              ref={tag}
-              className="absolute left-0 whitespace-nowrap rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-medium leading-none text-slate-900 opacity-0"
-              style={{ top: 16, transform: "translate(-50%, 0)", transition: "none" }}
-            />
+              key={r.name}
+              ref={(e) => { bands.current[i] = e; }}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] leading-none text-white opacity-0 transition-opacity duration-300"
+            >
+              {r.name}
+            </span>
+          ))}
+        {!failed && card && (
+          <div className="absolute right-3 top-3 w-52 rounded-md bg-black/75 p-3 text-xs text-white ring-1 ring-white/20 backdrop-blur">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-sm font-semibold leading-tight">{card.title}</span>
+              <button type="button" aria-label="Close" onClick={() => api.current?.clear()} className="-mr-1 -mt-1 px-1 text-base leading-none text-white/70 hover:text-white">
+                ×
+              </button>
+            </div>
+            <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+              {card.rows.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-white/65">{k}</dt>
+                  <dd className="text-right tabular-nums">{v}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         )}
         {!failed && ready && (
@@ -1011,16 +1080,6 @@ export default function HeroBlock() {
               <div className="mt-1 text-[11px] text-white/80 sm:text-xs">{READINGS[mode].stat[1]}</div>
             </div>
             <div className="absolute bottom-3 right-3 flex gap-2">
-              {!driving && (
-                <button
-                  type="button"
-                  onClick={() => api.current?.lens()}
-                  aria-pressed={compare}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-white/30 backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${compare ? "bg-white text-slate-900" : "bg-white/10 text-white hover:bg-white/20"}`}
-                >
-                  Compare
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => api.current?.drive()}
@@ -1056,16 +1115,16 @@ export default function HeroBlock() {
           role="tablist"
           aria-label="Reading"
           onKeyDown={onKey}
-          className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[13px] sm:gap-x-6 sm:text-sm"
+          className="mt-3 flex flex-wrap justify-center gap-x-2.5 gap-y-1 text-[12.5px] sm:gap-x-6 sm:text-sm"
         >
-          {READINGS.map((r, i) => (
+          {ORDER.map((i) => [READINGS[i], i] as const).map(([r, i]) => (
             <button
               key={r.name}
               type="button"
               role="tab"
               aria-selected={mode === i}
               tabIndex={mode === i ? 0 : -1}
-              onClick={() => api.current?.go(i, true)}
+              onClick={() => api.current?.go(i)}
               className={
                 mode === i
                   ? "font-semibold text-slate-900 dark:text-slate-100"
@@ -1083,7 +1142,7 @@ export default function HeroBlock() {
           {heroBlock.caption}
           {!failed && (
             <>
-              {" "}{driving ? "Drag to look around" : "Drag to turn it"}{mouse ? "; hover to name what is there" : ""}.{compare ? (mouse ? " The lens shows the same ground in the other readings." : " Drag the lens to see the same ground in the other readings.") : ""}
+              {" "}{driving ? "Drag to look around" : "Drag to turn it"}{driving ? "" : `; ${mouse ? "click" : "tap"} an object to inspect it`}.{!driving && mode > 0 && mode < ALL ? " Slide the handle along the street to compare with the raw scan." : ""}
             </>
           )}{" "}
           <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className="link-underline">
