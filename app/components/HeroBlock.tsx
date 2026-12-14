@@ -24,10 +24,24 @@ const BUILD_MS = 3000; // the block drawn along the survey path, once, on load
 const RED = [240, 52, 44]; // a vehicle where it does not fit; redder than the legend's orange, to tell it from the ambulance
 // The room each vehicle needs, metres: passage width and clearance height are the access
 // pipeline's thresholds; the lengths are typical and only for drawing.
-const VEHICLES = [
-  { cls: 1, dim: [5.5, 3.0, 3.5] }, // ambulance
-  { cls: 2, dim: [8.5, 3.5, 4.5] }, // fire truck
-  { cls: 3, dim: [11, 3.5, 5.0] }, // aerial appliance
+// Inside each box sits a plain model of the vehicle, built of blocks: [from x, to x, half width,
+// from z, to z, shade], x forward from the middle, in metres. Their sizes are typical too.
+type Part = [number, number, number, number, number, number];
+const wheels = (xs: number[], half: number, r: number): Part[] =>
+  xs.flatMap((x) => [-1, 1].map((sd) => [x - r, x + r, sd * half, 0, 2 * r, 0.22] as Part));
+const VEHICLES: { cls: number; dim: number[]; parts: Part[] }[] = [
+  { // ambulance: a van with a box body
+    cls: 1, dim: [5.5, 3.0, 3.5],
+    parts: [[-2.6, 0.9, 1.0, 0.45, 2.6, 1], [0.9, 2.0, 0.95, 0.45, 2.05, 0.92], [2.0, 2.6, 0.95, 0.45, 1.25, 0.92], [1.1, 1.5, 0.6, 2.05, 2.25, 1.25], ...wheels([-1.6, 1.75], 0.92, 0.36)],
+  },
+  { // fire truck: a cab and a tank body
+    cls: 2, dim: [8.5, 3.5, 4.5],
+    parts: [[2.3, 4.1, 1.25, 0.6, 3.0, 0.92], [-4.1, 2.2, 1.25, 0.6, 3.3, 1], [-3.9, 2.0, 0.5, 3.3, 3.5, 0.8], [2.8, 3.3, 0.8, 3.0, 3.2, 1.25], ...wheels([-2.9, -1.6, 3.0], 1.18, 0.5)],
+  },
+  { // aerial appliance: a cab, a low deck, a turntable and the ladder laid along it
+    cls: 3, dim: [11, 3.5, 5.0],
+    parts: [[3.5, 5.3, 1.25, 0.6, 2.9, 0.92], [-5.3, 3.4, 1.25, 0.6, 1.9, 1], [-4.4, -2.8, 0.8, 1.9, 2.9, 0.85], [-4.2, 5.0, 0.45, 2.9, 3.5, 0.75], [3.9, 4.4, 0.8, 2.9, 3.1, 1.25], ...wheels([-4.0, -2.7, 4.2], 1.18, 0.5)],
+  },
 ];
 const DRIVE = 0.0062; // metres per ms
 const INSTANCE_HUES = [
@@ -173,7 +187,7 @@ precision mediump float;
 uniform vec4 uColor;
 uniform vec3 uDimM;      // the box in metres
 uniform vec2 uView;
-uniform float uDpr, uCur, uNext, uSweep, uFace, uDiv, uPlain;
+uniform float uDpr, uCur, uNext, uSweep, uFace, uDiv, uPlain, uSolid;
 varying vec3 vB;
 varying float vX;
 void main() {
@@ -183,6 +197,11 @@ void main() {
   vec3 e = vec3(0.5 - abs(vB.x), 0.5 - abs(vB.y), min(vB.z, 1.0 - vB.z)) * uDimM;
   float mid = e.x + e.y + e.z - min(e.x, min(e.y, e.z)) - max(e.x, max(e.y, e.z));
   float line = 1.0 - smoothstep(0.1, 0.24, mid);
+  if (uSolid > 0.5) { // a block of a vehicle: lit by which face this is, top brightest
+    float lit = e.z <= e.x && e.z <= e.y ? (vB.z > 0.5 ? 1.0 : 0.4) : (e.x <= e.y ? 0.78 : 0.6);
+    gl_FragColor = vec4(uColor.rgb * lit, uColor.a);
+    return;
+  }
   gl_FragColor = vec4(uColor.rgb * (0.85 + 0.45 * line), uColor.a * mix(uFace, 1.0, line));
 }`;
 
@@ -461,7 +480,7 @@ export default function HeroBlock() {
     let atlas: WebGLTexture | null = null;
 
     // the vehicles: a unit box, and the street's centerline to drive it along
-    const veh = program(BOX_VERT, BOX_FRAG, ["uC", "uDim", "uAxis", "uColor", "uDimM", "uDpr", "uFace", "uPlain"]);
+    const veh = program(BOX_VERT, BOX_FRAG, ["uC", "uDim", "uAxis", "uColor", "uDimM", "uDpr", "uFace", "uPlain", "uSolid"]);
     if (veh) {
       const v: number[] = [];
       for (let ax = 0; ax < 3; ax++) for (const s of [0, 1]) {
@@ -602,7 +621,7 @@ export default function HeroBlock() {
       gl!.uniform1f(U.uCur, cur);
       gl!.uniform1f(U.uNext, next < 0 ? cur : next);
       gl!.uniform1f(U.uSweep, sweep);
-      gl!.uniform1f(U.uFace, inside ? 0.05 : 0.3);
+      gl!.uniform1f(U.uFace, inside ? 0.05 : 0.1);
       gl!.uniform1f(U.uDiv, divAt);
       gl!.uniform1f(U.uPlain, 0);
       gl!.enable(gl!.BLEND);
@@ -622,10 +641,27 @@ export default function HeroBlock() {
         red[i] = still ? (fits ? 0 : 1) : Math.min(1, Math.max(0, red[i] + (fits ? -1 : 1) * dt / 220));
         const k = red[i], col = colourOf[i].map((q, j) => (q + (RED[j] - q) * k) / 255);
         const fade = inside ? 1 : Math.min(1, Math.max(0, (x - x0 + L / 2) / 4), Math.max(0, (x1 - x + L / 2) / 4));
-        gl!.uniform3f(U.uC, x * unit, c.y * unit, (c.z + 0.1) * unit);
+        const ch = Math.cos(c.h), sh = Math.sin(c.h), z = c.z + 0.1;
+        gl!.uniform2f(U.uAxis, ch, sh);
+        // the vehicle itself, solid; from inside it there is only the box
+        if (!inside) {
+          gl!.uniform1f(U.uSolid, 1);
+          gl!.depthMask(true);
+          for (const [xa, xb, half, za, zb, shade] of v.parts) {
+            const wheel = shade < 0.5, px = (xa + xb) / 2, py = wheel ? half : 0, w = wheel ? 0.3 : 2 * half;
+            gl!.uniform3f(U.uC, (x + px * ch - py * sh) * unit, (c.y + px * sh + py * ch) * unit, (z + za) * unit);
+            gl!.uniform3f(U.uDim, (xb - xa) * unit, w * unit, (zb - za) * unit);
+            gl!.uniform3f(U.uDimM, xb - xa, w, zb - za);
+            gl!.uniform4f(U.uColor, col[0] * shade, col[1] * shade, col[2] * shade, fade);
+            gl!.drawArrays(gl!.TRIANGLES, 0, 36);
+          }
+          gl!.depthMask(false);
+          gl!.uniform1f(U.uSolid, 0);
+        }
+        // and the room it needs around it
+        gl!.uniform3f(U.uC, x * unit, c.y * unit, z * unit);
         gl!.uniform3f(U.uDim, L * unit, Wd * unit, Ht * unit);
         gl!.uniform3f(U.uDimM, L, Wd, Ht);
-        gl!.uniform2f(U.uAxis, Math.cos(c.h), Math.sin(c.h));
         gl!.uniform4f(U.uColor, col[0] * 1.3, col[1] * 1.3, col[2] * 1.3, fade);
         gl!.drawArrays(gl!.TRIANGLES, 0, 36);
       });
@@ -640,6 +676,7 @@ export default function HeroBlock() {
       const U = veh.U, w = size[1], h = size[2];
       gl!.uniformMatrix4fv(U.uMvp, false, M);
       gl!.uniform1f(U.uPlain, 1);
+      gl!.uniform1f(U.uSolid, 0);
       gl!.uniform1f(U.uFace, 0.07);
       gl!.uniform3f(U.uC, (min[0] + at * size[0]) * unit, (min[1] + w / 2) * unit, min[2] * unit);
       gl!.uniform3f(U.uDim, 0.1 * unit, w * unit, h * unit);
