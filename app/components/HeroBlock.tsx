@@ -407,13 +407,15 @@ export default function HeroBlock() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const lens = useRef<HTMLDivElement>(null);
   const tag = useRef<HTMLSpanElement>(null);
+  const ring = useRef<HTMLDivElement>(null);
   const marks = useRef<(HTMLDivElement | null)[]>([]);
   const [mode, setMode] = useState(0); // the scan first: the block is drawn as the scanner went
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [mouse, setMouse] = useState(false);
   const [driving, setDriving] = useState(false);
-  const api = useRef<{ go: (m: number, pin: boolean) => void; drive: () => void } | null>(null);
+  const [compare, setCompare] = useState(false);
+  const api = useRef<{ go: (m: number, pin: boolean) => void; drive: () => void; lens: () => void } | null>(null);
 
   useEffect(() => {
     const cv = canvas.current, box = wrap.current;
@@ -430,6 +432,7 @@ export default function HeroBlock() {
     let pointer: { x: number; y: number } | null = null;
     let xyz: Uint16Array | null = null, fineOf: Uint8Array | null = null, instOf: Uint8Array | null = null;
     let picked = "", pickedInst = 0;
+    let lensOn = false, lensTouch = false; // the lens is on; a finger is holding it
     let drive = false, driveT = 0, driveK = 0, yaw = 0, pitch = 0; // the run down the street, and how far the camera has gone over to it
     const walls = new Set(meta.cut_fine);
 
@@ -621,7 +624,7 @@ export default function HeroBlock() {
       return !flat && up > 0.6 ? `${name} · ${up.toFixed(1)} m above the road` : name;
     }
 
-    function vehicles(now: number, dt: number, M: Mat, on: boolean, sweep: number, inside: boolean, camX: number) {
+    function vehicles(now: number, dt: number, M: Mat, on: boolean, lensR: number, sweep: number, inside: boolean, camX: number) {
       if (!veh) return;
       use(veh);
       const U = veh.U;
@@ -632,7 +635,7 @@ export default function HeroBlock() {
       gl!.uniform1f(U.uNext, next < 0 ? cur : next);
       gl!.uniform1f(U.uSweep, sweep);
       gl!.uniform1f(U.uFace, inside ? 0.05 : 0.3);
-      gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? LENS_R : 0);
+      gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? lensR : 0);
       gl!.enable(gl!.BLEND);
       gl!.blendFuncSeparate(gl!.SRC_ALPHA, gl!.ONE_MINUS_SRC_ALPHA, gl!.ZERO, gl!.ONE);
       gl!.depthMask(false);
@@ -715,17 +718,27 @@ export default function HeroBlock() {
       const cutK = k * k * (3 - 2 * k) * (1 - kk); // nothing is cut away on the drive
       const here = next >= 0 ? next : cur;
       const others = lensReadings(here);
-      const on = !!pointer && !dragging;
+      // hovering names and lights up what is under the pointer; the lens is extra, on its button,
+      // and not on the drive
+      const hover = !!pointer && !dragging;
+      const on = hover && lensOn && driveK === 0;
       if (lens.current) {
-        lens.current.style.opacity = on ? "1" : "0";
-        if (on) lens.current.style.transform = `translate(${pointer!.x}px,${pointer!.y}px)`;
+        lens.current.style.opacity = hover ? "1" : "0";
+        if (hover) lens.current.style.transform = `translate(${pointer!.x}px,${pointer!.y}px)`;
+      }
+      const lensR = Math.min(LENS_R, (H / dpr) * 0.24); // smaller in a short frame
+      if (ring.current) {
+        ring.current.style.opacity = on ? "1" : "0";
+        ring.current.style.transform = `scale(${(lensR / LENS_R).toFixed(3)})`;
       }
       if (tag.current) {
-        const key = on ? `${pointer!.x},${pointer!.y},${az.toFixed(4)},${el.toFixed(4)},${W},${driveK},${driveT},${yaw},${pitch}` : "";
+        // under the lens, or above it in the lower half of the frame, clear of the buttons
+        tag.current.style.top = `${!on ? 16 : hover && pointer!.y > H / dpr / 2 ? -lensR - 40 : lensR + 22}px`;
+        const key = hover ? `${pointer!.x},${pointer!.y},${az.toFixed(4)},${el.toFixed(4)},${W},${driveK},${driveT},${yaw},${pitch}` : "";
         if (key !== picked) {
           picked = key;
           pickedInst = 0;
-          const t = on ? pick(M, pointer!.x, pointer!.y, side > 0 ? 1 : -1, cutK) : "";
+          const t = hover ? pick(M, pointer!.x, pointer!.y, side > 0 ? 1 : -1, cutK) : "";
           tag.current.textContent = t;
           tag.current.style.opacity = t ? "1" : "0";
         }
@@ -739,7 +752,7 @@ export default function HeroBlock() {
         const sx = ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) * (W / dpr / 2);
         const sy = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) * (H / dpr / 2);
         const shows = w > 0 && ((q[0] - min[0]) / size[0] < sweep ? next : cur) === ACCESS
-          && !(on && Math.hypot(sx - pointer!.x, sy - pointer!.y) < LENS_R + 30);
+          && !(on && Math.hypot(sx - pointer!.x, sy - pointer!.y) < lensR + 30);
         e.style.opacity = shows ? "1" : "0";
         e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
       });
@@ -757,7 +770,7 @@ export default function HeroBlock() {
         gl!.uniform1f(U.uBuild, build);
         gl!.uniform4f(U.uOther, others[0], others[1], others[2], others[3] ?? 0);
         gl!.uniform1f(U.uSectors, others.length);
-        gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? LENS_R : 0);
+        gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? lensR : 0);
       };
       const toTex = !!post && fboOk;
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, toTex ? fbo : null);
@@ -779,7 +792,7 @@ export default function HeroBlock() {
       gl!.uniform1f(pts!.U.uMesh, meshOn ? 1 : 0);
       gl!.uniform1f(pts!.U.uTex, texOn ? 1 : 0);
       gl!.drawArrays(gl!.POINTS, 0, meta.n);
-      if (cur === ACCESS || next === ACCESS) vehicles(now, dt, M, on, sweep, kk > 0.5, camX);
+      if (cur === ACCESS || next === ACCESS) vehicles(now, dt, M, on, lensR, sweep, kk > 0.5, camX);
       if (!toTex) return;
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
       gl!.disable(gl!.DEPTH_TEST);
@@ -831,13 +844,25 @@ export default function HeroBlock() {
       setDriving(drive);
       tick();
     }
-    api.current = { go, drive: toggleDrive };
+    function toggleLens() {
+      lensOn = !lensOn;
+      // without a mouse the lens starts in the middle, and a finger on the figure moves it
+      if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+        pointer = lensOn ? { x: W / dpr / 2, y: H / dpr / 2 } : null;
+        cv!.style.touchAction = lensOn ? "none" : "";
+      }
+      setCompare(lensOn);
+      tick();
+    }
+    api.current = { go, drive: toggleDrive, lens: toggleLens };
 
     const at = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
     const down = (e: PointerEvent) => {
+      // with the lens on, a finger moves the lens and does not turn the block
+      if (lensOn && !drive && e.pointerType !== "mouse") { lensTouch = true; pointer = at(e); tick(); return; }
       dragging = true; lx = e.clientX; ly = e.clientY;
       cv.setPointerCapture(e.pointerId);
       cv.style.cursor = "grabbing";
@@ -854,10 +879,11 @@ export default function HeroBlock() {
         }
         lx = e.clientX; ly = e.clientY;
       }
-      pointer = e.pointerType === "mouse" ? at(e) : null;
+      pointer = e.pointerType === "mouse" || lensTouch ? at(e) : lensOn ? pointer : null;
       tick();
     };
     const up = () => {
+      if (lensTouch) { lensTouch = false; return; } // the lens stays where the finger left it
       dragging = false; idleFrom = performance.now();
       // carry on swinging about whichever side of the street now faces the camera
       side0 = Math.round((az - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2;
@@ -865,7 +891,7 @@ export default function HeroBlock() {
       cv.style.cursor = "grab";
       tick();
     };
-    const leave = () => { pointer = null; tick(); };
+    const leave = (e: PointerEvent) => { if (e.pointerType === "mouse") pointer = null; tick(); };
     cv.addEventListener("pointerdown", down);
     cv.addEventListener("pointermove", move);
     cv.addEventListener("pointerup", up);
@@ -934,6 +960,7 @@ export default function HeroBlock() {
             aria-hidden="true"
             className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-150"
           >
+            <div ref={ring} className="origin-top-left opacity-0 transition-opacity duration-150">
             <svg
               width={2 * LENS_R + 2}
               height={2 * LENS_R + 2}
@@ -969,10 +996,11 @@ export default function HeroBlock() {
                 {READINGS[others[i]].name}
               </span>
             ))}
+            </div>
             <span
               ref={tag}
               className="absolute left-0 whitespace-nowrap rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-medium leading-none text-slate-900 opacity-0"
-              style={{ top: LENS_R + 26, transform: "translate(-50%, 0)", transition: "none" }}
+              style={{ top: 16, transform: "translate(-50%, 0)", transition: "none" }}
             />
           </div>
         )}
@@ -982,14 +1010,26 @@ export default function HeroBlock() {
               <div className="text-xl font-semibold leading-none tabular-nums sm:text-3xl">{READINGS[mode].stat[0]}</div>
               <div className="mt-1 text-[11px] text-white/80 sm:text-xs">{READINGS[mode].stat[1]}</div>
             </div>
-            <button
-              type="button"
-              onClick={() => api.current?.drive()}
-              aria-pressed={driving}
-              className="absolute bottom-3 right-3 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-            >
-              {driving ? "Stop" : "Drive the street"}
-            </button>
+            <div className="absolute bottom-3 right-3 flex gap-2">
+              {!driving && (
+                <button
+                  type="button"
+                  onClick={() => api.current?.lens()}
+                  aria-pressed={compare}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-white/30 backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${compare ? "bg-white text-slate-900" : "bg-white/10 text-white hover:bg-white/20"}`}
+                >
+                  Compare
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => api.current?.drive()}
+                aria-pressed={driving}
+                className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              >
+                {driving ? "Stop" : "Drive the street"}
+              </button>
+            </div>
           </>
         )}
         {!failed &&
@@ -1043,7 +1083,7 @@ export default function HeroBlock() {
           {heroBlock.caption}
           {!failed && (
             <>
-              {" "}{driving ? "Drag to look around" : "Drag to turn it"}{mouse ? "; hover to see the same ground in the other readings" : ""}.
+              {" "}{driving ? "Drag to look around" : "Drag to turn it"}{mouse ? "; hover to name what is there" : ""}.{compare ? (mouse ? " The lens shows the same ground in the other readings." : " Drag the lens to see the same ground in the other readings.") : ""}
             </>
           )}{" "}
           <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className="link-underline">
