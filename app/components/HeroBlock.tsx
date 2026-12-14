@@ -16,13 +16,12 @@ const ACCESS = 4;
 const N_READ = READINGS.length; // scan, street view, classes, instances, access
 const HOLD_MS = 6500; // time on one reading while they cycle, before anyone touches the figure
 const BG = [11 / 255, 15 / 255, 18 / 255];
-const SWEEP_MS = 1300;
+const SWEEP_MS = 800;
 const SWING = 0.5; // the block swings this far either side of the side view, rad
 const SWING_MS = 46000; // there and back
 const DRIVE_MS = 17000; // one run down the street at eye height
 const EYE = 1.7; // metres above the road
-const PICK_R = 6; // CSS px: how near the pointer a point must be to be named
-const BUILD_MS = 4200; // the block drawn along the survey path, once, on load
+const BUILD_MS = 3000; // the block drawn along the survey path, once, on load
 const RED = [240, 52, 44]; // a vehicle where it does not fit; redder than the legend's orange, to tell it from the ambulance
 // The room each vehicle needs, metres: passage width and clearance height are the access
 // pipeline's thresholds; the lengths are typical and only for drawing.
@@ -50,9 +49,6 @@ uniform float uCur, uNext, uSweep;
 uniform float uDiv;      // the divider: past this x the street stays raw scan; above 1 = no divider
 uniform vec3 uCut;       // near wall: side (+1 / -1), how much of it is cut (0..1), one metre
 uniform float uBuild;    // how far along x the block is drawn yet; above 1.2 = all of it
-uniform float uPick;     // the object under the pointer (its id / 255), 0 = none
-attribute float aInst;
-float picked() { return uPick > 0.0 && abs(aInst - uPick) < 0.002 ? 1.0 : 0.0; }
 // the scan line: bright at its front, fading behind it
 float trail(float e) { return e < 0.0 ? exp(e * 45.0) : 0.0; }
 float reading(vec3 pos, vec4 p, out float glow) {
@@ -92,8 +88,8 @@ void main() {
   float glow;
   float m = reading(aPos, p, glow);
   vec4 c = m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : (m < 3.5 ? aC3 : aC4)));
-  float a = aC0.a, hi = picked();
-  vCol = fogged(c.rgb * (1.0 + 0.45 * hi) + 0.1 * hi, glow, p);
+  float a = aC0.a;
+  vCol = fogged(c.rgb, glow, p);
   bool meshed = uMesh > 0.5 && (m > 1.5 || (uTex > 0.5 && m > 0.5)) && ((a > 0.85 && a < 0.95) || (a > 0.5 && a < 0.7));
   // the near wall dissolves point by point, so the street stays in view
   bool cut = a > 0.5 && a < 0.8 && nearWall(w)
@@ -120,7 +116,7 @@ attribute vec4 aM0, aM1, aM2;
 uniform float uTex;      // 1 when the photo texture is loaded
 varying vec3 vCol;
 varying vec2 vUV;
-varying float vShow, vWall, vPhoto, vFog, vHi;
+varying float vShow, vWall, vPhoto, vFog;
 ${COMMON}
 void main() {
   vec3 w = uMin + aPos * uSize;
@@ -128,8 +124,7 @@ void main() {
   float glow;
   float m = reading(aPos, p, glow);
   vec4 c = m < 2.5 ? aM0 : (m < 3.5 ? aM1 : aM2);
-  vHi = picked();
-  vCol = fogged(c.rgb * (1.0 + 0.6 * vHi) + 0.14 * vHi, glow, p);
+  vCol = fogged(c.rgb, glow, p);
   vUV = aUV;
   vPhoto = m > 0.5 && m < 1.5 ? 1.0 : 0.0;
   vFog = clamp((p.w - uDist + 0.2) / 0.9, 0.0, 1.0) * 0.55;
@@ -144,7 +139,7 @@ uniform float uCutK;
 uniform sampler2D uAtlas;
 varying vec3 vCol;
 varying vec2 vUV;
-varying float vShow, vWall, vPhoto, vFog, vHi;
+varying float vShow, vWall, vPhoto, vFog;
 void main() {
   if (vShow < 0.5) discard;
   // the near wall dissolves pixel by pixel
@@ -152,7 +147,7 @@ void main() {
   vec3 c = vCol;
   if (vPhoto > 0.5) {
     vec3 t = texture2D(uAtlas, vUV).rgb;
-    c = mix((t.r + t.g + t.b < 0.06 ? vec3(0.07, 0.075, 0.085) : t) * (1.0 + 0.5 * vHi) + 0.1 * vHi, ${BG_GLSL}, vFog);
+    c = mix(t.r + t.g + t.b < 0.06 ? vec3(0.07, 0.075, 0.085) : t, ${BG_GLSL}, vFog);
   }
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -232,7 +227,7 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uDiv", "uCut", "uBuild", "uPick"];
+const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uDiv", "uCut", "uBuild"];
 
 type Mat = Float32Array;
 
@@ -259,8 +254,7 @@ function mvp(eye: number[], f: number[], aspect: number, fovY: number, near: num
 }
 
 /** The five colourings of every point, RGBA; the alpha codes are listed at the point shader. */
-function colours(buf: ArrayBuffer) {
-  const n = meta.n;
+function colours(buf: ArrayBuffer, n: number) {
   const xyz = new Uint16Array(buf, 0, 3 * n);
   const rgb = new Uint16Array(buf, 6 * n, n);
   const inten = new Uint8Array(buf, 8 * n, n), fine = new Uint8Array(buf, 9 * n, n);
@@ -409,23 +403,22 @@ export default function HeroBlock() {
 
     let dead = false, raf = 0, visible = false, loaded = false, started = false;
     let W = 0, H = 0, dpr = 1;
+    let placed = false, swingOff = 0, swingAmp = SWING; // in a tall frame the swing is about a diagonal view
     let az = -1.15, el = 0.5, side0 = -Math.PI / 2, phase = Math.asin((-1.15 + Math.PI / 2) / SWING), cur = still ? 2 : 0, next = -1, buildFrom = -1, sweepFrom = 0, holdFrom = 0, auto = true; // auto: the readings cycle until someone takes over
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
-    let xyz: Uint16Array | null = null, fineOf: Uint8Array | null = null, instOf: Uint8Array | null = null;
-    let picked = "", hoverInst = 0; // the object under the pointer
     let div = 0.76, gripping = false, gx = 0, gy = 0, lastM: Mat | null = null; // the divider, as a share of the street's length
     let drive = false, driveT = 0, driveK = 0, yaw = 0, pitch = 0; // the run down the street, and how far the camera has gone over to it
-    const walls = new Set(meta.cut_fine);
 
     const size = meta.size, min = meta.min;
     const unit = 1 / size[0]; // the block is 1 long
     const target = [0, 0, 2.6 * unit];
 
+    type Attr = { loc: number; buf: WebGLBuffer; n: number; type: number };
     type Prog = {
       prog: WebGLProgram;
       U: Record<string, WebGLUniformLocation | null>;
-      attrs: { loc: number; buf: WebGLBuffer; n: number; type: number }[];
+      attrs: Attr[];
     };
     function program(vs: string, fs: string, extra: string[]): Prog | null {
       const prog = gl!.createProgram()!;
@@ -443,17 +436,17 @@ export default function HeroBlock() {
       gl!.uniform3f(U.uSize, size[0] * unit, size[1] * unit, size[2] * unit);
       return { prog, U, attrs: [] };
     }
-    function attrib(pr: Prog, name: string, data: ArrayBufferView, n: number, type: number) {
+    function attrib(pr: Prog, name: string, data: ArrayBufferView, n: number, type: number, to: Attr[] = pr.attrs) {
       const buf = gl!.createBuffer()!;
       gl!.bindBuffer(gl!.ARRAY_BUFFER, buf);
       gl!.bufferData(gl!.ARRAY_BUFFER, data, gl!.STATIC_DRAW);
-      pr.attrs.push({ loc: gl!.getAttribLocation(pr.prog, name), buf, n, type });
+      to.push({ loc: gl!.getAttribLocation(pr.prog, name), buf, n, type });
     }
     // the two programs share the attribute slots, so each draw binds its own
-    function use(pr: Prog) {
+    function use(pr: Prog, attrs: Attr[] = pr.attrs) {
       gl!.useProgram(pr.prog);
       for (let i = 0; i < 8; i++) gl!.disableVertexAttribArray(i);
-      for (const a of pr.attrs) {
+      for (const a of attrs) {
         gl!.bindBuffer(gl!.ARRAY_BUFFER, a.buf);
         gl!.enableVertexAttribArray(a.loc);
         gl!.vertexAttribPointer(a.loc, a.n, a.type, true, 0, 0);
@@ -463,6 +456,8 @@ export default function HeroBlock() {
     const msh = program(MESH_VERT, MESH_FRAG, ["uCutK", "uTex", "uAtlas"]);
     if (!pts) { setFailed(true); return; }
     let meshOn = false, texOn = false;
+    const more: Attr[] = []; // a second, larger batch of points, on large screens
+    let moreOn = false;
     const tris = gl.createBuffer();
     let atlas: WebGLTexture | null = null;
 
@@ -511,12 +506,8 @@ export default function HeroBlock() {
         const buf = await r.arrayBuffer();
         if (dead) return;
         if (buf.byteLength !== 13 * meta.n) throw new Error("size");
-        xyz = new Uint16Array(buf, 0, 3 * meta.n);
-        fineOf = new Uint8Array(buf, 9 * meta.n, meta.n);
-        instOf = new Uint8Array(buf, 10 * meta.n, meta.n);
-        attrib(pts!, "aInst", instOf, 1, gl!.UNSIGNED_BYTE);
-        attrib(pts!, "aPos", xyz, 3, gl!.UNSIGNED_SHORT);
-        colours(buf).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
+        attrib(pts!, "aPos", new Uint16Array(buf, 0, 3 * meta.n), 3, gl!.UNSIGNED_SHORT);
+        colours(buf, meta.n).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
         loaded = true;
         if (!still) buildFrom = performance.now();
         setReady(true);
@@ -536,7 +527,6 @@ export default function HeroBlock() {
         attrib(msh, "aPos", new Uint16Array(buf, 0, 3 * nv), 3, gl!.UNSIGNED_SHORT);
         attrib(msh, "aUV", new Uint16Array(buf, 6 * nv, 2 * nv), 2, gl!.UNSIGNED_SHORT);
         meshColours(buf).forEach((c, i) => attrib(msh, "aM" + i, c, 4, gl!.UNSIGNED_BYTE));
-        attrib(msh, "aInst", new Uint8Array(buf, 10 * nv + 6 * nt + nv, nv), 1, gl!.UNSIGNED_BYTE);
         gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER, tris);
         gl!.bufferData(gl!.ELEMENT_ARRAY_BUFFER, new Uint16Array(buf, 10 * nv, 3 * nt), gl!.STATIC_DRAW);
         meshOn = true;
@@ -558,6 +548,21 @@ export default function HeroBlock() {
       } catch {
         /* points only */
       }
+      // last, and only where there is room to see it: the rest of the points
+      try {
+        const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+        if (dead || saving || !window.matchMedia("(min-width: 1024px)").matches) return;
+        const r = await fetch(heroBlock.more);
+        if (!r.ok) return;
+        const buf = await r.arrayBuffer(), n = meta.n_more;
+        if (dead || buf.byteLength !== 13 * n) return;
+        attrib(pts!, "aPos", new Uint16Array(buf, 0, 3 * n), 3, gl!.UNSIGNED_SHORT, more);
+        colours(buf, n).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE, more));
+        moreOn = true;
+        tick();
+      } catch {
+        /* the first batch only */
+      }
     }
 
     function resize() {
@@ -576,27 +581,6 @@ export default function HeroBlock() {
       gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.DEPTH_ATTACHMENT, gl!.TEXTURE_2D, depthTex, 0);
       fboOk = gl!.checkFramebufferStatus(gl!.FRAMEBUFFER) === gl!.FRAMEBUFFER_COMPLETE;
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
-    }
-
-    /** The point under (px, py), nearest the camera: its index, or -1. */
-    function pick(M: Mat, px: number, py: number, side: number, cutK: number) {
-      if (!xyz || !fineOf) return -1;
-      const w2 = W / dpr / 2, h2 = H / dpr / 2;
-      const kx = (size[0] * unit) / 65535, ky = (size[1] * unit) / 65535, kz = (size[2] * unit) / 65535;
-      const ox = min[0] * unit, oy = min[1] * unit, oz = min[2] * unit;
-      let best = -1, bw = 1e9;
-      for (let i = 0, n = meta.n_cloud; i < n; i++) {
-        const x = ox + xyz[3 * i] * kx, y = oy + xyz[3 * i + 1] * ky, z = oz + xyz[3 * i + 2] * kz;
-        const w = M[3] * x + M[7] * y + M[11] * z + M[15];
-        if (w >= bw || w <= 0) continue;
-        const dx = ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) * w2 - px;
-        if (dx > PICK_R || dx < -PICK_R) continue;
-        const dy = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) * h2 - py;
-        if (dx * dx + dy * dy > PICK_R * PICK_R) continue;
-        if (cutK > 0.5 && walls.has(fineOf[i]) && z > 0.9 * unit && y * side > unit) continue; // the wall cut away
-        best = i; bw = w;
-      }
-      return best;
     }
 
     /** A place given in metres, on the screen in CSS px; w <= 0 means behind the camera. */
@@ -674,7 +658,10 @@ export default function HeroBlock() {
     function draw(now: number, dt: number) {
       resize();
       if (!W || !H) return;
-      const aspect = W / H, fovO = 0.18; // a long lens: the near end of the street stays in frame
+      const aspect = W / H, tall = aspect < 1.4;
+      swingOff = tall ? 0.72 : 0; swingAmp = tall ? 0.2 : SWING;
+      if (!placed) { placed = true; if (tall) { az = side0 + swingOff; el = 0.66; phase = 0; } }
+      const fovO = 0.18; // a long lens: the near end of the street stays in frame
       // far enough that the block fits both ways at this angle: its length across the view when
       // seen from the side, its length up the view when seen from an end
       const sa = Math.abs(Math.sin(az)), ca = Math.abs(Math.cos(az)), tf = Math.tan(fovO / 2);
@@ -690,7 +677,7 @@ export default function HeroBlock() {
         driveT += dt / DRIVE_MS;
         if (driveT >= 1) { drive = false; setDriving(false); idleFrom = now; }
       }
-      driveK = Math.min(1, Math.max(0, driveK + ((drive ? 1 : -1) * dt) / 1300));
+      driveK = Math.min(1, Math.max(0, driveK + ((drive ? 1 : -1) * dt) / 1000));
       const kk = driveK * driveK * (3 - 2 * driveK);
       const camX = x0 + 2 + Math.min(1, driveT) * (x1 - x0 - 6);
       if (kk > 0) {
@@ -728,14 +715,6 @@ export default function HeroBlock() {
       const split = (m: number) => m > 0;
       const divAt = (split(cur) || split(next)) && kk === 0 ? div : 2;
       const showing = (xn: number) => (xn < sweep ? next : cur); // the tab's reading at a share of the street
-      // hovering lights up the object under the pointer
-      const hover = !!pointer && !dragging && !gripping;
-      const key = hover ? `${pointer!.x},${pointer!.y},${az.toFixed(4)},${el.toFixed(4)},${W},${driveK},${driveT},${yaw},${pitch}` : "";
-      if (key !== picked) {
-        picked = key;
-        const i = hover ? pick(M, pointer!.x, pointer!.y, side > 0 ? 1 : -1, cutK) : -1;
-        hoverInst = i >= 0 ? instOf![i] : 0;
-      }
       // the divider's handle, on the road under its plane, with the name of each side
       if (grip.current) {
         const xm = min[0] + div * size[0], c = centre(xm);
@@ -767,7 +746,6 @@ export default function HeroBlock() {
         gl!.uniformMatrix4fv(U.uMvp, false, M);
         gl!.uniform2f(U.uView, W / dpr, H / dpr);
         gl!.uniform1f(U.uDist, fogFrom);
-        gl!.uniform1f(U.uPick, hoverInst / 255);
         gl!.uniform3f(U.uCut, side > 0 ? 1 : -1, cutK, unit);
         gl!.uniform1f(U.uCur, cur);
         gl!.uniform1f(U.uNext, next < 0 ? cur : next);
@@ -795,6 +773,7 @@ export default function HeroBlock() {
       gl!.uniform1f(pts!.U.uMesh, meshOn ? 1 : 0);
       gl!.uniform1f(pts!.U.uTex, texOn ? 1 : 0);
       gl!.drawArrays(gl!.POINTS, 0, meta.n);
+      if (moreOn) { use(pts!, more); gl!.drawArrays(gl!.POINTS, 0, meta.n_more); }
       if (cur === ACCESS || next === ACCESS) vehicles(now, dt, M, sweep, divAt, kk > 0.5, camX);
       if (divAt <= 1) plane(M, divAt);
       if (!toTex) return;
@@ -823,7 +802,7 @@ export default function HeroBlock() {
       // a slow swing either side of the side view, where the street fills the frame
       if (moving) {
         phase += (dt * 2 * Math.PI) / SWING_MS;
-        az += (side0 + SWING * Math.sin(phase) - az) * Math.min(1, dt / 700);
+        az += (side0 + swingOff + swingAmp * Math.sin(phase) - az) * Math.min(1, dt / 700);
       }
       if (auto && !still && !drive && next < 0 && buildFrom < 0 && !pointer && !dragging && !gripping && now - holdFrom > (cur === ACCESS ? 1.6 : 1) * HOLD_MS) show((cur + 1) % N_READ);
       draw(now, dt);
@@ -884,7 +863,7 @@ export default function HeroBlock() {
       dragging = false; idleFrom = performance.now();
       // carry on swinging about whichever side of the street now faces the camera
       side0 = Math.round((az - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2;
-      phase = Math.asin(Math.max(-1, Math.min(1, (az - side0) / SWING)));
+      phase = Math.asin(Math.max(-1, Math.min(1, (az - side0 - swingOff) / swingAmp)));
       cv.style.cursor = "grab";
       tick();
     };
@@ -962,7 +941,7 @@ export default function HeroBlock() {
           alt={failed ? heroBlock.label : ""}
           width={heroBlock.width}
           height={heroBlock.height}
-          className={`block aspect-[16/10] h-auto w-full object-cover sm:aspect-[1696/742] ${ready && !failed ? "invisible" : ""}`}
+          className={`block aspect-square h-auto w-full object-cover sm:aspect-[1696/742] ${ready && !failed ? "invisible" : ""}`}
         />
         {!failed && (
           <canvas

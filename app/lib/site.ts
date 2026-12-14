@@ -48,6 +48,7 @@ export const profile = {
 // `python3 scripts/hero/bake_block.py`; change the text only together with a rebake.
 export const heroBlock = {
   data: "/hero/block.bin",
+  more: "/hero/more.bin",
   mesh: "/hero/mesh.bin",
   atlas: "/hero/street.webp",
   poster: "/hero/block_poster.webp",
@@ -61,7 +62,7 @@ export const heroBlock = {
     {
       name: "Scan",
       stat: ["6.7 M", "points on 78 m of street"],
-      note: "What a handheld laser scanner recorded on a walk down this street in March 2023. These 78 m hold 6.7 million points; 240 thousand are drawn here, each shaded by the strength of its return.",
+      note: "What a handheld laser scanner recorded on a walk down this street in March 2023. These 78 m hold 6.7 million points; 240 thousand are drawn here, or 710 thousand on a large screen, each shaded by the strength of its return.",
     },
     {
       name: "Street view",

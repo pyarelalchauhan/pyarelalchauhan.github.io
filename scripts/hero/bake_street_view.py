@@ -8,7 +8,7 @@ Inputs:
     scenes.json (QoL Interface)      camera position, forward and up of every calibrated 90-degree photo
     B3S*_Image/<id>_fused.png        the photos, 1024 x 1024 (Accessibility_VLM)
 
-People are never used as a colour source. A pixel is dropped if a scanned point labelled as a person
+People are never used as a colour source, and printed faces (faces.py) are flattened to one colour. A pixel is dropped if a scanned point labelled as a person
 (or as moving) projects near it, or if an image segmentation model (DeepLabV3, torchvision) marks it
 as a person; both masks are widened. What the photos do not cover takes the scanner's own point colour,
 and what that does not cover either stays empty.
@@ -35,6 +35,8 @@ import torchvision
 from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
+
+from faces import in_face
 
 ROOT = Path("/DATA/pyare/Accessibility")
 H5 = "data/Bhopal/bhopal_scene_v10_train_1234_val_56_test_78.h5"
@@ -248,9 +250,14 @@ scan[np.where(~photo)[0][hit]] = True
 col[np.where(~photo)[0][hit]] = rgbs[src][j[hit]]
 print(f"the scanner's colour fills another {scan.mean():.1%}; {1 - photo.mean() - scan.mean():.1%} stay empty")
 
+done = photo | scan
+face = in_face(T_xyz) & done                             # a printed face: one flat colour
+if face.any():
+    col[face] = col[face].mean(0)
+print(f"{face.sum():,} texels on printed faces flattened")
+
 atlas = np.zeros((Hh * W, 3), np.float32)
 has = np.zeros(Hh * W, bool)
-done = photo | scan
 atlas[T_pix[done]] = np.maximum(col[done], 10)           # pure black means empty
 has[T_pix[done]] = True
 atlas, has = atlas.reshape(Hh, W, 3), has.reshape(Hh, W)

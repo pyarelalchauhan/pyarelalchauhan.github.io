@@ -1,4 +1,4 @@
-"""Bake the home-page block (public/hero/block.bin + block.json): about 80 m of one Azad Market
+"""Bake the home-page block (public/hero/block.bin + more.bin + block.json): about 80 m of one Azad Market
 street from BhopalMLS, thinned for the browser, with the accessibility pipeline's own outputs for
 the same street.
 
@@ -35,6 +35,8 @@ import open3d as o3d
 import numpy as np
 from scipy.spatial import cKDTree
 
+from faces import in_face
+
 SRC = Path("/DATA/pyare/Accessibility/docs/paper/accessibility/social-media/_work/clouds/bhopal")
 ROOT = Path("/DATA/pyare/Accessibility")
 H5 = "data/Bhopal/bhopal_scene_v10_train_1234_val_56_test_78.h5"
@@ -55,6 +57,7 @@ ap.add_argument("--max-station", type=int, default=20000)  # stations below this
 ap.add_argument("--half", type=float, default=9.0)       # keep points this far either side of the centerline
 ap.add_argument("--top", type=float, default=12.0)       # and this far above the road
 ap.add_argument("--target", type=int, default=240000)    # cloud points to keep
+ap.add_argument("--more", type=int, default=400000)      # a second batch of points, for large screens
 ap.add_argument("--triangles", type=int, default=80000)   # mesh size
 ap.add_argument("--out", default=str(SITE / "public/hero"))
 a = ap.parse_args()
@@ -127,6 +130,10 @@ with h5py.File(ROOT / H5, "r") as f:
                       f["scenes/rgb"][j, :n][ok][kp]))
 P, near, fine, inten, gid, nrm, rgb = (np.concatenate([p[i] for p in parts]) for i in range(7))
 has_rgb = rgb.any(1) & ~np.isin(fine, PEOPLE)   # the camera saw only part of the scan; people get no colour
+face = in_face(P) & has_rgb                     # a printed face: one flat colour
+if face.any():
+    rgb[face] = rgb[face].mean(0).astype(rgb.dtype)
+print(f"{face.sum():,} points on printed faces flattened")
 print(f"camera colour on {has_rgb.mean():.1%} of the points")
 # a fixed light from one side and above; the normals' sign is not reliable, so both faces are lit
 nl = np.nan_to_num(nrm.astype(np.float32))
@@ -189,6 +196,18 @@ for _ in range(18):                          # bisect the voxel size to the poin
     s = thin(mid)
     lo, hi = (mid, hi) if len(s) > a.target else (lo, mid)
 print(f"voxel {mid * 100:.1f} cm -> {len(s):,} points")
+# a second batch for large screens: a finer thinning, without the points of the first
+lo2, hi2 = 0.015, mid
+for _ in range(14):
+    mid2 = (lo2 + hi2) / 2
+    s2 = thin(mid2)
+    lo2, hi2 = (mid2, hi2) if len(s2) > a.target + a.more else (lo2, mid2)
+s2 = np.setdiff1d(s2, s)
+r2 = rgb[s2].astype(np.uint16)
+more = [P[s2],
+        np.where(has_rgb[s2], np.maximum(((r2[:, 0] >> 3) << 11) | ((r2[:, 1] >> 2) << 5) | (r2[:, 2] >> 3), 1), 0),
+        inten[s2], fine[s2], b_inst_full[s2], np.where(parent[s2] == 3, 1 + st_a[near[s2]], 0), shade[s2]]
+print(f"voxel {mid2 * 100:.1f} cm -> {len(s2):,} more points")
 P, near, parent, fine, inten, inst, shade = P[s], near[s], parent[s], fine[s], inten[s], inst[s], shade[s]
 rgb, has_rgb = rgb[s].astype(np.uint16), has_rgb[s]
 rgb565 = np.where(has_rgb, np.maximum(((rgb[:, 0] >> 3) << 11) | ((rgb[:, 1] >> 2) << 5) | (rgb[:, 2] >> 3), 1), 0)
@@ -254,6 +273,12 @@ with open(out / "block.bin", "wb") as f:
     f.write(np.concatenate([b_acc, Xa]).tobytes())
     f.write(np.concatenate([shade, np.zeros(len(X), np.uint8)]).tobytes())
 
+with open(out / "more.bin", "wb") as f:      # the second batch, laid out as block.bin
+    f.write(np.round(np.clip((more[0] - mn) / size, 0, 1) * 65535).astype("<u2").tobytes())
+    f.write(more[1].astype("<u2").tobytes())
+    for arr in more[2:]:
+        f.write(arr.astype(np.uint8).tobytes())
+
 # the mesh goes to bake_street_view.py, which gives it its photo texture and writes mesh.bin
 WORK.mkdir(exist_ok=True)
 np.savez(WORK / "mesh.npz", V=MV, F=MF, N=np.asarray(mesh.vertex_normals).astype(np.float32), fine=m_fine, inst=m_inst,
@@ -264,7 +289,7 @@ A_NAMES = ["none", "ambulance", "fire truck", "aerial appliance", "uncertain"]
 share = np.bincount(st_a, minlength=5) / len(st_a)
 jw, jc = int(np.nanargmin(st_w)), int(np.nanargmin(st_clr))
 meta = dict(
-    n=n, n_cloud=n_cloud, min=[round(float(v), 3) for v in mn], size=[round(float(v), 3) for v in size],
+    n=n, n_cloud=n_cloud, n_more=int(len(s2)), min=[round(float(v), 3) for v in mn], size=[round(float(v), 3) for v in size],
     length_m=round(float(stL[-1, 0] - stL[0, 0]), 1),
     mesh=dict(nv=int(len(MV)), nt=int(len(MF))), surface_fine=[i for i in range(68) if pid[i] in SURFACE12],
     fine_rgb=fine_rgb,
