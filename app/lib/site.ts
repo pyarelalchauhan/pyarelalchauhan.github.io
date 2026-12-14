@@ -49,6 +49,7 @@ export const profile = {
 export const heroBlock = {
   data: "/hero/block.bin",
   mesh: "/hero/mesh.bin",
+  atlas: "/hero/street.webp",
   poster: "/hero/block_poster.webp",
   width: 1696,
   height: 742,
@@ -63,7 +64,7 @@ export const heroBlock = {
     },
     {
       name: "Street view",
-      note: "The same points in the colours of the camera images taken during the survey. The camera reached about 40% of the scanned points; where it did not, the scan is left dark.",
+      note: "58 survey photographs projected onto a surface built from the scan. They cover 40% of it; the scanner's own colour fills another 45%, and the rest stays dark. People are left out.",
     },
     {
       name: "Classes",

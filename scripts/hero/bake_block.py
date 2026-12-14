@@ -18,16 +18,16 @@ block.bin, little endian, N records back to back as separate arrays:
     uint8  acc[N]    0 = none; 1-5 = access class A0-A3, AU
     uint8  shade[N]  |normal . light|, for shading
 
-mesh.bin: the ground, road and buildings as a surface (Poisson reconstruction, open3d), same frame:
-    uint16 xyz[3V]   as above
-    uint16 tri[3T]   vertex indices
-    uint8  fine[V], inst[V], acc[V], shade[V]   as above, from the nearest scanned point; shade from the mesh normal
+The ground, road and buildings are also meshed (Poisson reconstruction, open3d) and handed to
+bake_street_view.py, which this script runs at the end; that one writes mesh.bin and street.webp.
 
     python3 scripts/hero/bake_block.py            # needs numpy, scipy, h5py, open3d; about 4 min
 """
 import argparse
 import csv
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import h5py
@@ -42,6 +42,7 @@ MAP68 = "data/Bhopal/class_mapping/Bhopal_class_mapping_V13_TRAINING_v10h5.csv"
 PALETTE = "docs/paper/bhopal-mls/project-page/shared/assets/bhopal_project_data.json"
 MOVING = [29, 30, 31, 62, 63, 64, 65, 66, 67]     # classes dropped as moving, as in the clips
 SITE = Path(__file__).resolve().parents[2]
+WORK = Path(__file__).resolve().parent / "_work"   # intermediate files, not in git
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--src", default=str(SRC))
@@ -102,6 +103,8 @@ for row in csv.DictReader(open(ROOT / MAP68)):
     names[int(row["training_class_code"])], pid[int(row["training_class_code"])] = row["class_name"], int(row["XX"]) - 1
 pal = {e["id"]: e["color"] for e in json.load(open(ROOT / PALETTE))["palettes"]["68c"]}
 fine_rgb = [pal[i] for i in range(68)]
+PEOPLE = [i for i in range(68) if any(w in names[i] for w in ("Human", "Male", "Female", "Child", "Rider"))]
+print("people classes:", [names[i] for i in PEOPLE])
 origin = acc["origin"]
 parts = []
 with h5py.File(ROOT / H5, "r") as f:
@@ -123,7 +126,7 @@ with h5py.File(ROOT / H5, "r") as f:
                       f["scenes/global_ids"][j, :n][ok][kp], f["scenes/normals"][j, :n][ok][kp],
                       f["scenes/rgb"][j, :n][ok][kp]))
 P, near, fine, inten, gid, nrm, rgb = (np.concatenate([p[i] for p in parts]) for i in range(7))
-has_rgb = rgb.any(1)                         # the camera saw only part of the scan
+has_rgb = rgb.any(1) & ~np.isin(fine, PEOPLE)   # the camera saw only part of the scan; people get no colour
 print(f"camera colour on {has_rgb.mean():.1%} of the points")
 # a fixed light from one side and above; the normals' sign is not reliable, so both faces are lit
 nl = np.nan_to_num(nrm.astype(np.float32))
@@ -253,11 +256,11 @@ with open(out / "block.bin", "wb") as f:
     f.write(np.concatenate([b_acc, Xa]).tobytes())
     f.write(np.concatenate([shade, np.zeros(len(X), np.uint8)]).tobytes())
 
-with open(out / "mesh.bin", "wb") as f:
-    f.write(np.round((MV - mn) / size * 65535).astype("<u2").tobytes())
-    f.write(MF.astype("<u2").tobytes())
-    for arr in (m_fine, m_inst, m_acc, m_shade):
-        f.write(arr.astype(np.uint8).tobytes())
+# the mesh goes to bake_street_view.py, which gives it its photo texture and writes mesh.bin
+WORK.mkdir(exist_ok=True)
+np.savez(WORK / "mesh.npz", V=MV, F=MF, N=np.asarray(mesh.vertex_normals).astype(np.float32), fine=m_fine, inst=m_inst,
+         acc=m_acc, shade=m_shade, mn=mn, size=size, origin=origin, ctr=ctr, R=R, z0=z0, st=stL,
+         window=[a.x0, a.x1, a.y0, a.y1], path=a.path, half=a.half, top=a.top)
 
 A_NAMES = ["none", "ambulance", "fire truck", "aerial appliance", "uncertain"]
 share = np.bincount(st_a, minlength=5) / len(st_a)
@@ -283,4 +286,5 @@ meta = dict(
 (out / "block.json").write_text(json.dumps(meta, separators=(",", ":")))
 print(json.dumps({k_: v for k_, v in meta.items() if k_ != "fine_rgb"}, indent=1))
 print("fine classes:", [names[i] for i in np.unique(fine)])
-print(f"block.bin {(out / 'block.bin').stat().st_size / 1e6:.2f} MB, mesh.bin {(out / 'mesh.bin').stat().st_size / 1e6:.2f} MB")
+print(f"block.bin {(out / 'block.bin').stat().st_size / 1e6:.2f} MB")
+subprocess.run([sys.executable, str(Path(__file__).with_name("bake_street_view.py")), "--out", str(out)], check=True)

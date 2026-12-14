@@ -64,6 +64,7 @@ attribute vec3 aPos;
 attribute vec4 aC0, aC1, aC2, aC3, aC4;
 uniform float uPx;       // point size at distance 1, device px
 uniform float uMesh;     // 1 when the mesh is drawn
+uniform float uTex;      // 1 when it has its photo texture
 varying vec3 vCol;
 ${COMMON}
 void main() {
@@ -74,7 +75,7 @@ void main() {
   vec4 c = m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : (m < 3.5 ? aC3 : aC4)));
   vCol = fogged(c.rgb, glow, p);
   float a = aC0.a;
-  bool meshed = uMesh > 0.5 && m > 1.5 && ((a > 0.85 && a < 0.95) || (a > 0.5 && a < 0.7));
+  bool meshed = uMesh > 0.5 && (m > 1.5 || (uTex > 0.5 && m > 0.5)) && ((a > 0.85 && a < 0.95) || (a > 0.5 && a < 0.7));
   // the near wall dissolves point by point, so the street stays in view
   bool cut = a > 0.5 && a < 0.8 && nearWall(w)
     && fract(sin(dot(aPos, vec3(12.9898, 78.233, 37.719))) * 43758.5453) < uCut.y;
@@ -91,12 +92,16 @@ void main() {
   gl_FragColor = vec4(vCol, 1.0);
 }`;
 
-// Mesh: ground, road and buildings as surfaces, in Classes, Instances and Access.
+// Mesh: ground, road and buildings as surfaces, in Classes, Instances and Access, and in Street
+// view once the photo texture is there. A black texel means no photo or scan colour reached it.
 const MESH_VERT = `
 attribute vec3 aPos;
+attribute vec2 aUV;
 attribute vec4 aM0, aM1, aM2;
+uniform float uTex;      // 1 when the photo texture is loaded
 varying vec3 vCol;
-varying float vShow, vWall;
+varying vec2 vUV;
+varying float vShow, vWall, vPhoto, vFog;
 ${COMMON}
 void main() {
   vec3 w = uMin + aPos * uSize;
@@ -105,7 +110,10 @@ void main() {
   float m = reading(aPos, p, glow);
   vec4 c = m < 2.5 ? aM0 : (m < 3.5 ? aM1 : aM2);
   vCol = fogged(c.rgb, glow, p);
-  vShow = m > 1.5 ? 1.0 : 0.0;
+  vUV = aUV;
+  vPhoto = m > 0.5 && m < 1.5 ? 1.0 : 0.0;
+  vFog = clamp((p.w - uDist + 0.2) / 0.9, 0.0, 1.0) * 0.55;
+  vShow = m > 1.5 || (uTex > 0.5 && m > 0.5) ? 1.0 : 0.0;
   vWall = c.a < 0.8 && nearWall(w) ? 1.0 : 0.0;
   gl_Position = p;
 }`;
@@ -113,13 +121,20 @@ void main() {
 const MESH_FRAG = `
 precision mediump float;
 uniform float uCutK;
+uniform sampler2D uAtlas;
 varying vec3 vCol;
-varying float vShow, vWall;
+varying vec2 vUV;
+varying float vShow, vWall, vPhoto, vFog;
 void main() {
   if (vShow < 0.5) discard;
   // the near wall dissolves pixel by pixel
   if (vWall > 0.5 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < uCutK) discard;
-  gl_FragColor = vec4(vCol, 1.0);
+  vec3 c = vCol;
+  if (vPhoto > 0.5) {
+    vec3 t = texture2D(uAtlas, vUV).rgb;
+    c = mix(t.r + t.g + t.b < 0.06 ? vec3(0.07, 0.075, 0.085) : t, ${BG_GLSL}, vFog);
+  }
+  gl_FragColor = vec4(c, 1.0);
 }`;
 
 const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uLens", "uOther", "uSectors", "uCut"];
@@ -206,7 +221,7 @@ function colours(buf: ArrayBuffer) {
 
 /** The mesh's colours in Classes, Instances and Access, RGBA; alpha 160 marks a building. */
 function meshColours(buf: ArrayBuffer) {
-  const { nv, nt } = meta.mesh, o = 6 * nv + 6 * nt;
+  const { nv, nt } = meta.mesh, o = 10 * nv + 6 * nt;
   const fine = new Uint8Array(buf, o, nv), inst = new Uint8Array(buf, o + nv, nv);
   const acc = new Uint8Array(buf, o + 2 * nv, nv), shade = new Uint8Array(buf, o + 3 * nv, nv);
   const out = [0, 1, 2].map(() => new Uint8Array(4 * nv));
@@ -312,10 +327,10 @@ export default function HeroBlock() {
         gl!.vertexAttribPointer(a.loc, a.n, a.type, true, 0, 0);
       }
     }
-    const pts = program(VERT, FRAG, ["uPx", "uMesh"]);
-    const msh = program(MESH_VERT, MESH_FRAG, ["uCutK"]);
+    const pts = program(VERT, FRAG, ["uPx", "uMesh", "uTex"]);
+    const msh = program(MESH_VERT, MESH_FRAG, ["uCutK", "uTex", "uAtlas"]);
     if (!pts) { setFailed(true); return; }
-    let meshOn = false;
+    let meshOn = false, texOn = false;
     const tris = gl.createBuffer();
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(BG[0], BG[1], BG[2], 1);
@@ -346,13 +361,27 @@ export default function HeroBlock() {
         if (!r.ok) return;
         const buf = await r.arrayBuffer();
         const { nv, nt } = meta.mesh;
-        if (dead || buf.byteLength !== 10 * nv + 6 * nt) return;
+        if (dead || buf.byteLength !== 14 * nv + 6 * nt) return;
         attrib(msh, "aPos", new Uint16Array(buf, 0, 3 * nv), 3, gl!.UNSIGNED_SHORT);
+        attrib(msh, "aUV", new Uint16Array(buf, 6 * nv, 2 * nv), 2, gl!.UNSIGNED_SHORT);
         meshColours(buf).forEach((c, i) => attrib(msh, "aM" + i, c, 4, gl!.UNSIGNED_BYTE));
         gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER, tris);
-        gl!.bufferData(gl!.ELEMENT_ARRAY_BUFFER, new Uint16Array(buf, 6 * nv, 3 * nt), gl!.STATIC_DRAW);
+        gl!.bufferData(gl!.ELEMENT_ARRAY_BUFFER, new Uint16Array(buf, 10 * nv, 3 * nt), gl!.STATIC_DRAW);
         meshOn = true;
         tick();
+        // and last the photographs projected onto it, for Street view
+        const img = new Image();
+        img.onload = () => {
+          if (dead || Math.max(img.width, img.height) > gl!.getParameter(gl!.MAX_TEXTURE_SIZE)) return;
+          gl!.bindTexture(gl!.TEXTURE_2D, gl!.createTexture());
+          gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGB, gl!.RGB, gl!.UNSIGNED_BYTE, img);
+          gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR);
+          gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE);
+          gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE);
+          texOn = true;
+          tick();
+        };
+        img.src = heroBlock.atlas;
       } catch {
         /* points only */
       }
@@ -407,16 +436,19 @@ export default function HeroBlock() {
         gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? LENS_R : 0);
       };
       gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
-      // the mesh is in no reading before Classes; the lens always holds one that has it
-      if (meshOn && msh && (on || cur > 1 || next > 1)) {
+      // the mesh is not in Scan; the lens always holds a reading that has it
+      if (meshOn && msh && (on || cur > (texOn ? 0 : 1) || next > (texOn ? 0 : 1))) {
         shared(msh);
         gl!.uniform1f(msh.U.uCutK, cutK);
+        gl!.uniform1f(msh.U.uTex, texOn ? 1 : 0);
+        gl!.uniform1i(msh.U.uAtlas, 0);
         gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER, tris);
         gl!.drawElements(gl!.TRIANGLES, 3 * meta.mesh.nt, gl!.UNSIGNED_SHORT, 0);
       }
       shared(pts!);
       gl!.uniform1f(pts!.U.uPx, (H * 0.0011) / Math.tan(fovY / 2));
       gl!.uniform1f(pts!.U.uMesh, meshOn ? 1 : 0);
+      gl!.uniform1f(pts!.U.uTex, texOn ? 1 : 0);
       gl!.drawArrays(gl!.POINTS, 0, meta.n);
     }
 
