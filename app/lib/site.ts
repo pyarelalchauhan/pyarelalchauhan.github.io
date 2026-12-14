@@ -51,6 +51,7 @@ export const heroBlock = {
   more: "/hero/more.bin",
   mesh: "/hero/mesh.bin",
   atlas: "/hero/street.webp",
+  atlasHi: "/hero/street_hi.webp",
   poster: "/hero/block_poster.webp",
   width: 1696,
   height: 742,

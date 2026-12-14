@@ -1,5 +1,6 @@
 """Second step of the home-page block: project the survey's photographs onto the mesh
-(public/hero/street.webp) and write the mesh with its texture coordinates (public/hero/mesh.bin).
+(public/hero/street.webp, and with --scale 2 the two walls alone at twice the resolution,
+street_hi.webp) and write the mesh with its texture coordinates (public/hero/mesh.bin).
 bake_block.py runs this at the end; it can also be run alone after it.
 
 Inputs:
@@ -50,6 +51,7 @@ ap.add_argument("--out", default=str(SITE / "public/hero"))
 ap.add_argument("--scenes", default="/NFSDISK1/pyare/QoL/Interface/app/web/street3d/data/scenes.json")
 ap.add_argument("--images", default="/SSDDISK/pyare/Accessibility_VLM/LiDAR_Image_IS/Arjun_Image_LiDAR_Scene/Bhopal_3")
 ap.add_argument("--width", type=int, default=2048)      # atlas width, px (about 4 cm a texel)
+ap.add_argument("--scale", type=int, default=1)        # 2: only the two walls, at twice the resolution, to street_hi.webp
 ap.add_argument("--tol", type=float, default=0.3)       # a texel is seen if it is this close to the nearest scanned point on its ray, m
 a = ap.parse_args()
 out = Path(a.out)
@@ -90,17 +92,17 @@ V2 = V[vi]
 print(f"{len(V2):,} vertices after the seams ({len(V):,} before)")
 assert len(V2) < 65536, "too many vertices for 16-bit indices"
 
-W = a.width
-s = (W - 2) / size[0]                                   # px per metre
+K = a.scale                                             # the same layout, K times as fine
+s = (a.width - 2) / size[0]                             # px per metre, before K
 hw, hg = int(np.ceil(size[2] * s)) + 2, int(np.ceil(size[1] * s)) + 2
-Hh = 2 * hw + hg
+W, Hh = a.width * K, (2 * hw + hg) * K
 row0 = np.array([0, hw, 2 * hw])
 
 
 def to_px(p, c):
     u = 1 + (p[:, 0] - mn[0]) * s
     v = np.where(c == 2, 1 + (p[:, 1] - mn[1]) * s, 1 + (mn[2] + size[2] - p[:, 2]) * s) + row0[c]
-    return u, v
+    return u * K, v * K
 
 
 uv = np.stack(to_px(V2, vc), 1)
@@ -108,7 +110,9 @@ uv = np.stack(to_px(V2, vc), 1)
 # ---- each texel's point on the mesh: dense samples of the triangles, one kept per texel ----
 t2 = uv[F2]
 area = 0.5 * np.abs(np.cross(t2[:, 1] - t2[:, 0], t2[:, 2] - t2[:, 0]))
-rep = np.repeat(np.arange(len(F2)), np.ceil(area * 4).astype(int) + 3)
+if K > 1:
+    area[chart == 2] = -1                                # the fine texture is of the walls only
+rep = np.repeat(np.arange(len(F2)), np.where(area < 0, 0, np.ceil(area * 4).astype(int) + 3))
 rng = np.random.default_rng(0)
 b1, b2 = rng.random(len(rep)), rng.random(len(rep))
 flip = b1 + b2 > 1
@@ -150,7 +154,7 @@ print(f"{len(pts):,} scanned points, {isp.sum():,} on people or moving objects")
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 seg = torchvision.models.segmentation.deeplabv3_resnet50(weights="DEFAULT").eval().to(dev)
 norm = torchvision.transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
-D = 512                                                  # depth, mask and colour are all taken at this size
+D = 512 * K                                              # depth, mask and colour are all taken at this size
 views = []                                               # per photo: the texels it sees, their colour, their score
 used = 0
 for sc in json.load(open(a.scenes))["scenes"]:
@@ -181,20 +185,20 @@ for sc in json.load(open(a.scenes))["scenes"]:
         iu, iv, zz, pp = u[ok].astype(int), v[ok].astype(int), z[ok], isp[ok]
         o = np.argsort(-zz)
         depth = np.full((D, D), np.inf)
-        for dv in (0, 1):
-            for du in (0, 1):
+        for dv in range(2 * K):
+            for du in range(2 * K):
                 depth[np.minimum(iv[o] + dv, D - 1), np.minimum(iu[o] + du, D - 1)] = zz[o]
-        depth = ndimage.minimum_filter(depth, 3)
+        depth = ndimage.minimum_filter(depth, 2 * K + 1)
         people = np.zeros((D, D), bool)
         people[iv[pp], iu[pp]] = True
-        people = ndimage.binary_dilation(people, iterations=7)
+        people = ndimage.binary_dilation(people, iterations=7 * K)
         # and where the image itself shows a person
         img = Image.open(path).convert("RGB")
         with torch.no_grad():
             x = norm(torchvision.transforms.functional.to_tensor(img)).unsqueeze(0).to(dev)
             m = (seg(x)["out"][0].argmax(0) == 15).cpu().numpy()
         m = np.array(Image.fromarray(m).resize((D, D), Image.NEAREST))
-        people |= ndimage.binary_dilation(m, iterations=9)
+        people |= ndimage.binary_dilation(m, iterations=9 * K)
         im = np.asarray(img.resize((D, D), Image.LANCZOS), np.float32)
 
         u, v, z, ok = project(T_xyz)
@@ -264,8 +268,16 @@ atlas, has = atlas.reshape(Hh, W, 3), has.reshape(Hh, W)
 # spread the colour five texels (20 cm) outward: it closes the small holes, and the edges of the
 # charts do not sample black
 idx = ndimage.distance_transform_edt(~has, return_distances=True, return_indices=True)
-near = idx[0] <= 5
+near = idx[0] <= 5 * K
 atlas[near & ~has] = atlas[idx[1][0], idx[1][1]][near & ~has]
+meta = json.loads((out / "block.json").read_text())
+if K > 1:                                                # the walls alone, for the drive: nothing else changes
+    Image.fromarray(atlas[:2 * hw * K].astype(np.uint8)).save(out / "street_hi.webp", quality=80, method=6)
+    meta["mesh"]["hi"] = [W, 2 * hw * K]
+    meta["mesh"]["wall_v"] = round(2 * hw * K / Hh, 6)   # the walls' share of the atlas, from its top
+    (out / "block.json").write_text(json.dumps(meta, separators=(",", ":")))
+    print(f"street_hi.webp {W} x {2 * hw * K}, {(out / 'street_hi.webp').stat().st_size / 1e6:.2f} MB")
+    raise SystemExit
 Image.fromarray(atlas.astype(np.uint8)).save(out / "street.webp", quality=84, method=6)
 
 with open(out / "mesh.bin", "wb") as f:
@@ -275,8 +287,8 @@ with open(out / "mesh.bin", "wb") as f:
     for arr in ("fine", "inst", "acc", "shade"):
         f.write(M[arr][vi].astype(np.uint8).tobytes())
 
-meta = json.loads((out / "block.json").read_text())
-meta["mesh"] = dict(nv=int(len(V2)), nt=int(len(F2)), atlas=[W, Hh], photos=used,
+keep = {k_: meta["mesh"][k_] for k_ in ("hi", "wall_v") if k_ in meta.get("mesh", {})}   # from a --scale 2 run
+meta["mesh"] = dict(keep, nv=int(len(V2)), nt=int(len(F2)), atlas=[W, Hh], photos=used,
                     photo_share=round(float(photo.mean()), 3), scan_share=round(float(scan.mean()), 3))
 (out / "block.json").write_text(json.dumps(meta, separators=(",", ":")))
 print(f"mesh.bin {(out / 'mesh.bin').stat().st_size / 1e6:.2f} MB, street.webp {(out / 'street.webp').stat().st_size / 1e6:.2f} MB")

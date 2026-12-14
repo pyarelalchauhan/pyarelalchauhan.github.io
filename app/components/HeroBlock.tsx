@@ -149,7 +149,8 @@ void main() {
 const MESH_FRAG = `
 precision mediump float;
 uniform float uCutK;
-uniform sampler2D uAtlas;
+uniform sampler2D uAtlas, uHi;
+uniform float uWallV;     // the walls' share of the atlas when their finer texture is in use, else 0
 varying vec3 vCol;
 varying vec2 vUV;
 varying float vShow, vWall, vPhoto, vFog;
@@ -159,7 +160,7 @@ void main() {
   if (vWall > 0.5 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < uCutK) discard;
   vec3 c = vCol;
   if (vPhoto > 0.5) {
-    vec3 t = texture2D(uAtlas, vUV).rgb;
+    vec3 t = uWallV > 0.0 && vUV.y < uWallV ? texture2D(uHi, vec2(vUV.x, vUV.y / uWallV)).rgb : texture2D(uAtlas, vUV).rgb;
     c = mix(t.r + t.g + t.b < 0.06 ? vec3(0.07, 0.075, 0.085) : t, ${BG_GLSL}, vFog);
   }
   gl_FragColor = vec4(c, 1.0);
@@ -471,13 +472,13 @@ export default function HeroBlock() {
       }
     }
     const pts = program(VERT, FRAG, ["uPx", "uMesh", "uTex", "uMaxPx"]);
-    const msh = program(MESH_VERT, MESH_FRAG, ["uCutK", "uTex", "uAtlas"]);
+    const msh = program(MESH_VERT, MESH_FRAG, ["uCutK", "uTex", "uAtlas", "uHi", "uWallV"]);
     if (!pts) { setFailed(true); return; }
     let meshOn = false, texOn = false;
     const more: Attr[] = []; // a second, larger batch of points, on large screens
     let moreOn = false;
     const tris = gl.createBuffer();
-    let atlas: WebGLTexture | null = null;
+    let atlas: WebGLTexture | null = null, hi: WebGLTexture | null = null, hiAsked = false;
 
     // the vehicles: a unit box, and the street's centerline to drive it along
     const veh = program(BOX_VERT, BOX_FRAG, ["uC", "uDim", "uAxis", "uColor", "uDimM", "uDpr", "uFace", "uPlain", "uSolid"]);
@@ -799,6 +800,8 @@ export default function HeroBlock() {
         gl!.uniform1f(msh.U.uCutK, cutK);
         gl!.uniform1f(msh.U.uTex, texOn ? 1 : 0);
         gl!.uniform1i(msh.U.uAtlas, 0);
+        gl!.uniform1i(msh.U.uHi, 2);
+        gl!.uniform1f(msh.U.uWallV, hi && kk > 0.3 ? meta.mesh.wall_v : 0); // only close up: it has no smaller copies for far away
         gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER, tris);
         gl!.drawElements(gl!.TRIANGLES, 3 * meta.mesh.nt, gl!.UNSIGNED_SHORT, 0);
       }
@@ -855,12 +858,34 @@ export default function HeroBlock() {
       if (still) { cur = m; next = -1; } else { next = m; sweepFrom = now; }
       setMode(m);
     }
+    /** The walls' finer texture, fetched the first time the drive is used. */
+    function loadHi() {
+      if (hiAsked || !texOn || Math.max(...meta.mesh.hi) > gl!.getParameter(gl!.MAX_TEXTURE_SIZE)) return;
+      hiAsked = true;
+      const img = new Image();
+      img.onload = () => {
+        if (dead) return;
+        const t = gl!.createTexture();
+        gl!.activeTexture(gl!.TEXTURE2);
+        gl!.bindTexture(gl!.TEXTURE_2D, t);
+        gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGB, gl!.RGB, gl!.UNSIGNED_BYTE, img);
+        gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR);
+        gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE);
+        gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE);
+        gl!.activeTexture(gl!.TEXTURE0);
+        hi = t;
+        tick();
+      };
+      img.src = heroBlock.atlasHi;
+    }
+
     function toggleDrive() {
       drive = !drive;
       auto = false;
       if (drive) {
         if (driveK === 0) driveT = 0;
         yaw = 0; pitch = 0.05; buildFrom = -1;
+        loadHi();
       } else idleFrom = performance.now();
       setDriving(drive);
       tick();
