@@ -48,6 +48,7 @@ export const profile = {
 // `python3 scripts/hero/bake_block.py`; change the text only together with a rebake.
 export const heroBlock = {
   data: "/hero/block.bin",
+  mesh: "/hero/mesh.bin",
   poster: "/hero/block_poster.webp",
   width: 1696,
   height: 742,

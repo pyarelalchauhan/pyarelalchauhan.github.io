@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import meta from "../../public/hero/block.json";
 import { heroBlock } from "../lib/site";
 
-// One street of Azad Market as a point cloud, read five ways: the tabs change what the points
-// show, dragging turns the block, and (with a mouse) a lens shows the other four readings of the
+// One street of Azad Market as a point cloud and a surface mesh, read five ways: the tabs change what the points
+// show, dragging turns the block, and (with a mouse) a lens shows the other readings of the
 // ground under it. The data is baked by scripts/hero/bake_block.py; its layout is described there.
 
 const READINGS = heroBlock.readings;
@@ -22,53 +22,107 @@ const INSTANCE_HUES = [
   [0, 114, 178], [148, 203, 121], [249, 132, 97], [170, 140, 240], [80, 210, 200], [235, 105, 140],
 ];
 
-const VERT = `
-attribute vec3 aPos;
-attribute vec4 aC0, aC1, aC2, aC3, aC4;
+const BG_GLSL = `vec3(${BG.map((v) => v.toFixed(4)).join(",")})`;
+
+// Shared by the points and the mesh: which reading a position shows (the tab, the sweep that
+// replaces it, or the lens), and the fade into the background with distance.
+const COMMON = `
 uniform mat4 uMvp;
 uniform vec3 uMin, uSize;
 uniform vec2 uView;      // canvas size, CSS px
-uniform float uPx;       // point size at distance 1, device px
 uniform float uDist;     // camera distance
 uniform float uCur, uNext, uSweep;
 uniform vec3 uLens;      // x, y (CSS px, y down), radius; radius 0 = off
-uniform vec4 uOther;     // the reading in each quarter of the lens
+uniform vec4 uOther;     // the reading in each sector of the lens
+uniform float uSectors;  // how many sectors: 3 or 4
 uniform vec3 uCut;       // near wall: side (+1 / -1), how much of it is cut (0..1), one metre
-varying vec4 vCol;
-vec4 pick(float m) {
-  return m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : (m < 3.5 ? aC3 : aC4)));
-}
-void main() {
-  vec3 w = uMin + aPos * uSize;
-  vec4 p = uMvp * vec4(w, 1.0);
-  float edge = aPos.x - uSweep;
+float reading(vec3 pos, vec4 p, out float glow) {
+  float edge = pos.x - uSweep;
   float m = edge < 0.0 ? uNext : uCur;
-  float glow = uSweep > 0.0 && uSweep < 1.0 ? smoothstep(0.02, 0.0, abs(edge)) : 0.0;
-  vec2 px = vec2(p.x / p.w * 0.5 + 0.5, 0.5 - p.y / p.w * 0.5) * uView;
-  vec2 d = px - uLens.xy;
+  glow = uSweep > 0.0 && uSweep < 1.0 ? smoothstep(0.02, 0.0, abs(edge)) : 0.0;
+  vec2 d = vec2(p.x / p.w * 0.5 + 0.5, 0.5 - p.y / p.w * 0.5) * uView - uLens.xy;
   if (uLens.z > 0.0 && dot(d, d) < uLens.z * uLens.z) {
-    float s = floor((atan(d.y, d.x) + 3.14159265) / 1.5707963);
+    float s = floor((atan(d.y, d.x) + 3.14159265) / (6.2831853 / uSectors));
     m = s < 0.5 ? uOther.x : (s < 1.5 ? uOther.y : (s < 2.5 ? uOther.z : uOther.w));
     glow = 0.0;
   }
-  vec4 c = pick(m);
-  float fog = clamp((p.w - uDist + 0.2) / 0.9, 0.0, 1.0);
-  vCol = vec4(mix(c.rgb + glow * 0.55, vec3(${BG.map((v) => v.toFixed(4)).join(",")}), fog * 0.55), c.a);
-  // the wall between the camera and the street dissolves, so the street stays in view
-  bool wall = aC0.a > 0.5 && aC0.a < 0.9 && w.z > 0.9 * uCut.z && w.y * uCut.x > 1.0 * uCut.z;
-  bool cut = wall && fract(sin(dot(aPos, vec3(12.9898, 78.233, 37.719))) * 43758.5453) < uCut.y;
-  gl_Position = c.a < 0.5 || cut ? vec4(2.0, 2.0, 2.0, 1.0) : p;
-  gl_PointSize = clamp(uPx / p.w * (m > 3.5 && aC0.a < 0.5 ? 1.5 : 1.0), 1.0, 7.0);
+  return m;
+}
+vec3 fogged(vec3 c, float glow, vec4 p) {
+  return mix(c + glow * 0.55, ${BG_GLSL}, clamp((p.w - uDist + 0.2) / 0.9, 0.0, 1.0) * 0.55);
+}
+// is this position on the wall between the camera and the street?
+bool nearWall(vec3 w) {
+  return w.z > 0.9 * uCut.z && w.y * uCut.x > 1.0 * uCut.z;
+}`;
+
+// Points. Alpha of a colour says what the point is: 0 hidden in that reading, 160 building,
+// 191 board (both are walls: the near one is cut away), 230 ground or road, 255 anything else.
+// Buildings, ground and road are drawn by the mesh in the readings from Classes on.
+const VERT = `
+attribute vec3 aPos;
+attribute vec4 aC0, aC1, aC2, aC3, aC4;
+uniform float uPx;       // point size at distance 1, device px
+uniform float uMesh;     // 1 when the mesh is drawn
+varying vec3 vCol;
+${COMMON}
+void main() {
+  vec3 w = uMin + aPos * uSize;
+  vec4 p = uMvp * vec4(w, 1.0);
+  float glow;
+  float m = reading(aPos, p, glow);
+  vec4 c = m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : (m < 3.5 ? aC3 : aC4)));
+  vCol = fogged(c.rgb, glow, p);
+  float a = aC0.a;
+  bool meshed = uMesh > 0.5 && m > 1.5 && ((a > 0.85 && a < 0.95) || (a > 0.5 && a < 0.7));
+  // the near wall dissolves point by point, so the street stays in view
+  bool cut = a > 0.5 && a < 0.8 && nearWall(w)
+    && fract(sin(dot(aPos, vec3(12.9898, 78.233, 37.719))) * 43758.5453) < uCut.y;
+  gl_Position = c.a < 0.5 || cut || meshed ? vec4(2.0, 2.0, 2.0, 1.0) : p;
+  gl_PointSize = clamp(uPx / p.w * (m > 3.5 && a < 0.5 ? 1.5 : 1.0), 1.0, 7.0);
 }`;
 
 const FRAG = `
 precision mediump float;
-varying vec4 vCol;
+varying vec3 vCol;
 void main() {
   vec2 q = gl_PointCoord - 0.5;
   if (dot(q, q) > 0.25) discard;
-  gl_FragColor = vec4(vCol.rgb, 1.0);
+  gl_FragColor = vec4(vCol, 1.0);
 }`;
+
+// Mesh: ground, road and buildings as surfaces, in Classes, Instances and Access.
+const MESH_VERT = `
+attribute vec3 aPos;
+attribute vec4 aM0, aM1, aM2;
+varying vec3 vCol;
+varying float vShow, vWall;
+${COMMON}
+void main() {
+  vec3 w = uMin + aPos * uSize;
+  vec4 p = uMvp * vec4(w, 1.0);
+  float glow;
+  float m = reading(aPos, p, glow);
+  vec4 c = m < 2.5 ? aM0 : (m < 3.5 ? aM1 : aM2);
+  vCol = fogged(c.rgb, glow, p);
+  vShow = m > 1.5 ? 1.0 : 0.0;
+  vWall = c.a < 0.8 && nearWall(w) ? 1.0 : 0.0;
+  gl_Position = p;
+}`;
+
+const MESH_FRAG = `
+precision mediump float;
+uniform float uCutK;
+varying vec3 vCol;
+varying float vShow, vWall;
+void main() {
+  if (vShow < 0.5) discard;
+  // the near wall dissolves pixel by pixel
+  if (vWall > 0.5 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < uCutK) discard;
+  gl_FragColor = vec4(vCol, 1.0);
+}`;
+
+const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uLens", "uOther", "uSectors", "uCut"];
 
 type Mat = Float32Array;
 
@@ -99,8 +153,7 @@ function mvp(az: number, el: number, dist: number, aspect: number, fovY: number,
   ]);
 }
 
-/** The five colourings of every point, RGBA. Alpha: 0 hides the point in that reading, 191 marks a
- *  point of the walls (the near one is cut away), 255 is any other point. */
+/** The five colourings of every point, RGBA; the alpha codes are listed at the point shader. */
 function colours(buf: ArrayBuffer) {
   const n = meta.n;
   const rgb = new Uint16Array(buf, 6 * n, n);
@@ -108,7 +161,7 @@ function colours(buf: ArrayBuffer) {
   const inst = new Uint8Array(buf, 10 * n, n), acc = new Uint8Array(buf, 11 * n, n), shade = new Uint8Array(buf, 12 * n, n);
   const out = READINGS.map(() => new Uint8Array(4 * n));
   const pal = meta.fine_rgb, A = heroBlock.accessLegend.map((c) => hex(c.color));
-  const wall = new Set(meta.cut_fine);
+  const wall = new Set(meta.cut_fine), surface = new Set(meta.surface_fine);
   const put = (o: Uint8Array, j: number, r: number, g: number, b: number, a: number) => {
     o[j] = r > 255 ? 255 : r; o[j + 1] = g > 255 ? 255 : g; o[j + 2] = b > 255 ? 255 : b; o[j + 3] = a;
   };
@@ -119,7 +172,8 @@ function colours(buf: ArrayBuffer) {
       put(out[4], j, c[0] * 1.1, c[1] * 1.1, c[2] * 1.1, 255);
       continue;
     }
-    const g = Math.pow(inten[i] / 255, 0.6), sh = shade[i] / 255, al = wall.has(fine[i]) ? 191 : 255;
+    const g = Math.pow(inten[i] / 255, 0.6), sh = shade[i] / 255;
+    const al = surface.has(fine[i]) ? (wall.has(fine[i]) ? 160 : 230) : wall.has(fine[i]) ? 191 : 255;
     const lit = 0.42 + 0.5 * sh + 0.3 * g; // surfaces: mostly the light, a little of the return
     const s = (44 + 230 * Math.sqrt(g)) * (0.72 + 0.28 * sh);
     put(out[0], j, s * 0.95, s, s * 1.06, al);
@@ -150,6 +204,45 @@ function colours(buf: ArrayBuffer) {
   return out;
 }
 
+/** The mesh's colours in Classes, Instances and Access, RGBA; alpha 160 marks a building. */
+function meshColours(buf: ArrayBuffer) {
+  const { nv, nt } = meta.mesh, o = 6 * nv + 6 * nt;
+  const fine = new Uint8Array(buf, o, nv), inst = new Uint8Array(buf, o + nv, nv);
+  const acc = new Uint8Array(buf, o + 2 * nv, nv), shade = new Uint8Array(buf, o + 3 * nv, nv);
+  const out = [0, 1, 2].map(() => new Uint8Array(4 * nv));
+  const pal = meta.fine_rgb, A = heroBlock.accessLegend.map((c) => hex(c.color)), wall = new Set(meta.cut_fine);
+  const put = (k: number, j: number, r: number, g: number, b: number, a: number) => {
+    const t = out[k];
+    t[j] = r > 255 ? 255 : r; t[j + 1] = g > 255 ? 255 : g; t[j + 2] = b > 255 ? 255 : b; t[j + 3] = a;
+  };
+  for (let i = 0; i < nv; i++) {
+    const j = 4 * i, sh = shade[i] / 255, lit = 0.3 + 0.95 * sh, al = wall.has(fine[i]) ? 160 : 255;
+    const c = pal[fine[i]], lift = fine[i] === 13 ? 34 : 0;
+    put(0, j, c[0] * lit + lift, c[1] * lit + lift, c[2] * lit + lift, al);
+    if (inst[i]) {
+      const h = INSTANCE_HUES[(inst[i] * 7) % INSTANCE_HUES.length];
+      put(1, j, h[0] * lit * 0.9, h[1] * lit * 0.9, h[2] * lit * 0.9, al);
+    } else {
+      const v = 30 + 62 * sh;
+      put(1, j, v, v, v * 1.06, al);
+    }
+    if (acc[i]) {
+      const a = A[acc[i] - 1], m = 0.45 + 0.5 * sh;
+      put(2, j, a[0] * m, a[1] * m, a[2] * m, al);
+    } else {
+      const v = 16 + 52 * sh;
+      put(2, j, v, v, v * 1.08, al);
+    }
+  }
+  return out;
+}
+
+/** What the lens shows over reading `m`: the others, without Access, whose rungs and posts mean
+ *  little inside a small circle. */
+function lensReadings(m: number) {
+  return READINGS.map((_, i) => i).filter((i) => i !== m && i !== ACCESS);
+}
+
 function hex(h: string) {
   return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 }
@@ -177,38 +270,55 @@ export default function HeroBlock() {
     let az = -1.15, el = 0.5, cur = 2, next = -1, sweepFrom = 0, holdFrom = performance.now(), pinnedUntil = 0;
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
-    const U: Record<string, WebGLUniformLocation | null> = {};
 
     const size = meta.size, min = meta.min;
     const unit = 1 / size[0]; // the block is 1 long
     const target = [0, 0, 2.6 * unit];
 
-    function compile(type: number, src: string) {
-      const s = gl!.createShader(type)!;
-      gl!.shaderSource(s, src); gl!.compileShader(s);
-      return s;
+    type Prog = {
+      prog: WebGLProgram;
+      U: Record<string, WebGLUniformLocation | null>;
+      attrs: { loc: number; buf: WebGLBuffer; n: number; type: number }[];
+    };
+    function program(vs: string, fs: string, extra: string[]): Prog | null {
+      const prog = gl!.createProgram()!;
+      for (const [type, src] of [[gl!.VERTEX_SHADER, vs], [gl!.FRAGMENT_SHADER, fs]] as const) {
+        const sh = gl!.createShader(type)!;
+        gl!.shaderSource(sh, src); gl!.compileShader(sh);
+        gl!.attachShader(prog, sh);
+      }
+      gl!.linkProgram(prog);
+      if (!gl!.getProgramParameter(prog, gl!.LINK_STATUS)) return null;
+      const U: Prog["U"] = {};
+      for (const n of [...SHARED, ...extra]) U[n] = gl!.getUniformLocation(prog, n);
+      gl!.useProgram(prog);
+      gl!.uniform3f(U.uMin, min[0] * unit, min[1] * unit, min[2] * unit);
+      gl!.uniform3f(U.uSize, size[0] * unit, size[1] * unit, size[2] * unit);
+      return { prog, U, attrs: [] };
     }
-    const prog = gl.createProgram()!;
-    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { setFailed(true); return; }
-    gl.useProgram(prog);
-    for (const n of ["uMvp", "uMin", "uSize", "uView", "uPx", "uDist", "uCur", "uNext", "uSweep", "uLens", "uOther", "uCut"]) {
-      U[n] = gl.getUniformLocation(prog, n);
+    function attrib(pr: Prog, name: string, data: ArrayBufferView, n: number, type: number) {
+      const buf = gl!.createBuffer()!;
+      gl!.bindBuffer(gl!.ARRAY_BUFFER, buf);
+      gl!.bufferData(gl!.ARRAY_BUFFER, data, gl!.STATIC_DRAW);
+      pr.attrs.push({ loc: gl!.getAttribLocation(pr.prog, name), buf, n, type });
     }
-    gl.uniform3f(U.uMin, min[0] * unit, min[1] * unit, min[2] * unit);
-    gl.uniform3f(U.uSize, size[0] * unit, size[1] * unit, size[2] * unit);
+    // the two programs share the attribute slots, so each draw binds its own
+    function use(pr: Prog) {
+      gl!.useProgram(pr.prog);
+      for (let i = 0; i < 8; i++) gl!.disableVertexAttribArray(i);
+      for (const a of pr.attrs) {
+        gl!.bindBuffer(gl!.ARRAY_BUFFER, a.buf);
+        gl!.enableVertexAttribArray(a.loc);
+        gl!.vertexAttribPointer(a.loc, a.n, a.type, true, 0, 0);
+      }
+    }
+    const pts = program(VERT, FRAG, ["uPx", "uMesh"]);
+    const msh = program(MESH_VERT, MESH_FRAG, ["uCutK"]);
+    if (!pts) { setFailed(true); return; }
+    let meshOn = false;
+    const tris = gl.createBuffer();
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(BG[0], BG[1], BG[2], 1);
-
-    function attrib(name: string, data: ArrayBufferView, n: number, type: number) {
-      const loc = gl!.getAttribLocation(prog, name);
-      gl!.bindBuffer(gl!.ARRAY_BUFFER, gl!.createBuffer());
-      gl!.bufferData(gl!.ARRAY_BUFFER, data, gl!.STATIC_DRAW);
-      gl!.enableVertexAttribArray(loc);
-      gl!.vertexAttribPointer(loc, n, type, true, 0, 0);
-    }
 
     async function load() {
       if (started) return;
@@ -219,14 +329,32 @@ export default function HeroBlock() {
         const buf = await r.arrayBuffer();
         if (dead) return;
         if (buf.byteLength !== 13 * meta.n) throw new Error("size");
-        attrib("aPos", new Uint16Array(buf, 0, 3 * meta.n), 3, gl!.UNSIGNED_SHORT);
-        colours(buf).forEach((c, i) => attrib("aC" + i, c, 4, gl!.UNSIGNED_BYTE));
+        attrib(pts!, "aPos", new Uint16Array(buf, 0, 3 * meta.n), 3, gl!.UNSIGNED_SHORT);
+        colours(buf).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
         loaded = true;
         holdFrom = performance.now();
         setReady(true);
         tick();
       } catch {
         if (!dead) setFailed(true);
+        return;
+      }
+      // the mesh comes second; without it the surfaces stay points
+      try {
+        if (!msh) return;
+        const r = await fetch(heroBlock.mesh);
+        if (!r.ok) return;
+        const buf = await r.arrayBuffer();
+        const { nv, nt } = meta.mesh;
+        if (dead || buf.byteLength !== 10 * nv + 6 * nt) return;
+        attrib(msh, "aPos", new Uint16Array(buf, 0, 3 * nv), 3, gl!.UNSIGNED_SHORT);
+        meshColours(buf).forEach((c, i) => attrib(msh, "aM" + i, c, 4, gl!.UNSIGNED_BYTE));
+        gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER, tris);
+        gl!.bufferData(gl!.ELEMENT_ARRAY_BUFFER, new Uint16Array(buf, 6 * nv, 3 * nt), gl!.STATIC_DRAW);
+        meshOn = true;
+        tick();
+      } catch {
+        /* points only */
       }
     }
 
@@ -248,32 +376,47 @@ export default function HeroBlock() {
       const across = 0.5 * sa + 0.13 * ca + 0.04;
       const upward = (0.5 * ca + 0.12 * sa) * Math.sin(el) + 0.09 * Math.cos(el) + 0.03;
       const dist = Math.max(across / (tf * aspect), upward / tf) * 1.06;
-      gl!.uniformMatrix4fv(U.uMvp, false, mvp(az, el, dist, aspect, fovY, target));
-      gl!.uniform2f(U.uView, W / dpr, H / dpr);
-      gl!.uniform1f(U.uPx, (H * 0.0011) / Math.tan(fovY / 2));
-      gl!.uniform1f(U.uDist, dist);
+      const M = mvp(az, el, dist, aspect, fovY, target);
       let sweep = 0;
       if (next >= 0) {
         const t = Math.min(1, (now - sweepFrom) / SWEEP_MS);
         sweep = t * t * (3 - 2 * t) * 1.04;
         if (t >= 1) { cur = next; next = -1; sweep = 0; holdFrom = now; }
       }
-      const side = Math.sin(az), a = Math.abs(side);
-      const k = Math.min(1, Math.max(0, (a - 0.12) / 0.3));
-      gl!.uniform3f(U.uCut, side > 0 ? 1 : -1, k * k * (3 - 2 * k), unit);
-      gl!.uniform1f(U.uCur, cur);
-      gl!.uniform1f(U.uNext, next < 0 ? cur : next);
-      gl!.uniform1f(U.uSweep, sweep);
+      const side = Math.sin(az), k = Math.min(1, Math.max(0, (Math.abs(side) - 0.12) / 0.3));
+      const cutK = k * k * (3 - 2 * k);
       const here = next >= 0 ? next : cur;
-      const others = READINGS.map((_, m) => m).filter((m) => m !== here);
-      gl!.uniform4f(U.uOther, others[0], others[1], others[2], others[3]);
-      const on = pointer && !dragging;
-      gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? LENS_R : 0);
+      const others = lensReadings(here);
+      const on = !!pointer && !dragging;
       if (lens.current) {
         lens.current.style.opacity = on ? "1" : "0";
         if (on) lens.current.style.transform = `translate(${pointer!.x}px,${pointer!.y}px)`;
       }
+      const shared = (pr: Prog) => {
+        use(pr);
+        const U = pr.U;
+        gl!.uniformMatrix4fv(U.uMvp, false, M);
+        gl!.uniform2f(U.uView, W / dpr, H / dpr);
+        gl!.uniform1f(U.uDist, dist);
+        gl!.uniform3f(U.uCut, side > 0 ? 1 : -1, cutK, unit);
+        gl!.uniform1f(U.uCur, cur);
+        gl!.uniform1f(U.uNext, next < 0 ? cur : next);
+        gl!.uniform1f(U.uSweep, sweep);
+        gl!.uniform4f(U.uOther, others[0], others[1], others[2], others[3] ?? 0);
+        gl!.uniform1f(U.uSectors, others.length);
+        gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? LENS_R : 0);
+      };
       gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
+      // the mesh is in no reading before Classes; the lens always holds one that has it
+      if (meshOn && msh && (on || cur > 1 || next > 1)) {
+        shared(msh);
+        gl!.uniform1f(msh.U.uCutK, cutK);
+        gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER, tris);
+        gl!.drawElements(gl!.TRIANGLES, 3 * meta.mesh.nt, gl!.UNSIGNED_SHORT, 0);
+      }
+      shared(pts!);
+      gl!.uniform1f(pts!.U.uPx, (H * 0.0011) / Math.tan(fovY / 2));
+      gl!.uniform1f(pts!.U.uMesh, meshOn ? 1 : 0);
       gl!.drawArrays(gl!.POINTS, 0, meta.n);
     }
 
@@ -358,7 +501,8 @@ export default function HeroBlock() {
     };
   }, []);
 
-  const others = READINGS.map((_, m) => m).filter((m) => m !== mode);
+  const others = lensReadings(mode);
+  const step = 360 / others.length;
   const onKey = (e: React.KeyboardEvent) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!d) return;
@@ -402,7 +546,7 @@ export default function HeroBlock() {
             >
               <g stroke="rgba(255,255,255,.75)" strokeWidth="1" fill="none">
                 <circle r={LENS_R} />
-                {[-180, -90, 0, 90].map((a) => (
+                {others.map((_, i) => -180 + i * step).map((a) => (
                   <line
                     key={a}
                     x1={0}
@@ -414,7 +558,7 @@ export default function HeroBlock() {
                 ))}
               </g>
             </svg>
-            {[-135, -45, 45, 135].map((a, i) => (
+            {others.map((_, i) => -180 + (i + 0.5) * step).map((a, i) => (
               <span
                 key={a}
                 className="absolute whitespace-nowrap rounded bg-black/65 px-1.5 py-0.5 text-[11px] leading-none text-white"
@@ -422,6 +566,7 @@ export default function HeroBlock() {
                   left: (LENS_R + 8) * Math.cos((a * Math.PI) / 180),
                   top: (LENS_R + 8) * Math.sin((a * Math.PI) / 180),
                   transform: `translate(${Math.abs(a) < 90 ? "0" : "-100%"}, -50%)`,
+                  transition: "none",
                 }}
               >
                 {READINGS[others[i]].name}
@@ -463,7 +608,7 @@ export default function HeroBlock() {
           {heroBlock.caption}
           {!failed && (
             <>
-              {" "}Drag to turn it{mouse ? "; hover to see the same ground in the other four readings" : ""}.
+              {" "}Drag to turn it{mouse ? "; hover to see the same ground in the other readings" : ""}.
             </>
           )}{" "}
           <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className="link-underline">

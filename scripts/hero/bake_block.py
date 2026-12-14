@@ -18,7 +18,12 @@ block.bin, little endian, N records back to back as separate arrays:
     uint8  acc[N]    0 = none; 1-5 = access class A0-A3, AU
     uint8  shade[N]  |normal . light|, for shading
 
-    python3 scripts/hero/bake_block.py            # needs numpy, scipy, h5py
+mesh.bin: the ground, road and buildings as a surface (Poisson reconstruction, open3d), same frame:
+    uint16 xyz[3V]   as above
+    uint16 tri[3T]   vertex indices
+    uint8  fine[V], inst[V], acc[V], shade[V]   as above, from the nearest scanned point; shade from the mesh normal
+
+    python3 scripts/hero/bake_block.py            # needs numpy, scipy, h5py, open3d; about 4 min
 """
 import argparse
 import csv
@@ -26,6 +31,7 @@ import json
 from pathlib import Path
 
 import h5py
+import open3d as o3d
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -48,10 +54,12 @@ ap.add_argument("--max-station", type=int, default=20000)  # stations below this
 ap.add_argument("--half", type=float, default=9.0)       # keep points this far either side of the centerline
 ap.add_argument("--top", type=float, default=12.0)       # and this far above the road
 ap.add_argument("--target", type=int, default=240000)    # cloud points to keep
+ap.add_argument("--triangles", type=int, default=80000)   # mesh size
 ap.add_argument("--out", default=str(SITE / "public/hero"))
 a = ap.parse_args()
 
 LIGHT = [0.45, 0.5, 0.74]                  # in the street frame (along, across, up)
+SURFACE12 = [0, 2, 3]                       # parents meshed into surfaces: ground, building, road
 CUT12 = [2, 8]                              # parents of the near wall the viewer cuts away: building, board
 THING12 = [2, 5, 6, 7, 8, 9, 10, 11]        # parents coloured by instance; ground, vegetation, road, wire stay grey
 # relative voxel size per parent: thin things keep more points, large flat things fewer
@@ -129,6 +137,36 @@ inst = np.unique(gid, return_inverse=True)[1]
 print(f"{len(sel)} scenes, {len(P):,} points in the block")
 
 
+# ---- the surfaces as a mesh: ground, road and buildings (everything else stays points) ----
+b_inst_full = np.where(np.isin(parent, THING12), 1 + (inst % 255), 0).astype(np.uint8)
+surf = np.isin(parent, SURFACE12)
+Ps = P[surf]
+pc = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(Ps.astype(np.float64))).voxel_down_sample(0.06)
+pc.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=0.3, max_nn=30))
+X6, N6 = np.asarray(pc.points), np.asarray(pc.normals)
+to = np.c_[stL[tree.query(X6[:, :2])[1], :2], stL[tree.query(X6[:, :2])[1], 2] + 1.5] - X6
+N6[(N6 * to).sum(1) < 0] *= -1               # every normal toward the scanner's path, 1.5 m above the road
+pc.normals = o3d.utility.Vector3dVector(N6)
+mesh = o3d.geometry.TriangleMesh.create_from_point_cloud_poisson(pc, depth=10)[0]
+# Poisson closes the surface where nothing was scanned: keep only what lies on scanned points
+far = cKDTree(X6).query(np.asarray(mesh.vertices))[0] > 0.15
+mesh.remove_vertices_by_mask(far)
+cl, cn, _ = mesh.cluster_connected_triangles()
+mesh.remove_triangles_by_mask(np.asarray(cn)[np.asarray(cl)] < 400)   # and no loose scraps
+mesh.remove_unreferenced_vertices()
+mesh = mesh.simplify_quadric_decimation(a.triangles)
+mesh.remove_degenerate_triangles()
+mesh.remove_unreferenced_vertices()
+mesh.compute_vertex_normals()
+MV, MF = np.asarray(mesh.vertices).astype(np.float32), np.asarray(mesh.triangles)
+assert len(MV) < 65536, "too many vertices for 16-bit indices: lower --triangles"
+src = np.where(surf)[0][cKDTree(Ps).query(MV)[1]]          # each vertex takes its labels from the nearest point
+m_fine, m_inst = fine[src], b_inst_full[src]
+m_acc = np.where(parent[src] == 3, 1 + st_a[near[src]], 0).astype(np.uint8)
+m_shade = (np.clip(0.5 + 0.5 * np.asarray(mesh.vertex_normals) @ (np.array(LIGHT) / np.linalg.norm(LIGHT)), 0, 1) * 255).astype(np.uint8)
+print(f"mesh: {len(MV):,} vertices, {len(MF):,} triangles")
+
+
 def thin(base):
     """One point per voxel, voxel size by parent class; a point with camera colour if the voxel has one."""
     out = []
@@ -200,7 +238,7 @@ print(f"{len(X):,} overlay points")
 
 allp = np.concatenate([P, X])
 n_cloud, n = len(P), len(allp)
-mn, mx = allp.min(0), allp.max(0)
+mn, mx = np.minimum(allp.min(0), MV.min(0)), np.maximum(allp.max(0), MV.max(0))
 size = mx - mn
 q16 = np.round((allp - mn) / size * 65535).astype("<u2")
 
@@ -215,12 +253,19 @@ with open(out / "block.bin", "wb") as f:
     f.write(np.concatenate([b_acc, Xa]).tobytes())
     f.write(np.concatenate([shade, np.zeros(len(X), np.uint8)]).tobytes())
 
+with open(out / "mesh.bin", "wb") as f:
+    f.write(np.round((MV - mn) / size * 65535).astype("<u2").tobytes())
+    f.write(MF.astype("<u2").tobytes())
+    for arr in (m_fine, m_inst, m_acc, m_shade):
+        f.write(arr.astype(np.uint8).tobytes())
+
 A_NAMES = ["none", "ambulance", "fire truck", "aerial appliance", "uncertain"]
 share = np.bincount(st_a, minlength=5) / len(st_a)
 jw, jc = int(np.nanargmin(st_w)), int(np.nanargmin(st_clr))
 meta = dict(
     n=n, n_cloud=n_cloud, min=[round(float(v), 3) for v in mn], size=[round(float(v), 3) for v in size],
     length_m=round(float(stL[-1, 0] - stL[0, 0]), 1),
+    mesh=dict(nv=int(len(MV)), nt=int(len(MF))), surface_fine=[i for i in range(68) if pid[i] in SURFACE12],
     fine_rgb=fine_rgb,
     cut_fine=[i for i in range(68) if pid[i] in CUT12],
     colour_share=round(float(has_rgb.mean()), 3),
@@ -238,4 +283,4 @@ meta = dict(
 (out / "block.json").write_text(json.dumps(meta, separators=(",", ":")))
 print(json.dumps({k_: v for k_, v in meta.items() if k_ != "fine_rgb"}, indent=1))
 print("fine classes:", [names[i] for i in np.unique(fine)])
-print(f"block.bin {(out / 'block.bin').stat().st_size / 1e6:.2f} MB")
+print(f"block.bin {(out / 'block.bin').stat().st_size / 1e6:.2f} MB, mesh.bin {(out / 'mesh.bin').stat().st_size / 1e6:.2f} MB")
