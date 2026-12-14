@@ -17,7 +17,9 @@ const LENS_R = 74; // CSS px
 const HOLD_MS = 6500; // time on one reading while cycling
 const SWEEP_MS = 1300;
 const PIN_MS = 24000; // after a click, stay on that reading this long
-const SPIN = 0.00008; // rad per ms
+const SWING = 0.5; // the block swings this far either side of the side view, rad
+const SWING_MS = 46000; // there and back
+const PICK_R = 6; // CSS px: how near the pointer a point must be to be named
 const BUILD_MS = 4200; // the block drawn along the survey path, once, on load
 const RED = [240, 52, 44]; // a vehicle where it does not fit; redder than the legend's orange, to tell it from the ambulance
 // The room each vehicle needs, metres: passage width and clearance height are the access
@@ -91,15 +93,13 @@ void main() {
   float m = reading(aPos, p, glow);
   vec4 c = m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : (m < 3.5 ? aC3 : aC4)));
   float a = aC0.a;
-  // the clearance posts stand back, so the vehicles read in front of them
-  bool post = m > 3.5 && a < 0.5 && w.z > 1.0 * uCut.z;
-  vCol = fogged(c.rgb * (post ? 0.42 : 1.0), glow, p);
+  vCol = fogged(c.rgb, glow, p);
   bool meshed = uMesh > 0.5 && (m > 1.5 || (uTex > 0.5 && m > 0.5)) && ((a > 0.85 && a < 0.95) || (a > 0.5 && a < 0.7));
   // the near wall dissolves point by point, so the street stays in view
   bool cut = a > 0.5 && a < 0.8 && nearWall(w)
     && fract(sin(dot(aPos, vec3(12.9898, 78.233, 37.719))) * 43758.5453) < uCut.y;
   gl_Position = c.a < 0.5 || cut || meshed || aPos.x > uBuild ? vec4(2.0, 2.0, 2.0, 1.0) : p;
-  gl_PointSize = clamp(uPx / p.w * (m > 3.5 && a < 0.5 && !post ? 1.5 : 1.0) * (1.0 + glow), 1.0, 7.0);
+  gl_PointSize = clamp(uPx / p.w * (m > 3.5 && a < 0.5 ? 1.5 : 1.0) * (1.0 + glow), 1.0, 7.0);
 }`;
 
 const FRAG = `
@@ -354,6 +354,13 @@ function lensReadings(m: number) {
   return READINGS.map((_, i) => i).filter((i) => i !== m && i !== ACCESS);
 }
 
+// where the Access reading's two numbers were measured, metres
+const MARKS = [meta.access.min_width_at, meta.access.min_clearance_at];
+const MARK_TEXT = [
+  `Narrowest: ${meta.access.min_width_m.toFixed(2)} m`,
+  `Lowest ${meta.access.min_clearance_class.toLowerCase()}: ${meta.access.min_clearance_m.toFixed(2)} m`,
+];
+
 function hex(h: string) {
   return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 }
@@ -362,6 +369,8 @@ export default function HeroBlock() {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const lens = useRef<HTMLDivElement>(null);
+  const tag = useRef<HTMLSpanElement>(null);
+  const marks = useRef<(HTMLDivElement | null)[]>([]);
   const [mode, setMode] = useState(0); // the scan first: the block is drawn as the scanner went
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -378,9 +387,11 @@ export default function HeroBlock() {
 
     let dead = false, raf = 0, visible = false, loaded = false, started = false;
     let W = 0, H = 0, dpr = 1;
-    let az = -1.15, el = 0.5, cur = 0, next = -1, buildFrom = -1, sweepFrom = 0, holdFrom = performance.now(), pinnedUntil = 0;
+    let az = -1.15, el = 0.5, side0 = -Math.PI / 2, phase = Math.asin((-1.15 + Math.PI / 2) / SWING), cur = 0, next = -1, buildFrom = -1, sweepFrom = 0, holdFrom = performance.now(), pinnedUntil = 0;
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
+    let xyz: Uint16Array | null = null, fineOf: Uint8Array | null = null, picked = "";
+    const walls = new Set(meta.cut_fine);
 
     const size = meta.size, min = meta.min;
     const unit = 1 / size[0]; // the block is 1 long
@@ -480,7 +491,9 @@ export default function HeroBlock() {
         const buf = await r.arrayBuffer();
         if (dead) return;
         if (buf.byteLength !== 13 * meta.n) throw new Error("size");
-        attrib(pts!, "aPos", new Uint16Array(buf, 0, 3 * meta.n), 3, gl!.UNSIGNED_SHORT);
+        xyz = new Uint16Array(buf, 0, 3 * meta.n);
+        fineOf = new Uint8Array(buf, 9 * meta.n, meta.n);
+        attrib(pts!, "aPos", xyz, 3, gl!.UNSIGNED_SHORT);
         colours(buf).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
         loaded = true;
         holdFrom = performance.now();
@@ -556,6 +569,31 @@ export default function HeroBlock() {
       };
     }
 
+    /** The point under the pointer, nearest the camera: its class and its height above the road. */
+    function pick(M: Mat, px: number, py: number, side: number, cutK: number) {
+      if (!xyz || !fineOf) return "";
+      const w2 = W / dpr / 2, h2 = H / dpr / 2;
+      const kx = (size[0] * unit) / 65535, ky = (size[1] * unit) / 65535, kz = (size[2] * unit) / 65535;
+      const ox = min[0] * unit, oy = min[1] * unit, oz = min[2] * unit;
+      let best = -1, bw = 1e9;
+      for (let i = 0, n = meta.n_cloud; i < n; i++) {
+        const x = ox + xyz[3 * i] * kx, y = oy + xyz[3 * i + 1] * ky, z = oz + xyz[3 * i + 2] * kz;
+        const w = M[3] * x + M[7] * y + M[11] * z + M[15];
+        if (w >= bw) continue;
+        const dx = ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) * w2 - px;
+        if (dx > PICK_R || dx < -PICK_R) continue;
+        const dy = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) * h2 - py;
+        if (dx * dx + dy * dy > PICK_R * PICK_R) continue;
+        if (cutK > 0.5 && walls.has(fineOf[i]) && z > 0.9 * unit && y * side > unit) continue; // the wall cut away
+        best = i; bw = w;
+      }
+      if (best < 0) return "";
+      const name = meta.fine_names[fineOf[best]];
+      const x = (ox + xyz[3 * best] * kx) / unit, up = (oz + xyz[3 * best + 2] * kz) / unit - centre(x).z;
+      const flat = meta.surface_fine.includes(fineOf[best]);
+      return !flat && up > 0.6 ? `${name} · ${up.toFixed(1)} m above the road` : name;
+    }
+
     function vehicles(now: number, dt: number, M: Mat, on: boolean, sweep: number) {
       if (!veh) return;
       use(veh);
@@ -625,6 +663,28 @@ export default function HeroBlock() {
         lens.current.style.opacity = on ? "1" : "0";
         if (on) lens.current.style.transform = `translate(${pointer!.x}px,${pointer!.y}px)`;
       }
+      if (tag.current) {
+        const key = on ? `${pointer!.x},${pointer!.y},${az.toFixed(4)},${el.toFixed(4)},${W}` : "";
+        if (key !== picked) {
+          picked = key;
+          const t = on ? pick(M, pointer!.x, pointer!.y, side > 0 ? 1 : -1, cutK) : "";
+          tag.current.textContent = t;
+          tag.current.style.opacity = t ? "1" : "0";
+        }
+      }
+      // the two numbers of the Access reading, pinned where they were measured
+      MARKS.forEach((q, i) => {
+        const e = marks.current[i];
+        if (!e) return;
+        const x = q[0] * unit, y = q[1] * unit, z = q[2] * unit;
+        const w = M[3] * x + M[7] * y + M[11] * z + M[15];
+        const sx = ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) * (W / dpr / 2);
+        const sy = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) * (H / dpr / 2);
+        const shows = ((q[0] - min[0]) / size[0] < sweep ? next : cur) === ACCESS
+          && !(on && Math.hypot(sx - pointer!.x, sy - pointer!.y) < LENS_R + 30);
+        e.style.opacity = shows ? "1" : "0";
+        e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
+      });
       const shared = (pr: Prog) => {
         use(pr);
         const U = pr.U;
@@ -682,8 +742,11 @@ export default function HeroBlock() {
       const now = performance.now(), dt = Math.min(64, now - last);
       last = now;
       const moving = !still && !dragging && !pointer && now - idleFrom > 2500;
-      // slower while the street lies across the view, quicker past its ends
-      if (moving) az += SPIN * dt * (0.55 + 1.7 * Math.cos(az) * Math.cos(az));
+      // a slow swing either side of the side view, where the street fills the frame
+      if (moving) {
+        phase += (dt * 2 * Math.PI) / SWING_MS;
+        az += (side0 + SWING * Math.sin(phase) - az) * Math.min(1, dt / 700);
+      }
       if (!still && next < 0 && buildFrom < 0 && !pointer && !dragging && now > pinnedUntil && now - holdFrom > (cur === ACCESS ? 1.6 : 1) * HOLD_MS) go((cur + 1) % N_READ, false);
       draw(now, dt);
       if (visible && !document.hidden && (moving || next >= 0 || dragging || !still)) raf = requestAnimationFrame(tick);
@@ -721,6 +784,9 @@ export default function HeroBlock() {
     };
     const up = () => {
       dragging = false; idleFrom = performance.now();
+      // carry on swinging about whichever side of the street now faces the camera
+      side0 = Math.round((az - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2;
+      phase = Math.asin(Math.max(-1, Math.min(1, (az - side0) / SWING)));
       cv.style.cursor = "grab";
       tick();
     };
@@ -828,8 +894,30 @@ export default function HeroBlock() {
                 {READINGS[others[i]].name}
               </span>
             ))}
+            <span
+              ref={tag}
+              className="absolute left-0 whitespace-nowrap rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-medium leading-none text-slate-900 opacity-0"
+              style={{ top: LENS_R + 26, transform: "translate(-50%, 0)", transition: "none" }}
+            />
           </div>
         )}
+        {!failed &&
+          MARK_TEXT.map((t, i) => (
+            <div
+              key={t}
+              ref={(e) => { marks.current[i] = e; }}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-300"
+            >
+              <span className="absolute -left-[5px] -top-[5px] h-[10px] w-[10px] rounded-full border-2 border-white" />
+              <span
+                className="absolute left-0 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] leading-none text-white"
+                style={{ top: i ? -30 : 12, transform: "translate(-50%, 0)" }}
+              >
+                {t}
+              </span>
+            </div>
+          ))}
       </div>
 
       {!failed && (

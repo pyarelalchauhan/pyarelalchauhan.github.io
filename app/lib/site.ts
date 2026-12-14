@@ -64,7 +64,7 @@ export const heroBlock = {
     },
     {
       name: "Street view",
-      note: "58 survey photographs projected onto a surface built from the scan. They cover 40% of it; the scanner's own colour fills another 45%, and the rest stays dark. People are left out.",
+      note: "58 survey photographs projected onto a surface built from the scan. They cover 40% of it; the scanner's own colour fills another 50%, and the rest stays dark. People are left out.",
     },
     {
       name: "Classes",
@@ -76,7 +76,7 @@ export const heroBlock = {
     },
     {
       name: "Access",
-      note: "Width (the rungs) and overhead clearance (the posts), measured at 260 stations, set the largest emergency vehicle that can pass. An ambulance passes 96% of this stretch, a fire truck 69%, an aerial appliance 37%. Each moving box is the room one of them needs, and turns red where the street is too narrow or a wire too low. The narrowest point is 2.96 m; the lowest wire hangs at 3.15 m.",
+      note: "Width (the rungs) and overhead clearance (the line above the road), measured at 260 stations, set the largest emergency vehicle that can pass. An ambulance passes 96% of this stretch, a fire truck 69%, an aerial appliance 37%. Each moving box is the room one of them needs, and turns red where the street is too narrow or a wire too low. The narrowest point is 2.96 m; the lowest wire hangs at 3.15 m.",
     },
   ],
   // Fine-class colours from the BhopalMLS viewer's palette.

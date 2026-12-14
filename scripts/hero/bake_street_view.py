@@ -149,8 +149,7 @@ dev = "cuda" if torch.cuda.is_available() else "cpu"
 seg = torchvision.models.segmentation.deeplabv3_resnet50(weights="DEFAULT").eval().to(dev)
 norm = torchvision.transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
 D = 512                                                  # depth, mask and colour are all taken at this size
-best = np.zeros(len(T_pix))
-col = np.zeros((len(T_pix), 3), np.float32)
+views = []                                               # per photo: the texels it sees, their colour, their score
 used = 0
 for sc in json.load(open(a.scenes))["scenes"]:
     for fr in sc["frames"]:
@@ -203,21 +202,46 @@ for sc in json.load(open(a.scenes))["scenes"]:
         cosv = np.abs((T_n[k] * view).sum(1))
         seen = (z[k] < depth[iv, iu] + a.tol) & np.isfinite(depth[iv, iu]) & ~people[iv, iu] & (cosv > 0.2) & (z[k] < 22)
         score = np.where(seen, cosv / np.maximum(z[k], 2.0), 0)
-        w = score > best[k]
+        w = score > 0
         # bilinear sample
         uu, vv = u[k][w], v[k][w]
         a0, b0 = np.floor(uu).astype(int), np.floor(vv).astype(int)
         fu, fv = (uu - a0)[:, None], (vv - b0)[:, None]
-        col[k[w]] = (im[b0, a0] * (1 - fu) + im[b0, a0 + 1] * fu) * (1 - fv) + (im[b0 + 1, a0] * (1 - fu) + im[b0 + 1, a0 + 1] * fu) * fv
-        best[k[w]] = score[w]
+        c = (im[b0, a0] * (1 - fu) + im[b0, a0 + 1] * fu) * (1 - fv) + (im[b0 + 1, a0] * (1 - fu) + im[b0 + 1, a0 + 1] * fu) * fv
+        views.append((k[w], c.astype(np.float32), score[w].astype(np.float32)))
         used += 1
+
+# ---- blend: every texel is a mean of the photos that see it, weighted steeply toward the best view,
+# after each photo's brightness is pulled toward what the others show of the same texels ----
+best = np.zeros(len(T_pix), np.float32)
+for k, c, sc_ in views:
+    np.maximum.at(best, k, sc_)
+gain = np.ones(len(views))
+LUM = np.array([0.299, 0.587, 0.114], np.float32)
+for it in range(7):
+    col = np.zeros((len(T_pix), 3), np.float32)
+    wsum = np.zeros(len(T_pix), np.float32)
+    for g, (k, c, sc_) in zip(gain, views):
+        w = (sc_ / best[k]) ** 6 * sc_
+        np.add.at(col, k, c * (g * w)[:, None])
+        np.add.at(wsum, k, w)
+    col /= np.maximum(wsum, 1e-9)[:, None]
+    if it == 6:
+        break
+    for i, (k, c, sc_) in enumerate(views):
+        mine, theirs = c @ LUM, col[k] @ LUM
+        ok_ = (mine > 25) & (mine < 235)                 # not the blown or the black pixels
+        if ok_.sum() > 500:
+            gain[i] = np.clip(np.median(theirs[ok_] / mine[ok_]), 0.6, 1.6)
+    gain /= np.exp(np.mean(np.log(gain)))                # the overall brightness stays
+col = np.clip(col, 0, 255)
 photo = best > 0
-print(f"{used} photos; they colour {photo.mean():.1%} of the texels")
+print(f"{used} photos; they colour {photo.mean():.1%} of the texels; gains {gain.min():.2f}..{gain.max():.2f}")
 
 # ---- what no photo saw: the scanner's own colour of the nearest point, people excluded ----
 src = rgbs.any(1) & ~isp
 tree = cKDTree(pts[src])
-d, j = tree.query(T_xyz[~photo], distance_upper_bound=0.15)
+d, j = tree.query(T_xyz[~photo], distance_upper_bound=0.25)
 hit = np.isfinite(d)
 scan = np.zeros(len(T_pix), bool)
 scan[np.where(~photo)[0][hit]] = True
@@ -230,9 +254,10 @@ done = photo | scan
 atlas[T_pix[done]] = np.maximum(col[done], 10)           # pure black means empty
 has[T_pix[done]] = True
 atlas, has = atlas.reshape(Hh, W, 3), has.reshape(Hh, W)
-# spread the colour two texels outward so that the edges of the charts do not sample black
+# spread the colour five texels (20 cm) outward: it closes the small holes, and the edges of the
+# charts do not sample black
 idx = ndimage.distance_transform_edt(~has, return_distances=True, return_indices=True)
-near = idx[0] <= 2
+near = idx[0] <= 5
 atlas[near & ~has] = atlas[idx[1][0], idx[1][1]][near & ~has]
 Image.fromarray(atlas.astype(np.uint8)).save(out / "street.webp", quality=84, method=6)
 

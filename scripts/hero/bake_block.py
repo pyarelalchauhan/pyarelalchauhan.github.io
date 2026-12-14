@@ -225,13 +225,11 @@ for j in range(len(ti)):
     q[:, 2] = stL[kk, 2] + 0.12
     line(q[0], q[1], st_a[kk])
 
-# clearance: a post at the centerline up to the lowest overhead, and the line joining their tops
+# clearance: a line above the centerline at the height of the lowest overhead
 ok = np.isfinite(st_clr)
 prev = None
 for j in np.where(ok)[0][::4]:
-    base = stL[j] + [0, 0, 0.12]
-    top = stL[j] + [0, 0, min(st_clr[j], 9.0)]
-    line(base, top, st_a[j], step=0.09)
+    top = stL[j] + [0, 0, min(np.nanmin(st_clr[j:j + 4]), 9.0)]   # the lowest of the stations it stands for
     if prev is not None and top[0] - prev[0] < 3:
         line(prev, top, st_a[j], step=0.04)
     prev = top
@@ -270,6 +268,7 @@ meta = dict(
     length_m=round(float(stL[-1, 0] - stL[0, 0]), 1),
     mesh=dict(nv=int(len(MV)), nt=int(len(MF))), surface_fine=[i for i in range(68) if pid[i] in SURFACE12],
     fine_rgb=fine_rgb,
+    fine_names=["Person" if i in PEOPLE else names[i] for i in range(68)],   # for the label under the lens
     cut_fine=[i for i in range(68) if pid[i] in CUT12],
     colour_share=round(float(has_rgb.mean()), 3),
     classes_present=int(len(np.unique(fine))),
@@ -280,6 +279,9 @@ meta = dict(
         min_width_m=round(float(st_w[jw]), 2),
         min_clearance_m=round(float(st_clr[jc]), 2),
         min_clearance_class=str(st_bind[jc]),
+        # where those two are, for the viewer's labels
+        min_width_at=[round(float(v), 2) for v in stL[jw]],
+        min_clearance_at=[round(float(v), 2) for v in stL[jc] + [0, 0, st_clr[jc]]],
     ),
     # the centerline, for the vehicles the viewer drives along it: x, y, z (metres) and access class 0-4
     stations=[[round(float(v), 2) for v in stL[j]] + [int(st_a[j])] for j in range(0, len(stL), 2)],
