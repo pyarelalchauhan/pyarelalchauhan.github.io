@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import meta from "../../public/hero/block.json";
 import { heroBlock } from "../lib/site";
 
-// One street of Azad Market as a point cloud and a surface mesh, read five ways: the tabs change what the points
-// show, dragging turns the block, and (with a mouse) a lens shows the other readings of the
-// ground under it. On load the block is drawn along the survey path; in Access three boxes the
-// size of the emergency vehicles run the street; a last pass shades every frame by depth. The data is baked by scripts/hero/bake_block.py; its layout is described there.
+// One street of Azad Market as a point cloud and a surface mesh, read five ways. The tabs change
+// what it shows; a divider that slides along the street keeps the raw scan on its far side;
+// dragging turns the block; hovering lights up the object under the pointer. On load the block is
+// drawn along the survey path; in Access three boxes the size of the emergency vehicles run the
+// street; Drive takes the camera down it at eye height; a last pass shades every frame by depth.
+// The data is baked by scripts/hero/bake_block.py; its layout is described there.
 
 const READINGS = heroBlock.readings;
 const ACCESS = 4;
@@ -394,15 +396,12 @@ export default function HeroBlock() {
   const [mode, setMode] = useState(0); // the scan first: the block is drawn as the scanner went
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [mouse, setMouse] = useState(false);
   const [driving, setDriving] = useState(false);
-  const [card, setCard] = useState<{ title: string; rows: string[][] } | null>(null);
-  const api = useRef<{ go: (m: number) => void; drive: () => void; clear: () => void } | null>(null);
+  const api = useRef<{ go: (m: number) => void; drive: () => void } | null>(null);
 
   useEffect(() => {
     const cv = canvas.current, box = wrap.current;
     if (!cv || !box) return;
-    setMouse(window.matchMedia("(hover: hover) and (pointer: fine)").matches);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (still) setMode(2); // nothing moves by itself: the classes, as the legend expects
     const gl = cv.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
@@ -414,7 +413,7 @@ export default function HeroBlock() {
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
     let xyz: Uint16Array | null = null, fineOf: Uint8Array | null = null, instOf: Uint8Array | null = null;
-    let picked = "", hoverInst = 0, selInst = 0; // the object under the pointer, and the one clicked
+    let picked = "", hoverInst = 0; // the object under the pointer
     let div = 0.76, gripping = false, gx = 0, gy = 0, lastM: Mat | null = null; // the divider, as a share of the street's length
     let drive = false, driveT = 0, driveK = 0, yaw = 0, pitch = 0; // the run down the street, and how far the camera has gone over to it
     const walls = new Set(meta.cut_fine);
@@ -600,34 +599,6 @@ export default function HeroBlock() {
       return best;
     }
 
-    /** What the card says of point i: its object's size if it belongs to one. */
-    function describe(i: number) {
-      const P = (j: number, a: number) => meta.min[a] + (xyz![3 * j + a] / 65535) * meta.size[a];
-      const id = instOf![i], f = fineOf![i], m = (v: number) => `${v.toFixed(1)} m`;
-      const up = P(i, 2) - centre(P(i, 0)).z;
-      if (!id) {
-        const rows = meta.surface_fine.includes(f) ? [] : [["Above the road", m(up)]];
-        return { id, title: meta.fine_names[f], rows: [...rows, ["Object", "not split into objects"]] };
-      }
-      let n = 0;
-      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-      for (let j = 0; j < meta.n_cloud; j++) {
-        if (instOf![j] !== id) continue;
-        n++;
-        for (let a = 0; a < 3; a++) { const v = P(j, a); if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
-      }
-      const road = centre((lo[0] + hi[0]) / 2).z;
-      return {
-        id, title: meta.fine_names[f],
-        rows: [
-          ["Top above the road", m(hi[2] - road)],
-          ["Along the street", m(hi[0] - lo[0])],
-          ["Across it", m(hi[1] - lo[1])],
-          ["Points drawn", n.toLocaleString("en-US")],
-        ],
-      };
-    }
-
     /** A place given in metres, on the screen in CSS px; w <= 0 means behind the camera. */
     function screen(M: Mat, xm: number, ym: number, zm: number) {
       const x = xm * unit, y = ym * unit, z = zm * unit, w = M[3] * x + M[7] * y + M[11] * z + M[15];
@@ -757,14 +728,13 @@ export default function HeroBlock() {
       const split = (m: number) => m > 0;
       const divAt = (split(cur) || split(next)) && kk === 0 ? div : 2;
       const showing = (xn: number) => (xn < sweep ? next : cur); // the tab's reading at a share of the street
-      // hovering lights up the object under the pointer; a click keeps it lit and opens its card
+      // hovering lights up the object under the pointer
       const hover = !!pointer && !dragging && !gripping;
       const key = hover ? `${pointer!.x},${pointer!.y},${az.toFixed(4)},${el.toFixed(4)},${W},${driveK},${driveT},${yaw},${pitch}` : "";
       if (key !== picked) {
         picked = key;
         const i = hover ? pick(M, pointer!.x, pointer!.y, side > 0 ? 1 : -1, cutK) : -1;
         hoverInst = i >= 0 ? instOf![i] : 0;
-        if (!dragging) cv!.style.cursor = i >= 0 ? "pointer" : "grab";
       }
       // the divider's handle, on the road under its plane, with the name of each side
       if (grip.current) {
@@ -797,7 +767,7 @@ export default function HeroBlock() {
         gl!.uniformMatrix4fv(U.uMvp, false, M);
         gl!.uniform2f(U.uView, W / dpr, H / dpr);
         gl!.uniform1f(U.uDist, fogFrom);
-        gl!.uniform1f(U.uPick, (hoverInst || selInst) / 255);
+        gl!.uniform1f(U.uPick, hoverInst / 255);
         gl!.uniform3f(U.uCut, side > 0 ? 1 : -1, cutK, unit);
         gl!.uniform1f(U.uCur, cur);
         gl!.uniform1f(U.uNext, next < 0 ? cur : next);
@@ -884,16 +854,14 @@ export default function HeroBlock() {
       setDriving(drive);
       tick();
     }
-    function clear() { selInst = 0; setCard(null); tick(); }
-    api.current = { go, drive: toggleDrive, clear };
+    api.current = { go, drive: toggleDrive };
 
     const at = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
-    let pressX = 0, pressY = 0;
     const down = (e: PointerEvent) => {
-      dragging = true; lx = pressX = e.clientX; ly = pressY = e.clientY;
+      dragging = true; lx = e.clientX; ly = e.clientY;
       cv.setPointerCapture(e.pointerId);
       cv.style.cursor = "grabbing";
       tick();
@@ -912,18 +880,7 @@ export default function HeroBlock() {
       pointer = e.pointerType === "mouse" ? at(e) : null;
       tick();
     };
-    const up = (e: PointerEvent) => {
-      // a press that did not move is a click: it selects the object there, or lets go of the last
-      if (dragging && e.type === "pointerup" && lastM && Math.hypot(e.clientX - pressX, e.clientY - pressY) < 5) {
-        const q = at(e), sd = Math.sin(az), k = Math.min(1, Math.max(0, (Math.abs(sd) - 0.12) / 0.3));
-        const i = pick(lastM, q.x, q.y, sd > 0 ? 1 : -1, driveK > 0 ? 0 : k * k * (3 - 2 * k));
-        if (i < 0) { selInst = 0; setCard(null); } else {
-          auto = false;
-          const d = describe(i);
-          selInst = d.id;
-          setCard({ title: d.title, rows: d.rows });
-        }
-      }
+    const up = () => {
       dragging = false; idleFrom = performance.now();
       // carry on swinging about whichever side of the street now faces the camera
       side0 = Math.round((az - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2;
@@ -1034,24 +991,6 @@ export default function HeroBlock() {
             ))}
           </div>
         )}
-        {!failed && card && (
-          <div className="absolute right-3 top-3 w-52 rounded-md bg-black/75 p-3 text-xs text-white ring-1 ring-white/20 backdrop-blur">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-sm font-semibold leading-tight">{card.title}</span>
-              <button type="button" aria-label="Close" onClick={() => api.current?.clear()} className="-mr-1 -mt-1 px-1 text-base leading-none text-white/70 hover:text-white">
-                ×
-              </button>
-            </div>
-            <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-              {card.rows.map(([k, v]) => (
-                <div key={k} className="contents">
-                  <dt className="text-white/65">{k}</dt>
-                  <dd className="text-right tabular-nums">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        )}
         {!failed && ready && (
           <>
             <div aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-white [text-shadow:0_1px_8px_rgba(0,0,0,.95),0_0_2px_rgba(0,0,0,.9)] sm:left-5 sm:top-4">
@@ -1121,7 +1060,7 @@ export default function HeroBlock() {
           {heroBlock.caption}
           {!failed && (
             <>
-              {" "}{driving ? "Drag to look around" : "Drag to turn it"}{driving ? "" : `; ${mouse ? "click" : "tap"} an object to inspect it`}.{!driving && mode > 0 ? " Slide the handle along the street to compare with the raw scan." : ""}
+              {" "}{driving ? "Drag to look around" : "Drag to turn it"}.{!driving && mode > 0 ? " Slide the handle along the street to compare with the raw scan." : ""}
             </>
           )}{" "}
           <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className="link-underline">
