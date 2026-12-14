@@ -60,23 +60,28 @@ export const heroBlock = {
   readings: [
     {
       name: "Scan",
+      stat: ["6.7 M", "points on 78 m of street"],
       note: "What a handheld laser scanner recorded on a walk down this street in March 2023. These 78 m hold 6.7 million points; 240 thousand are drawn here, each shaded by the strength of its return.",
     },
     {
       name: "Street view",
+      stat: ["58", "survey photographs"],
       note: "58 survey photographs projected onto a surface built from the scan. They cover 40% of it; the scanner's own colour fills another 50%, and the rest stays dark. People are left out.",
     },
     {
       name: "Classes",
+      stat: ["19", "of 62 classes occur here"],
       note: "Every point labelled by hand with one of the 62 classes of BhopalMLS; 19 occur on this stretch. Shop fronts, overhead wires, electric poles and parked two-wheelers are the largest.",
     },
     {
       name: "Instances",
+      stat: ["110", "separate objects"],
       note: "The same points grouped into 110 separate objects, such as buildings, poles, vehicles and boards, one colour each. Ground, road and wires are not split into objects.",
     },
     {
       name: "Access",
-      note: "Width (the rungs) and overhead clearance (the line above the road), measured at 260 stations, set the largest emergency vehicle that can pass. An ambulance passes 96% of this stretch, a fire truck 69%, an aerial appliance 37%. Each moving box is the room one of them needs, and turns red where the street is too narrow or a wire too low. The narrowest point is 2.96 m; the lowest wire hangs at 3.15 m.",
+      stat: ["69%", "of the street takes a fire truck"],
+      note: "Width (the rungs) and overhead clearance (the line above the road), measured at 260 stations, set the largest emergency vehicle that can pass. An ambulance passes 96% of this stretch, a fire truck 69%, an aerial appliance 37%. Each moving box is the room one of them needs, and turns red where the street is too narrow or a wire too low. Wires over the lane take the colour of the largest vehicle that clears them.",
     },
   ],
   // Fine-class colours from the BhopalMLS viewer's palette.
