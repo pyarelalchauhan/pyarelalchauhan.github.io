@@ -6,7 +6,8 @@ import { heroBlock } from "../lib/site";
 
 // One street of Azad Market as a point cloud and a surface mesh, read five ways: the tabs change what the points
 // show, dragging turns the block, and (with a mouse) a lens shows the other readings of the
-// ground under it. The data is baked by scripts/hero/bake_block.py; its layout is described there.
+// ground under it. On load the block is drawn along the survey path; in Access three boxes the
+// size of the emergency vehicles run the street; a last pass shades every frame by depth. The data is baked by scripts/hero/bake_block.py; its layout is described there.
 
 const READINGS = heroBlock.readings;
 const ACCESS = 4;
@@ -17,6 +18,16 @@ const HOLD_MS = 6500; // time on one reading while cycling
 const SWEEP_MS = 1300;
 const PIN_MS = 24000; // after a click, stay on that reading this long
 const SPIN = 0.00008; // rad per ms
+const BUILD_MS = 4200; // the block drawn along the survey path, once, on load
+const RED = [240, 52, 44]; // a vehicle where it does not fit; redder than the legend's orange, to tell it from the ambulance
+// The room each vehicle needs, metres: passage width and clearance height are the access
+// pipeline's thresholds; the lengths are typical and only for drawing.
+const VEHICLES = [
+  { cls: 1, dim: [5.5, 3.0, 3.5] }, // ambulance
+  { cls: 2, dim: [8.5, 3.5, 4.5] }, // fire truck
+  { cls: 3, dim: [11, 3.5, 5.0] }, // aerial appliance
+];
+const DRIVE = 0.0062; // metres per ms
 const INSTANCE_HUES = [
   [86, 180, 233], [230, 159, 0], [0, 158, 115], [240, 228, 66], [204, 121, 167], [213, 94, 0],
   [0, 114, 178], [148, 203, 121], [249, 132, 97], [170, 140, 240], [80, 210, 200], [235, 105, 140],
@@ -36,10 +47,13 @@ uniform vec3 uLens;      // x, y (CSS px, y down), radius; radius 0 = off
 uniform vec4 uOther;     // the reading in each sector of the lens
 uniform float uSectors;  // how many sectors: 3 or 4
 uniform vec3 uCut;       // near wall: side (+1 / -1), how much of it is cut (0..1), one metre
+uniform float uBuild;    // how far along x the block is drawn yet; above 1.2 = all of it
+// the scan line: bright at its front, fading behind it
+float trail(float e) { return e < 0.0 ? exp(e * 45.0) : 0.0; }
 float reading(vec3 pos, vec4 p, out float glow) {
   float edge = pos.x - uSweep;
   float m = edge < 0.0 ? uNext : uCur;
-  glow = uSweep > 0.0 && uSweep < 1.0 ? smoothstep(0.02, 0.0, abs(edge)) : 0.0;
+  glow = (uSweep > 0.0 ? trail(edge) : 0.0) + (uBuild < 1.2 ? trail(pos.x - uBuild) : 0.0);
   vec2 d = vec2(p.x / p.w * 0.5 + 0.5, 0.5 - p.y / p.w * 0.5) * uView - uLens.xy;
   if (uLens.z > 0.0 && dot(d, d) < uLens.z * uLens.z) {
     float s = floor((atan(d.y, d.x) + 3.14159265) / (6.2831853 / uSectors));
@@ -49,7 +63,7 @@ float reading(vec3 pos, vec4 p, out float glow) {
   return m;
 }
 vec3 fogged(vec3 c, float glow, vec4 p) {
-  return mix(c + glow * 0.55, ${BG_GLSL}, clamp((p.w - uDist + 0.2) / 0.9, 0.0, 1.0) * 0.55);
+  return mix(c + glow * vec3(0.34, 0.66, 0.8), ${BG_GLSL}, clamp((p.w - uDist + 0.2) / 0.9, 0.0, 1.0) * 0.55);
 }
 // is this position on the wall between the camera and the street?
 bool nearWall(vec3 w) {
@@ -69,18 +83,23 @@ varying vec3 vCol;
 ${COMMON}
 void main() {
   vec3 w = uMin + aPos * uSize;
+  // a point just drawn flies out from the scanner, 2 m above the road
+  float b = uBuild < 1.2 ? trail(aPos.x - uBuild) : 0.0;
+  w = mix(w, vec3(uMin.x + uBuild * uSize.x, 0.0, 2.2 * uCut.z), b * b * b * 0.8);
   vec4 p = uMvp * vec4(w, 1.0);
   float glow;
   float m = reading(aPos, p, glow);
   vec4 c = m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : (m < 3.5 ? aC3 : aC4)));
-  vCol = fogged(c.rgb, glow, p);
   float a = aC0.a;
+  // the clearance posts stand back, so the vehicles read in front of them
+  bool post = m > 3.5 && a < 0.5 && w.z > 1.0 * uCut.z;
+  vCol = fogged(c.rgb * (post ? 0.42 : 1.0), glow, p);
   bool meshed = uMesh > 0.5 && (m > 1.5 || (uTex > 0.5 && m > 0.5)) && ((a > 0.85 && a < 0.95) || (a > 0.5 && a < 0.7));
   // the near wall dissolves point by point, so the street stays in view
   bool cut = a > 0.5 && a < 0.8 && nearWall(w)
     && fract(sin(dot(aPos, vec3(12.9898, 78.233, 37.719))) * 43758.5453) < uCut.y;
-  gl_Position = c.a < 0.5 || cut || meshed ? vec4(2.0, 2.0, 2.0, 1.0) : p;
-  gl_PointSize = clamp(uPx / p.w * (m > 3.5 && a < 0.5 ? 1.5 : 1.0), 1.0, 7.0);
+  gl_Position = c.a < 0.5 || cut || meshed || aPos.x > uBuild ? vec4(2.0, 2.0, 2.0, 1.0) : p;
+  gl_PointSize = clamp(uPx / p.w * (m > 3.5 && a < 0.5 && !post ? 1.5 : 1.0) * (1.0 + glow), 1.0, 7.0);
 }`;
 
 const FRAG = `
@@ -113,7 +132,7 @@ void main() {
   vUV = aUV;
   vPhoto = m > 0.5 && m < 1.5 ? 1.0 : 0.0;
   vFog = clamp((p.w - uDist + 0.2) / 0.9, 0.0, 1.0) * 0.55;
-  vShow = m > 1.5 || (uTex > 0.5 && m > 0.5) ? 1.0 : 0.0;
+  vShow = (m > 1.5 || (uTex > 0.5 && m > 0.5)) && aPos.x < uBuild ? 1.0 : 0.0;
   vWall = c.a < 0.8 && nearWall(w) ? 1.0 : 0.0;
   gl_Position = p;
 }`;
@@ -137,11 +156,88 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uLens", "uOther", "uSectors", "uCut"];
+// The vehicles of the Access reading: a box each, its edges drawn solid and its faces faint.
+const BOX_VERT = `
+attribute vec3 aBox;
+uniform mat4 uMvp;
+uniform vec3 uMin, uSize;
+uniform vec3 uC, uDim;   // centre of the base, and length, width, height
+uniform vec2 uAxis;      // heading
+varying vec3 vB;
+varying float vX;
+void main() {
+  vec3 l = aBox * uDim;
+  vec3 w = uC + vec3(l.x * uAxis.x - l.y * uAxis.y, l.x * uAxis.y + l.y * uAxis.x, l.z);
+  vX = (w.x - uMin.x) / uSize.x;
+  vB = aBox;
+  gl_Position = uMvp * vec4(w, 1.0);
+}`;
+
+const BOX_FRAG = `
+precision mediump float;
+uniform vec4 uColor;
+uniform vec3 uDimM;      // the box in metres
+uniform vec2 uView;
+uniform float uDpr, uCur, uNext, uSweep;
+uniform vec3 uLens;
+varying vec3 vB;
+varying float vX;
+void main() {
+  // only where the block shows Access: not past the sweep, not inside the lens
+  if ((vX < uSweep ? uNext : uCur) < ${ACCESS - 0.5}) discard;
+  vec2 d = vec2(gl_FragCoord.x / uDpr, uView.y - gl_FragCoord.y / uDpr) - uLens.xy;
+  if (uLens.z > 0.0 && dot(d, d) < uLens.z * uLens.z) discard;
+  // distance to the box's edges: on a face one of these is 0, near an edge two are small
+  vec3 e = vec3(0.5 - abs(vB.x), 0.5 - abs(vB.y), min(vB.z, 1.0 - vB.z)) * uDimM;
+  float mid = e.x + e.y + e.z - min(e.x, min(e.y, e.z)) - max(e.x, max(e.y, e.z));
+  float line = 1.0 - smoothstep(0.1, 0.24, mid);
+  gl_FragColor = vec4(uColor.rgb * (0.85 + 0.45 * line), uColor.a * mix(0.3, 1.0, line));
+}`;
+
+// Last pass: the frame is drawn to a texture, and each pixel is darkened by how far it lies
+// behind its neighbours (eye-dome lighting), which is what gives a point cloud its edges.
+const POST_VERT = `
+attribute vec2 aP;
+varying vec2 vUV;
+void main() { vUV = aP * 0.5 + 0.5; gl_Position = vec4(aP, 0.0, 1.0); }`;
+
+const POST_FRAG = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uColor, uDepth;
+uniform vec2 uStep;      // the sampling radius, in texture coordinates
+uniform vec3 uNF;        // near, far, one metre
+varying vec2 vUV;
+float metres(vec2 uv) {
+  float d = texture2D(uDepth, uv).r;
+  return d >= 1.0 ? -1.0 : uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)) / uNF.z;
+}
+void main() {
+  vec3 c = texture2D(uColor, vUV).rgb;
+  float z = metres(vUV);
+  if (z > 0.0) {
+    float r = 0.0, n;
+    n = metres(vUV + uStep * vec2(1.0, 0.0)); if (n > 0.0) r += clamp(z - n, 0.0, 2.5);
+    n = metres(vUV + uStep * vec2(-1.0, 0.0)); if (n > 0.0) r += clamp(z - n, 0.0, 2.5);
+    n = metres(vUV + uStep * vec2(0.0, 1.0)); if (n > 0.0) r += clamp(z - n, 0.0, 2.5);
+    n = metres(vUV + uStep * vec2(0.0, -1.0)); if (n > 0.0) r += clamp(z - n, 0.0, 2.5);
+    n = metres(vUV + uStep * vec2(0.7, 0.7)); if (n > 0.0) r += clamp(z - n, 0.0, 2.5);
+    n = metres(vUV + uStep * vec2(-0.7, 0.7)); if (n > 0.0) r += clamp(z - n, 0.0, 2.5);
+    n = metres(vUV + uStep * vec2(0.7, -0.7)); if (n > 0.0) r += clamp(z - n, 0.0, 2.5);
+    n = metres(vUV + uStep * vec2(-0.7, -0.7)); if (n > 0.0) r += clamp(z - n, 0.0, 2.5);
+    c *= 0.35 + 0.65 * exp(-r * 0.125 * EDL_K);
+  }
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uLens", "uOther", "uSectors", "uCut", "uBuild"];
 
 type Mat = Float32Array;
 
-function mvp(az: number, el: number, dist: number, aspect: number, fovY: number, target: number[]): Mat {
+function mvp(az: number, el: number, dist: number, aspect: number, fovY: number, target: number[], near: number, far: number): Mat {
   // camera on a sphere around the target, z up
   const ce = Math.cos(el), se = Math.sin(el);
   const eye = [target[0] + dist * ce * Math.cos(az), target[1] + dist * ce * Math.sin(az), target[2] + dist * se];
@@ -152,7 +248,7 @@ function mvp(az: number, el: number, dist: number, aspect: number, fovY: number,
   const sl = Math.hypot(s[0], s[1]);
   s[0] /= sl; s[1] /= sl;
   const u = [s[1] * f[2] - s[2] * f[1], s[2] * f[0] - s[0] * f[2], s[0] * f[1] - s[1] * f[0]];
-  const t = 1 / Math.tan(fovY / 2), near = 0.2, far = 12;
+  const t = 1 / Math.tan(fovY / 2);
   const view = [
     s[0], s[1], s[2], -(s[0] * eye[0] + s[1] * eye[1] + s[2] * eye[2]),
     u[0], u[1], u[2], -(u[0] * eye[0] + u[1] * eye[1] + u[2] * eye[2]),
@@ -266,7 +362,7 @@ export default function HeroBlock() {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const lens = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState(2); // Classes first: it is what the poster shows
+  const [mode, setMode] = useState(0); // the scan first: the block is drawn as the scanner went
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [mouse, setMouse] = useState(false);
@@ -282,7 +378,7 @@ export default function HeroBlock() {
 
     let dead = false, raf = 0, visible = false, loaded = false, started = false;
     let W = 0, H = 0, dpr = 1;
-    let az = -1.15, el = 0.5, cur = 2, next = -1, sweepFrom = 0, holdFrom = performance.now(), pinnedUntil = 0;
+    let az = -1.15, el = 0.5, cur = 0, next = -1, buildFrom = -1, sweepFrom = 0, holdFrom = performance.now(), pinnedUntil = 0;
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
 
@@ -332,6 +428,46 @@ export default function HeroBlock() {
     if (!pts) { setFailed(true); return; }
     let meshOn = false, texOn = false;
     const tris = gl.createBuffer();
+    let atlas: WebGLTexture | null = null;
+
+    // the vehicles: a unit box, and the street's centerline to drive it along
+    const veh = program(BOX_VERT, BOX_FRAG, ["uC", "uDim", "uAxis", "uColor", "uDimM", "uDpr"]);
+    if (veh) {
+      const v: number[] = [];
+      for (let ax = 0; ax < 3; ax++) for (const s of [0, 1]) {
+        const q = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]];
+        for (const [a, b] of q) {
+          const c = [0, 0, 0];
+          c[ax] = s; c[(ax + 1) % 3] = a; c[(ax + 2) % 3] = b;
+          v.push(c[0] - 0.5, c[1] - 0.5, c[2]);
+        }
+      }
+      attrib(veh, "aBox", new Float32Array(v), 3, gl.FLOAT);
+    }
+    const ST = meta.stations;
+    const lane = ST.map((_, i) => { // the centerline wanders by the width of a parked scooter: smooth it
+      const w = ST.slice(Math.max(0, i - 5), i + 6);
+      return w.reduce((t, q) => t + q[1], 0) / w.length;
+    });
+    const x0 = ST[0][0], x1 = ST[ST.length - 1][0];
+    const colourOf = VEHICLES.map((v) => hex(heroBlock.accessLegend[v.cls].color));
+    const red = VEHICLES.map(() => 0); // how red each vehicle is now, 0..1
+
+    // the frame goes to a texture first when the depth can be read back, for the last pass
+    const post = gl.getExtension("WEBGL_depth_texture") ? program(POST_VERT, POST_FRAG.replace(/EDL_K/g, "1.1"), ["uColor", "uDepth", "uStep", "uNF"]) : null;
+    let fbo: WebGLFramebuffer | null = null, fboOk = false;
+    const colourTex = post ? gl.createTexture() : null, depthTex = post ? gl.createTexture() : null;
+    if (post) {
+      attrib(post, "aP", new Float32Array([-1, -1, 3, -1, -1, 3]), 2, gl.FLOAT);
+      fbo = gl.createFramebuffer();
+      for (const t of [colourTex, depthTex]) {
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+    }
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(BG[0], BG[1], BG[2], 1);
 
@@ -348,6 +484,7 @@ export default function HeroBlock() {
         colours(buf).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
         loaded = true;
         holdFrom = performance.now();
+        if (!still) buildFrom = holdFrom;
         setReady(true);
         tick();
       } catch {
@@ -373,7 +510,8 @@ export default function HeroBlock() {
         const img = new Image();
         img.onload = () => {
           if (dead || Math.max(img.width, img.height) > gl!.getParameter(gl!.MAX_TEXTURE_SIZE)) return;
-          gl!.bindTexture(gl!.TEXTURE_2D, gl!.createTexture());
+          atlas = gl!.createTexture();
+          gl!.bindTexture(gl!.TEXTURE_2D, atlas);
           gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGB, gl!.RGB, gl!.UNSIGNED_BYTE, img);
           gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR);
           gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE);
@@ -393,9 +531,69 @@ export default function HeroBlock() {
       if (w === W && h === H) return;
       W = cv!.width = w; H = cv!.height = h;
       gl!.viewport(0, 0, W, H);
+      if (!fbo || !W || !H) return;
+      gl!.bindTexture(gl!.TEXTURE_2D, colourTex);
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, W, H, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null);
+      gl!.bindTexture(gl!.TEXTURE_2D, depthTex);
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.DEPTH_COMPONENT, W, H, 0, gl!.DEPTH_COMPONENT, gl!.UNSIGNED_INT, null);
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, fbo);
+      gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, colourTex, 0);
+      gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.DEPTH_ATTACHMENT, gl!.TEXTURE_2D, depthTex, 0);
+      fboOk = gl!.checkFramebufferStatus(gl!.FRAMEBUFFER) === gl!.FRAMEBUFFER_COMPLETE;
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
     }
 
-    function draw(now: number) {
+    /** The centerline at x (metres): across, up, and heading. */
+    function centre(x: number) {
+      let i = 0;
+      while (i < ST.length - 2 && ST[i + 1][0] < x) i++;
+      const a = ST[i], b = ST[i + 1], t = Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])));
+      const j = Math.max(1, Math.min(ST.length - 2, i));
+      return {
+        y: lane[i] + (lane[i + 1] - lane[i]) * t,
+        z: a[2] + (b[2] - a[2]) * t,
+        h: Math.atan2(lane[j + 1] - lane[j - 1], ST[j + 1][0] - ST[j - 1][0]),
+      };
+    }
+
+    function vehicles(now: number, dt: number, M: Mat, on: boolean, sweep: number) {
+      if (!veh) return;
+      use(veh);
+      const U = veh.U;
+      gl!.uniformMatrix4fv(U.uMvp, false, M);
+      gl!.uniform2f(U.uView, W / dpr, H / dpr);
+      gl!.uniform1f(U.uDpr, dpr);
+      gl!.uniform1f(U.uCur, cur);
+      gl!.uniform1f(U.uNext, next < 0 ? cur : next);
+      gl!.uniform1f(U.uSweep, sweep);
+      gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? LENS_R : 0);
+      gl!.enable(gl!.BLEND);
+      gl!.blendFuncSeparate(gl!.SRC_ALPHA, gl!.ONE_MINUS_SRC_ALPHA, gl!.ZERO, gl!.ONE);
+      gl!.depthMask(false);
+      // a convoy that loops: each vehicle enters at one end and leaves at the other
+      const lead = 8, loop = x1 - x0 + 2 * lead, t = still ? 0.42 * loop : now * DRIVE;
+      VEHICLES.forEach((v, i) => {
+        const [L, Wd, Ht] = v.dim;
+        const x = x0 - lead + ((t + (i * loop) / VEHICLES.length) % loop);
+        const c = centre(x);
+        // it fits where every station under it has its class or a better one
+        let fits = true;
+        for (const s of ST) if (Math.abs(s[0] - x) <= L / 2 && (s[3] < v.cls || s[3] > 3)) fits = false;
+        red[i] = still ? (fits ? 0 : 1) : Math.min(1, Math.max(0, red[i] + (fits ? -1 : 1) * dt / 220));
+        const k = red[i], col = colourOf[i].map((q, j) => (q + (RED[j] - q) * k) / 255);
+        const fade = Math.min(1, Math.max(0, (x - x0 + L / 2) / 4), Math.max(0, (x1 - x + L / 2) / 4));
+        gl!.uniform3f(U.uC, x * unit, c.y * unit, (c.z + 0.1) * unit);
+        gl!.uniform3f(U.uDim, L * unit, Wd * unit, Ht * unit);
+        gl!.uniform3f(U.uDimM, L, Wd, Ht);
+        gl!.uniform2f(U.uAxis, Math.cos(c.h), Math.sin(c.h));
+        gl!.uniform4f(U.uColor, col[0] * 1.3, col[1] * 1.3, col[2] * 1.3, fade);
+        gl!.drawArrays(gl!.TRIANGLES, 0, 36);
+      });
+      gl!.depthMask(true);
+      gl!.disable(gl!.BLEND);
+    }
+
+    function draw(now: number, dt: number) {
       resize();
       if (!W || !H) return;
       const aspect = W / H, fovY = 0.18; // a long lens: the near end of the street stays in frame
@@ -405,11 +603,17 @@ export default function HeroBlock() {
       const across = 0.5 * sa + 0.13 * ca + 0.04;
       const upward = (0.5 * ca + 0.12 * sa) * Math.sin(el) + 0.09 * Math.cos(el) + 0.03;
       const dist = Math.max(across / (tf * aspect), upward / tf) * 1.06;
-      const M = mvp(az, el, dist, aspect, fovY, target);
+      const near = Math.max(0.1, dist - 0.9), far = dist + 0.9; // tight, so the depth is fine-grained
+      const M = mvp(az, el, dist, aspect, fovY, target, near, far);
+      let build = 2;
+      if (buildFrom >= 0) {
+        build = ((now - buildFrom) / BUILD_MS) * 1.2;
+        if (build >= 1.2) { build = 2; buildFrom = -1; holdFrom = now; }
+      }
       let sweep = 0;
       if (next >= 0) {
         const t = Math.min(1, (now - sweepFrom) / SWEEP_MS);
-        sweep = t * t * (3 - 2 * t) * 1.04;
+        sweep = t * t * (3 - 2 * t) * 1.12; // past the end, so the line's trail leaves too
         if (t >= 1) { cur = next; next = -1; sweep = 0; holdFrom = now; }
       }
       const side = Math.sin(az), k = Math.min(1, Math.max(0, (Math.abs(side) - 0.12) / 0.3));
@@ -431,11 +635,16 @@ export default function HeroBlock() {
         gl!.uniform1f(U.uCur, cur);
         gl!.uniform1f(U.uNext, next < 0 ? cur : next);
         gl!.uniform1f(U.uSweep, sweep);
+        gl!.uniform1f(U.uBuild, build);
         gl!.uniform4f(U.uOther, others[0], others[1], others[2], others[3] ?? 0);
         gl!.uniform1f(U.uSectors, others.length);
         gl!.uniform3f(U.uLens, on ? pointer!.x : 0, on ? pointer!.y : 0, on ? LENS_R : 0);
       };
+      const toTex = !!post && fboOk;
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, toTex ? fbo : null);
       gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
+      gl!.activeTexture(gl!.TEXTURE0);
+      gl!.bindTexture(gl!.TEXTURE_2D, atlas);
       // the mesh is not in Scan; the lens always holds a reading that has it
       if (meshOn && msh && (on || cur > (texOn ? 0 : 1) || next > (texOn ? 0 : 1))) {
         shared(msh);
@@ -450,6 +659,21 @@ export default function HeroBlock() {
       gl!.uniform1f(pts!.U.uMesh, meshOn ? 1 : 0);
       gl!.uniform1f(pts!.U.uTex, texOn ? 1 : 0);
       gl!.drawArrays(gl!.POINTS, 0, meta.n);
+      if (cur === ACCESS || next === ACCESS) vehicles(now, dt, M, on, sweep);
+      if (!toTex) return;
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
+      gl!.disable(gl!.DEPTH_TEST);
+      use(post!);
+      gl!.bindTexture(gl!.TEXTURE_2D, colourTex);
+      gl!.activeTexture(gl!.TEXTURE1);
+      gl!.bindTexture(gl!.TEXTURE_2D, depthTex);
+      gl!.activeTexture(gl!.TEXTURE0);
+      gl!.uniform1i(post!.U.uColor, 0);
+      gl!.uniform1i(post!.U.uDepth, 1);
+      gl!.uniform2f(post!.U.uStep, (1.4 * dpr) / W, (1.4 * dpr) / H);
+      gl!.uniform3f(post!.U.uNF, near, far, unit);
+      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+      gl!.enable(gl!.DEPTH_TEST);
     }
 
     function tick() {
@@ -460,8 +684,8 @@ export default function HeroBlock() {
       const moving = !still && !dragging && !pointer && now - idleFrom > 2500;
       // slower while the street lies across the view, quicker past its ends
       if (moving) az += SPIN * dt * (0.55 + 1.7 * Math.cos(az) * Math.cos(az));
-      if (!still && next < 0 && !pointer && !dragging && now > pinnedUntil && now - holdFrom > HOLD_MS) go((cur + 1) % N_READ, false);
-      draw(now);
+      if (!still && next < 0 && buildFrom < 0 && !pointer && !dragging && now > pinnedUntil && now - holdFrom > (cur === ACCESS ? 1.6 : 1) * HOLD_MS) go((cur + 1) % N_READ, false);
+      draw(now, dt);
       if (visible && !document.hidden && (moving || next >= 0 || dragging || !still)) raf = requestAnimationFrame(tick);
     }
 
@@ -649,7 +873,7 @@ export default function HeroBlock() {
           .
         </span>
         {!failed && (
-          <p className="min-h-[7.5em] sm:min-h-[4.5em]" aria-live="polite">
+          <p className="min-h-[9em] sm:min-h-[6em]" aria-live="polite">
             <span className="font-medium text-slate-700 dark:text-slate-200">{READINGS[mode].name}.</span>{" "}
             {READINGS[mode].note}
           </p>

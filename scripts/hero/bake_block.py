@@ -281,6 +281,8 @@ meta = dict(
         min_clearance_m=round(float(st_clr[jc]), 2),
         min_clearance_class=str(st_bind[jc]),
     ),
+    # the centerline, for the vehicles the viewer drives along it: x, y, z (metres) and access class 0-4
+    stations=[[round(float(v), 2) for v in stL[j]] + [int(st_a[j])] for j in range(0, len(stL), 2)],
     source="BhopalMLS, Azad Market, Bhopal; survey path 3. Access: the accessibility pipeline's step 08 stations.",
 )
 (out / "block.json").write_text(json.dumps(meta, separators=(",", ":")))

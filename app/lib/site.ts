@@ -76,7 +76,7 @@ export const heroBlock = {
     },
     {
       name: "Access",
-      note: "Width (the rungs) and overhead clearance (the posts), measured at 260 stations, set the largest emergency vehicle that can pass. An ambulance passes 96% of this stretch, a fire truck 69%, an aerial appliance 37%. The street narrows to 2.96 m, and the lowest wire hangs 3.15 m above the road.",
+      note: "Width (the rungs) and overhead clearance (the posts), measured at 260 stations, set the largest emergency vehicle that can pass. An ambulance passes 96% of this stretch, a fire truck 69%, an aerial appliance 37%. Each moving box is the room one of them needs, and turns red where the street is too narrow or a wire too low. The narrowest point is 2.96 m; the lowest wire hangs at 3.15 m.",
     },
   ],
   // Fine-class colours from the BhopalMLS viewer's palette.
