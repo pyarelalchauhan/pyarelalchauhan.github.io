@@ -11,11 +11,10 @@ import { heroBlock } from "../lib/site";
 
 const READINGS = heroBlock.readings;
 const ACCESS = 4;
-const ALL = 5; // not a reading of its own: the five, in stretches along the street
-const ORDER = [ALL, 0, 1, 2, 3, 4]; // the tabs, left to right
+const N_READ = READINGS.length; // scan, street view, classes, instances, access
+const HOLD_MS = 6500; // time on one reading while they cycle, before anyone touches the figure
 const BG = [11 / 255, 15 / 255, 18 / 255];
 const SWEEP_MS = 1300;
-const DRIFT = 0.00006; // All: stretches per ms that the boundaries move
 const SWING = 0.5; // the block swings this far either side of the side view, rad
 const SWING_MS = 46000; // there and back
 const DRIVE_MS = 17000; // one run down the street at eye height
@@ -47,7 +46,6 @@ uniform vec2 uView;      // canvas size, CSS px
 uniform float uDist;     // camera distance
 uniform float uCur, uNext, uSweep;
 uniform float uDiv;      // the divider: past this x the street stays raw scan; above 1 = no divider
-uniform float uShift;    // All: how far the five stretches have drifted, in stretches
 uniform vec3 uCut;       // near wall: side (+1 / -1), how much of it is cut (0..1), one metre
 uniform float uBuild;    // how far along x the block is drawn yet; above 1.2 = all of it
 uniform float uPick;     // the object under the pointer (its id / 255), 0 = none
@@ -59,11 +57,7 @@ float reading(vec3 pos, vec4 p, out float glow) {
   float edge = pos.x - uSweep;
   float m = edge < 0.0 ? uNext : uCur;
   glow = (uSweep > 0.0 ? trail(edge) : 0.0) + (uBuild < 1.2 ? trail(pos.x - uBuild) : 0.0);
-  if (m > 4.5) { // all five, one stretch of the street each
-    float b = pos.x * 5.0 - uShift, f = fract(b);
-    m = floor(mod(b, 5.0));
-    glow += smoothstep(0.035, 0.0, min(f, 1.0 - f)) * 0.7;
-  } else if (pos.x > uDiv) m = 0.0;
+  if (pos.x > uDiv) m = 0.0;
   glow += smoothstep(0.005, 0.0, abs(pos.x - uDiv)) * 0.8;
   return m;
 }
@@ -236,7 +230,7 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uDiv", "uShift", "uCut", "uBuild", "uPick"];
+const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uDiv", "uCut", "uBuild", "uPick"];
 
 type Mat = Float32Array;
 
@@ -396,7 +390,6 @@ export default function HeroBlock() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const grip = useRef<HTMLDivElement>(null);
   const gripSides = useRef<(HTMLSpanElement | null)[]>([]);
-  const bands = useRef<(HTMLSpanElement | null)[]>([]);
   const marks = useRef<(HTMLDivElement | null)[]>([]);
   const [mode, setMode] = useState(0); // the scan first: the block is drawn as the scanner went
   const [ready, setReady] = useState(false);
@@ -411,13 +404,13 @@ export default function HeroBlock() {
     if (!cv || !box) return;
     setMouse(window.matchMedia("(hover: hover) and (pointer: fine)").matches);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still) setMode(ALL); // nothing is drawn in stages: all five at once
+    if (still) setMode(2); // nothing moves by itself: the classes, as the legend expects
     const gl = cv.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
     if (!gl) { setFailed(true); return; }
 
     let dead = false, raf = 0, visible = false, loaded = false, started = false;
     let W = 0, H = 0, dpr = 1;
-    let az = -1.15, el = 0.5, side0 = -Math.PI / 2, phase = Math.asin((-1.15 + Math.PI / 2) / SWING), cur = still ? ALL : 0, next = -1, buildFrom = -1, sweepFrom = 0;
+    let az = -1.15, el = 0.5, side0 = -Math.PI / 2, phase = Math.asin((-1.15 + Math.PI / 2) / SWING), cur = still ? 2 : 0, next = -1, buildFrom = -1, sweepFrom = 0, holdFrom = 0, auto = true; // auto: the readings cycle until someone takes over
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
     let xyz: Uint16Array | null = null, fineOf: Uint8Array | null = null, instOf: Uint8Array | null = null;
@@ -749,21 +742,20 @@ export default function HeroBlock() {
       let build = 2;
       if (buildFrom >= 0) {
         build = ((now - buildFrom) / BUILD_MS) * 1.2;
-        if (build >= 1.2) { build = 2; buildFrom = -1; next = ALL; sweepFrom = now; setMode(ALL); } // drawn: now all five
+        if (build >= 1.2) { build = 2; buildFrom = -1; holdFrom = now - HOLD_MS * 0.6; }
       }
       let sweep = 0;
       if (next >= 0) {
         const t = Math.min(1, (now - sweepFrom) / SWEEP_MS);
         sweep = t * t * (3 - 2 * t) * 1.12; // past the end, so the line's trail leaves too
-        if (t >= 1) { cur = next; next = -1; sweep = 0; }
+        if (t >= 1) { cur = next; next = -1; sweep = 0; holdFrom = now; }
       }
       const side = Math.sin(az), k = Math.min(1, Math.max(0, (Math.abs(side) - 0.12) / 0.3));
       const cutK = k * k * (3 - 2 * k) * (1 - kk); // nothing is cut away on the drive
       lastM = M;
       // the divider is there in the four readings that differ from the raw scan, and not on the drive
-      const split = (m: number) => m > 0 && m < ALL;
+      const split = (m: number) => m > 0;
       const divAt = (split(cur) || split(next)) && kk === 0 ? div : 2;
-      const shift = still ? 0 : now * DRIFT;
       const showing = (xn: number) => (xn < sweep ? next : cur); // the tab's reading at a share of the street
       // hovering lights up the object under the pointer; a click keeps it lit and opens its card
       const hover = !!pointer && !dragging && !gripping;
@@ -785,15 +777,6 @@ export default function HeroBlock() {
         const tab = READINGS[split(next) ? next : split(cur) ? cur : 2].name, right = b.x > a.x; // is the scan side to the right?
         if (gripSides.current[0]) gripSides.current[0]!.textContent = right ? tab : READINGS[0].name;
         if (gripSides.current[1]) gripSides.current[1]!.textContent = right ? READINGS[0].name : tab;
-      }
-      // All: the name of each stretch, above its middle
-      for (let i = 0; i < 5; i++) {
-        const e = bands.current[i];
-        if (!e) continue;
-        const xn = (((i + 0.5 + shift) / 5) % 1 + 1) % 1, q = screen(M, min[0] + xn * size[0], 0, 10.5);
-        const shows = showing(xn) === ALL && kk === 0 && q.w > 0 && xn > 0.05 && xn < 0.95;
-        e.style.opacity = shows ? "1" : "0";
-        e.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
       }
       // the two numbers of the Access reading, pinned where they were measured
       MARKS.forEach((q, i) => {
@@ -821,7 +804,6 @@ export default function HeroBlock() {
         gl!.uniform1f(U.uSweep, sweep);
         gl!.uniform1f(U.uBuild, build);
         gl!.uniform1f(U.uDiv, divAt);
-        gl!.uniform1f(U.uShift, shift);
       };
       const toTex = !!post && fboOk;
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, toTex ? fbo : null);
@@ -873,21 +855,28 @@ export default function HeroBlock() {
         phase += (dt * 2 * Math.PI) / SWING_MS;
         az += (side0 + SWING * Math.sin(phase) - az) * Math.min(1, dt / 700);
       }
+      if (auto && !still && !drive && next < 0 && buildFrom < 0 && !pointer && !dragging && !gripping && now - holdFrom > (cur === ACCESS ? 1.6 : 1) * HOLD_MS) show((cur + 1) % N_READ);
       draw(now, dt);
       if (visible && !document.hidden && (moving || next >= 0 || dragging || drive || driveK > 0 || !still)) raf = requestAnimationFrame(tick);
     }
 
+    /** A tab was picked: the readings stop cycling. */
     function go(m: number) {
-      const now = performance.now();
+      auto = false;
       buildFrom = -1;
+      show(m);
+      tick();
+    }
+    function show(m: number) {
+      const now = performance.now();
       if (m === (next >= 0 ? next : cur)) return;
       if (next >= 0) cur = next;
       if (still) { cur = m; next = -1; } else { next = m; sweepFrom = now; }
       setMode(m);
-      tick();
     }
     function toggleDrive() {
       drive = !drive;
+      auto = false;
       if (drive) {
         if (driveK === 0) driveT = 0;
         yaw = 0; pitch = 0.05; buildFrom = -1;
@@ -929,6 +918,7 @@ export default function HeroBlock() {
         const q = at(e), sd = Math.sin(az), k = Math.min(1, Math.max(0, (Math.abs(sd) - 0.12) / 0.3));
         const i = pick(lastM, q.x, q.y, sd > 0 ? 1 : -1, driveK > 0 ? 0 : k * k * (3 - 2 * k));
         if (i < 0) { selInst = 0; setCard(null); } else {
+          auto = false;
           const d = describe(i);
           selInst = d.id;
           setCard({ title: d.title, rows: d.rows });
@@ -951,7 +941,7 @@ export default function HeroBlock() {
     // the divider's handle: dragging it moves the divider along the street, whichever way that
     // runs on the screen
     const g = grip.current;
-    const gDown = (e: PointerEvent) => { gripping = true; gx = e.clientX; gy = e.clientY; g!.setPointerCapture(e.pointerId); e.preventDefault(); tick(); };
+    const gDown = (e: PointerEvent) => { auto = false; gripping = true; gx = e.clientX; gy = e.clientY; g!.setPointerCapture(e.pointerId); e.preventDefault(); tick(); };
     const gMove = (e: PointerEvent) => {
       if (!gripping || !lastM) return;
       const xm = min[0] + div * size[0], c = centre(xm);
@@ -1001,9 +991,9 @@ export default function HeroBlock() {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const k = (ORDER.indexOf(mode) + d + ORDER.length) % ORDER.length;
-    api.current?.go(ORDER[k]);
-    (e.currentTarget.children[k] as HTMLElement | undefined)?.focus();
+    const m = (mode + d + N_READ) % N_READ;
+    api.current?.go(m);
+    (e.currentTarget.children[m] as HTMLElement | undefined)?.focus();
   };
 
   return (
@@ -1044,17 +1034,6 @@ export default function HeroBlock() {
             ))}
           </div>
         )}
-        {!failed &&
-          READINGS.slice(0, 5).map((r, i) => (
-            <span
-              key={r.name}
-              ref={(e) => { bands.current[i] = e; }}
-              aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] leading-none text-white opacity-0 transition-opacity duration-300"
-            >
-              {r.name}
-            </span>
-          ))}
         {!failed && card && (
           <div className="absolute right-3 top-3 w-52 rounded-md bg-black/75 p-3 text-xs text-white ring-1 ring-white/20 backdrop-blur">
             <div className="flex items-start justify-between gap-2">
@@ -1117,7 +1096,7 @@ export default function HeroBlock() {
           onKeyDown={onKey}
           className="mt-3 flex flex-wrap justify-center gap-x-2.5 gap-y-1 text-[12.5px] sm:gap-x-6 sm:text-sm"
         >
-          {ORDER.map((i) => [READINGS[i], i] as const).map(([r, i]) => (
+          {READINGS.map((r, i) => (
             <button
               key={r.name}
               type="button"
@@ -1142,7 +1121,7 @@ export default function HeroBlock() {
           {heroBlock.caption}
           {!failed && (
             <>
-              {" "}{driving ? "Drag to look around" : "Drag to turn it"}{driving ? "" : `; ${mouse ? "click" : "tap"} an object to inspect it`}.{!driving && mode > 0 && mode < ALL ? " Slide the handle along the street to compare with the raw scan." : ""}
+              {" "}{driving ? "Drag to look around" : "Drag to turn it"}{driving ? "" : `; ${mouse ? "click" : "tap"} an object to inspect it`}.{!driving && mode > 0 ? " Slide the handle along the street to compare with the raw scan." : ""}
             </>
           )}{" "}
           <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className="link-underline">

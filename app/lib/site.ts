@@ -83,11 +83,6 @@ export const heroBlock = {
       stat: ["69%", "of the street takes a fire truck"],
       note: "Width (the rungs) and overhead clearance (the line above the road), measured at 260 stations, set the largest emergency vehicle that can pass. An ambulance passes 96% of this stretch, a fire truck 69%, an aerial appliance 37%. Each moving box is the room one of them needs, and turns red where the street is too narrow or a wire too low. Wires over the lane take the colour of the largest vehicle that clears them.",
     },
-    {
-      name: "All",
-      stat: ["5", "readings of one street"],
-      note: "The same 78 m, one stretch in each reading: the raw scan, the survey photographs, the hand-labelled classes, the separate objects, and emergency access. The boundaries drift along the street; pick a reading to see all of it that way.",
-    },
   ],
   // Fine-class colours from the BhopalMLS viewer's palette.
   classLegend: [
