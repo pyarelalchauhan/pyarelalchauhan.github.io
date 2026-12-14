@@ -318,3 +318,4 @@ print("fine classes:", [names[i] for i in np.unique(fine)])
 print(f"block.bin {(out / 'block.bin').stat().st_size / 1e6:.2f} MB")
 subprocess.run([sys.executable, str(Path(__file__).with_name("bake_street_view.py")), "--out", str(out)], check=True)
 subprocess.run([sys.executable, str(Path(__file__).with_name("bake_street_view.py")), "--out", str(out), "--scale", "2"], check=True)
+subprocess.run([sys.executable, str(Path(__file__).with_name("pack.py")), "--out", str(out)], check=True)   # last: smaller files

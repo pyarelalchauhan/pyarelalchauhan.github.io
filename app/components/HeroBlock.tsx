@@ -273,6 +273,34 @@ function mvp(eye: number[], f: number[], aspect: number, fovY: number, near: num
 }
 
 /** The five colourings of every point, RGBA; the alpha codes are listed at the point shader. */
+/** A file as bytes; gunzipped here if it is one of the packed ones (scripts/hero/pack.py). */
+async function get(url: string): Promise<ArrayBuffer> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(String(r.status));
+  const buf = await r.arrayBuffer(), head = new Uint8Array(buf, 0, 2);
+  if (head[0] !== 0x1f || head[1] !== 0x8b) return buf;
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+}
+
+/** Undo pack.py for a file of points: back to positions, colour and the five bytes, field after field. */
+function unpack(src: ArrayBuffer, n: number): ArrayBuffer {
+  if (!meta.pack) return src;
+  const b = new Uint8Array(src), out = new ArrayBuffer(13 * n), pos = new Uint16Array(out, 0, 3 * n);
+  for (let c = 0; c < 3; c++) {
+    const lo = 2 * c * n, hi = lo + n, sh = meta.pack.shift[c], half = (1 << sh) >> 1;
+    let v = 0;
+    for (let i = 0; i < n; i++) {
+      const z = b[lo + i] | (b[hi + i] << 8);
+      v += (z >> 1) ^ -(z & 1);
+      pos[3 * i + c] = (v << sh) | half;
+    }
+  }
+  const rgb = new Uint16Array(out, 6 * n, n);
+  for (let i = 0; i < n; i++) rgb[i] = b[6 * n + i] | (b[7 * n + i] << 8);
+  new Uint8Array(out, 8 * n).set(b.subarray(8 * n, 13 * n));
+  return out;
+}
+
 function colours(buf: ArrayBuffer, n: number) {
   const xyz = new Uint16Array(buf, 0, 3 * n);
   const rgb = new Uint16Array(buf, 6 * n, n);
@@ -422,6 +450,8 @@ export default function HeroBlock() {
 
     let dead = false, raf = 0, visible = false, loaded = false, started = false;
     let W = 0, H = 0, dpr = 1;
+    // where frames come slowly the figure gets lighter, a step at a time: fewer points, then fewer pixels
+    let level = 0, slow = 0, frames = 0, ran = false;
     let placed = false;
     let az = -1.15, el = 0.5, cur = still ? 2 : 0, next = -1, buildFrom = -1, sweepFrom = 0, holdFrom = 0, auto = true; // auto: the readings cycle until someone takes over
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
@@ -519,12 +549,15 @@ export default function HeroBlock() {
     async function load() {
       if (started) return;
       started = true;
+      // everything is asked for at once; the points are shown as soon as they are here
+      const meshFile = msh ? get(heroBlock.mesh).catch(() => null) : null;
+      const img = new Image();
+      if (msh) img.src = heroBlock.atlas;
       try {
-        const r = await fetch(heroBlock.data);
-        if (!r.ok) throw new Error(String(r.status));
-        const buf = await r.arrayBuffer();
+        const raw = await get(heroBlock.data);
         if (dead) return;
-        if (buf.byteLength !== 13 * meta.n) throw new Error("size");
+        if (raw.byteLength !== 13 * meta.n) throw new Error("size");
+        const buf = unpack(raw, meta.n);
         attrib(pts!, "aPos", new Uint16Array(buf, 0, 3 * meta.n), 3, gl!.UNSIGNED_SHORT);
         colours(buf, meta.n).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
         loaded = true;
@@ -535,14 +568,11 @@ export default function HeroBlock() {
         if (!dead) setFailed(true);
         return;
       }
-      // the mesh comes second; without it the surfaces stay points
+      // then the mesh; without it the surfaces stay points
       try {
-        if (!msh) return;
-        const r = await fetch(heroBlock.mesh);
-        if (!r.ok) return;
-        const buf = await r.arrayBuffer();
+        const buf = await meshFile;
         const { nv, nt } = meta.mesh;
-        if (dead || buf.byteLength !== 14 * nv + 6 * nt) return;
+        if (!msh || !buf || dead || buf.byteLength !== 14 * nv + 6 * nt) return;
         attrib(msh, "aPos", new Uint16Array(buf, 0, 3 * nv), 3, gl!.UNSIGNED_SHORT);
         attrib(msh, "aUV", new Uint16Array(buf, 6 * nv, 2 * nv), 2, gl!.UNSIGNED_SHORT);
         meshColours(buf).forEach((c, i) => attrib(msh, "aM" + i, c, 4, gl!.UNSIGNED_BYTE));
@@ -550,10 +580,9 @@ export default function HeroBlock() {
         gl!.bufferData(gl!.ELEMENT_ARRAY_BUFFER, new Uint16Array(buf, 10 * nv, 3 * nt), gl!.STATIC_DRAW);
         meshOn = true;
         tick();
-        // and last the photographs projected onto it, for Street view
-        const img = new Image();
-        img.onload = () => {
-          if (dead || Math.max(img.width, img.height) > gl!.getParameter(gl!.MAX_TEXTURE_SIZE)) return;
+        // and the photographs projected onto it, for Street view
+        const paint = () => {
+          if (dead || !img.width || Math.max(img.width, img.height) > gl!.getParameter(gl!.MAX_TEXTURE_SIZE)) return;
           atlas = gl!.createTexture();
           gl!.bindTexture(gl!.TEXTURE_2D, atlas);
           gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGB, gl!.RGB, gl!.UNSIGNED_BYTE, img);
@@ -563,18 +592,17 @@ export default function HeroBlock() {
           texOn = true;
           tick();
         };
-        img.src = heroBlock.atlas;
+        if (img.complete) paint(); else img.onload = paint;
       } catch {
         /* points only */
       }
-      // last, and only where there is room to see it: the rest of the points
+      // last, and only where there is room to see it and the frames have been coming quickly: the rest of the points
       try {
         const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-        if (dead || saving || !window.matchMedia("(min-width: 1024px)").matches) return;
-        const r = await fetch(heroBlock.more);
-        if (!r.ok) return;
-        const buf = await r.arrayBuffer(), n = meta.n_more;
-        if (dead || buf.byteLength !== 13 * n) return;
+        if (dead || saving || level > 0 || !window.matchMedia("(min-width: 1024px)").matches) return;
+        const raw = await get(heroBlock.more), n = meta.n_more;
+        if (dead || level > 0 || raw.byteLength !== 13 * n) return;
+        const buf = unpack(raw, n);
         attrib(pts!, "aPos", new Uint16Array(buf, 0, 3 * n), 3, gl!.UNSIGNED_SHORT, more);
         colours(buf, n).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE, more));
         moreOn = true;
@@ -585,7 +613,7 @@ export default function HeroBlock() {
     }
 
     function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, level > 2 ? 1 : level > 1 ? 1.5 : 2);
       const w = Math.round(cv!.clientWidth * dpr), h = Math.round(cv!.clientHeight * dpr);
       if (w === W && h === H) return;
       W = cv!.width = w; H = cv!.height = h;
@@ -835,13 +863,23 @@ export default function HeroBlock() {
       cancelAnimationFrame(raf);
       if (dead || !loaded) return;
       const now = performance.now(), dt = Math.min(64, now - last);
+      // frame time, averaged over frames that followed one another
+      if (ran && now - last < 250 && level < 3) {
+        slow += (now - last - slow) * 0.08;
+        if (++frames > 45 && slow > 30) {
+          level++; frames = 0; slow = 0;
+          if (level === 1 && !moreOn && dpr > 1) level = 2; // there was no second batch to drop
+          moreOn = false;
+        }
+      }
+      ran = false;
       last = now;
       const moving = !still && !drive && driveK === 0 && !dragging && !gripping && !pointer && now - idleFrom > 2500;
       // a slow full turn: slower while the street lies across the view, quicker past its ends
       if (moving) az += SPIN * dt * (0.55 + 1.7 * Math.cos(az) * Math.cos(az));
       if (auto && !still && !drive && next < 0 && buildFrom < 0 && !pointer && !dragging && !gripping && now - holdFrom > (cur === ACCESS ? 1.6 : 1) * HOLD_MS) show((cur + 1) % N_READ);
       draw(now, dt);
-      if (visible && !document.hidden && (moving || next >= 0 || dragging || drive || driveK > 0 || !still)) raf = requestAnimationFrame(tick);
+      if (visible && !document.hidden && (moving || next >= 0 || dragging || drive || driveK > 0 || !still)) { ran = true; raf = requestAnimationFrame(tick); }
     }
 
     /** A tab was picked: the readings stop cycling. */
