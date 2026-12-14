@@ -73,6 +73,11 @@ export interface NewsItem {
 // Newest first.
 export const news: NewsItem[] = [
   {
+    date: "Dec 2026",
+    text: "Delivered my PhD open seminar at IISER Bhopal on 11 December 2026, on urban quality of life using geospatial AI: street-level accessibility, emergency vehicle navigation, and human perception in Indian cities.",
+    url: "https://lnkd.in/p/dfRvpkMS",
+  },
+  {
     date: "Nov 2026",
     text: "The BhopalMLS paper is on arXiv, and the dataset and benchmark code are now publicly released.",
     url: "https://arxiv.org/abs/2611.04654",
