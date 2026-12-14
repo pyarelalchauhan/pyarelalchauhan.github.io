@@ -1,8 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { heroFigure, profile } from "../lib/site";
+import { profile } from "../lib/site";
 import { socials } from "./socials";
-import HeroVideo from "./HeroVideo";
+import HeroBlock from "./HeroBlock";
 import Locations from "./Locations";
 
 export default function Hero() {
@@ -75,48 +75,7 @@ export default function Hero() {
       </div>
 
       <figure className="mt-8 sm:mt-10">
-        <HeroVideo
-          src={heroFigure.video}
-          poster={heroFigure.poster}
-          width={heroFigure.width}
-          height={heroFigure.height}
-          label={heroFigure.label}
-        />
-        <figcaption className="mt-3 flex flex-col gap-2 text-sm text-slate-500 dark:text-slate-400">
-          <span>
-            A street in Bhopal from the{" "}
-            <a
-              href={heroFigure.datasetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="link-underline"
-            >
-              {heroFigure.dataset}
-            </a>{" "}
-            dataset, each point coloured by its class.{" "}
-            <a
-              href={heroFigure.viewerUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="link-underline"
-            >
-              Explore the scenes
-            </a>
-            .
-          </span>
-          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-            {heroFigure.legend.map((c) => (
-              <li key={c.label} className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full ring-1 ring-black/10 dark:ring-white/25"
-                  style={{ backgroundColor: c.color }}
-                />
-                {c.label}
-              </li>
-            ))}
-          </ul>
-        </figcaption>
+        <HeroBlock />
       </figure>
     </section>
   );

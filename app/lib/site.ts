@@ -42,25 +42,54 @@ export const profile = {
   },
 };
 
-// Looping clip at the top of the home page, rendered from the BhopalMLS viewer's
-// Bhopal_7 point cloud. Rebuild with `python3 scripts/hero/render_hero.py`.
-export const heroFigure = {
-  video: "/images/bhopalmls_street.mp4",
-  poster: "/images/bhopalmls_street_poster.webp",
-  width: 960,
-  height: 402,
-  label: "The camera turns a full circle above a tree-lined street in Bhopal, seen as a point cloud: buildings, trees, parked vehicles, poles and overhead wires, each point coloured by its class.",
-  dataset: "BhopalMLS",
-  datasetUrl: "https://geoai4cities.github.io/bhopalmls/",
+// Interactive figure at the top of the home page: 78 m of one Azad Market street from
+// BhopalMLS, with the accessibility pipeline's results for the same street. The data
+// (public/hero/block.bin + block.json) and every number below come from
+// `python3 scripts/hero/bake_block.py`; change the text only together with a rebake.
+export const heroBlock = {
+  data: "/hero/block.bin",
+  poster: "/hero/block_poster.webp",
+  width: 1696,
+  height: 742,
+  label:
+    "A street in Azad Market, Bhopal, as a slowly turning point cloud: shop fronts on both sides, overhead wires fanning from electric poles, parked two-wheelers. Tabs show it as raw scan, hand-labelled classes, separate objects, and emergency-vehicle access.",
+  caption: "One street in Azad Market, Bhopal, read four ways.",
   viewerUrl: "https://geoai4cities.github.io/bhopalmls/#scenes",
-  // Class colours from the BhopalMLS viewer's palette.
-  legend: [
+  readings: [
+    {
+      name: "Scan",
+      note: "What a handheld laser scanner recorded on a walk down this street in March 2023. These 78 m hold 6.7 million points; 240 thousand are drawn here, each shaded by the strength of its return.",
+    },
+    {
+      name: "Classes",
+      note: "Every point labelled by hand with one of the 62 classes of BhopalMLS; 19 occur on this stretch. Shop fronts, overhead wires, electric poles and parked two-wheelers are the largest.",
+    },
+    {
+      name: "Instances",
+      note: "The same points grouped into 110 separate objects, such as buildings, poles, vehicles and boards, one colour each. Ground, road and wires are not split into objects.",
+    },
+    {
+      name: "Access",
+      note: "Width (the rungs) and overhead clearance (the posts), measured at 260 stations, set the largest emergency vehicle that can pass. An ambulance passes 96% of this stretch, a fire truck 69%, an aerial appliance 37%. The street narrows to 2.96 m, and the lowest wire hangs 3.15 m above the road.",
+    },
+  ],
+  // Fine-class colours from the BhopalMLS viewer's palette.
+  classLegend: [
     { label: "Building", color: "#a20808" },
-    { label: "Vegetation", color: "#47ae2a" },
     { label: "Wire", color: "#ffff00" },
     { label: "Pole", color: "#c206eb" },
     { label: "Vehicle", color: "#3274fa" },
-    { label: "Road", color: "#404040" },
+    { label: "Board", color: "#00ffff" },
+    { label: "Road", color: "#555555" },
+  ],
+  // Access classes A0 to A3 and uncertain, in the accessibility paper's colours:
+  // each names the largest vehicle that passes.
+  accessLegend: [
+    { label: "No emergency vehicle", color: "#D55E00" },
+    { label: "Ambulance", color: "#E69F00" },
+    { label: "Fire truck", color: "#0072B2" },
+    { label: "Aerial appliance", color: "#009E73" },
+    { label: "Uncertain", color: "#8A8F98" },
   ],
 };
 
