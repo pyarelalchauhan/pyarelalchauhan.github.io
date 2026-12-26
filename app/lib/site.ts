@@ -145,6 +145,16 @@ export interface NewsItem {
 export const news: NewsItem[] = [
   {
     date: "Dec 2026",
+    text: "BhopalMLS was selected for an oral presentation at WACV 2027, in the session on 3D vision (scene reconstruction and understanding), alongside its poster.",
+    url: "https://arxiv.org/abs/2611.04654",
+  },
+  {
+    date: "Dec 2026",
+    text: "Received a CSIR Foreign Travel Grant, under the Capacity Building and Human Resource Development scheme of CSIR-HRDG, covering the airfare to present BhopalMLS at WACV 2027 in Florida, USA.",
+    url: "#awards",
+  },
+  {
+    date: "Dec 2026",
     text: "Delivered my PhD open seminar at IISER Bhopal on 11 December 2026, on urban quality of life using geospatial AI: street-level accessibility, emergency vehicle navigation, and human perception in Indian cities.",
     url: "https://lnkd.in/p/dfRvpkMS",
   },
