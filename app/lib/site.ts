@@ -63,6 +63,7 @@ export const heroBlock = {
     "A street in Azad Market, Bhopal, as a slowly turning point cloud: shop fronts on both sides, overhead wires fanning from electric poles, parked two-wheelers. Tabs show it as raw scan, camera colour, hand-labelled classes, separate objects, and emergency-vehicle access.",
   caption: "One street in Azad Market, Bhopal, read five ways.",
   viewerUrl: "https://geoai4cities.github.io/bhopalmls/#scenes",
+  paperUrl: "https://arxiv.org/abs/2611.04654",
   readings: [
     {
       name: "Scan",

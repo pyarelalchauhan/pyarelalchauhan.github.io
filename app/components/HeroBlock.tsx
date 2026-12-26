@@ -9,7 +9,8 @@ import { heroBlock, profile } from "../lib/site";
 // on a reading while they cycle; between two readings the points rise as dust. A divider that
 // slides along the street keeps the raw scan on its far side; dragging turns the block and the
 // wheel or two fingers move in and out; Esc goes back to the profile and the arrow keys change
-// the reading. On load the block is drawn along the survey path; in Access three boxes
+// the reading. Resting the pointer on something, or tapping it, names it and lights up its object.
+// A first visit goes round the five readings once, quickly. On load the block is drawn along the survey path; in Access three boxes
 // the size of the emergency vehicles run the street; Drive takes the camera down it at eye height;
 // a last pass shades every frame by depth and adds a glow.
 // The data is baked by scripts/hero/bake_block.py; its layout is described there.
@@ -70,6 +71,12 @@ uniform float uCur, uNext, uSweep;
 uniform float uDiv;      // the divider: past this x the street stays raw scan; above 1 = no divider
 uniform vec3 uCut;       // near wall: side (+1 / -1), how much of it is cut (0..1), one metre
 uniform float uBuild;    // how far along x the block is drawn yet; above 1.2 = all of it
+uniform vec2 uPick;      // the class and the object under the pointer; x below 0 = none
+// is a point or vertex with this tag part of what the pointer is on: its object, or its class where it has no object
+float picked(vec2 tag) {
+  float cl = tag.x * 255.0, id = tag.y * 255.0;
+  return uPick.x < 0.0 ? 0.0 : (uPick.y > 0.5 ? (abs(id - uPick.y) < 0.5 ? 1.0 : 0.0) : (id < 0.5 && abs(cl - uPick.x) < 0.5 ? 1.0 : 0.0));
+}
 uniform float uApart;    // Instances coming in: how far the objects have been taken apart, 0..1
 uniform float uBandK;    // how narrow that band is: its half width is about 1 / uBandK of the street
 // the band of street around the sweep in which the points are in the air, while a reading changes
@@ -154,7 +161,8 @@ void main() {
     if (from.a > 0.5 && to.a > 0.5) c = vec4(mix(from.rgb, to.rgb, uFade), 1.0);
   }
   float a = aC0.a;
-  vCol = fogged(c.rgb, glow, p);
+  float hit = picked(aTag);
+  vCol = fogged(c.rgb * (1.0 + 0.4 * hit) + 0.14 * hit, glow, p);
   bool meshed = uMesh > 0.5 && (m > 1.5 || (uTex > 0.5 && m > 0.5)) && ((a > 0.85 && a < 0.95) || (a > 0.5 && a < 0.7)) && band < 0.08 && uApart <= 0.0;
   // the near wall dissolves point by point, so the street stays in view
   bool cut = a > 0.5 && a < 0.8 && nearWall(w)
@@ -178,6 +186,7 @@ const MESH_VERT = `
 attribute vec3 aPos;
 attribute vec2 aUV;
 attribute vec4 aM0, aM1, aM2;
+attribute vec2 aTag;
 uniform float uTex;      // 1 when the photo texture is loaded
 varying vec3 vCol;
 varying vec2 vUV;
@@ -189,7 +198,8 @@ void main() {
   float glow;
   float m = reading(aPos, p, glow);
   vec4 c = m < 2.5 ? aM0 : (m < 3.5 ? aM1 : aM2);
-  vCol = fogged(c.rgb, glow, p);
+  float hit = picked(aTag);
+  vCol = fogged(c.rgb * (1.0 + 0.4 * hit) + 0.14 * hit, glow, p);
   vUV = aUV;
   vPhoto = m > 0.5 && m < 1.5 ? 1.0 : 0.0;
   vFog = clamp((p.w - uDist + 0.2) / 0.9, 0.0, 1.0) * 0.55;
@@ -334,7 +344,7 @@ void main() {
   gl_FragColor = vec4(texture2D(uColor, vUV).rgb + texture2D(uBloom, vUV).rgb * uGain, 1.0);
 }`;
 
-const SHARED = ["uApart", "uBandK", "uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uDiv", "uCut", "uBuild"];
+const SHARED = ["uPick", "uApart", "uBandK", "uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uDiv", "uCut", "uBuild"];
 
 type Mat = Float32Array;
 
@@ -527,6 +537,8 @@ function hex(h: string) {
 export default function HeroBlock() {
   const ring = useRef<SVGCircleElement>(null);
   const [touched, setTouched] = useState(false);
+  const tip = useRef<HTMLDivElement>(null); // the name of what the pointer is on
+  const [tour, setTour] = useState(-1); // a first visit: which reading of the quick round is showing
   const [more, setMore] = useState(false); // a small screen shows two lines of the note until asked
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -537,7 +549,7 @@ export default function HeroBlock() {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [driving, setDriving] = useState(false);
-  const api = useRef<{ go: (m: number) => void; advance: () => void; drive: () => void } | null>(null);
+  const api = useRef<{ go: (m: number) => void; advance: () => void; drive: () => void; skip: () => void } | null>(null);
 
   useEffect(() => {
     const cv = canvas.current, box = wrap.current;
@@ -557,6 +569,28 @@ export default function HeroBlock() {
     let pointer: { x: number; y: number } | null = null;
     let div = 0.76, gripping = false, gx = 0, gy = 0, lastM: Mat | null = null; // the divider, as a share of the street's length
     let zoom = 1; // the wheel moves the camera in and out
+    let gain = 0.65; // the glow's strength; Street view takes less, its sunlit walls are white already
+    // what the pointer is on: the first batch of points, kept to look it up in, and the class and object found
+    let pk: { xyz: Uint16Array; fine: Uint8Array; inst: Uint8Array; cols: Uint8Array[] } | null = null;
+    let pickC = -1, pickI = -1, pickDue = false, pickAt = 0, tapTimer = 0, cutNow = 0, sideNow = 1, downX = 0, downY = 0;
+    const isWall = new Set(meta.cut_fine);
+    // a first visit goes round the five readings once, quicker than they cycle afterwards
+    let touring = false;
+    const endTour = () => {
+      if (!touring) return;
+      touring = false;
+      setTour(-1);
+      try { window.localStorage.setItem("street-toured", "1"); } catch { /* it will run again */ }
+    };
+    const holdMs = () => (touring ? 0.6 : 1) * (cur === ACCESS ? 1.6 : 1) * HOLD_MS;
+    /** How far Instances has taken the street apart, and how far its colours have changed over. */
+    const apartAt = (now: number) => {
+      if (next !== INSTANCES) return [0, 0];
+      const t = Math.min(1, (now - sweepFrom) / SWEEP_MS[next]);
+      const ease = (q: number) => { const c = Math.min(1, Math.max(0, q)); return c * c * (3 - 2 * c); };
+      // apart in the first two fifths, held a moment, then back
+      return [t < 0.4 ? ease(t / 0.4) : t < 0.55 ? 1 : 1 - ease((t - 0.55) / 0.45), ease((t - 0.12) / 0.33)];
+    };
     let drive = false, driveT = 0, driveK = 0, yaw = 0, pitch = 0; // the run down the street, and how far the camera has gone over to it
 
     // a link may name the reading to open on, as in /street#classes; then they do not cycle
@@ -679,8 +713,13 @@ export default function HeroBlock() {
         if (raw.byteLength !== 13 * meta.n) throw new Error("size");
         const buf = unpack(raw, meta.n);
         attrib(pts!, "aPos", new Uint16Array(buf, 0, 3 * meta.n), 3, gl!.UNSIGNED_SHORT);
-        colours(buf, meta.n).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
+        const cols = colours(buf, meta.n);
+        cols.forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
         attrib(pts!, "aTag", tags(buf, meta.n), 2, gl!.UNSIGNED_BYTE);
+        pk = { xyz: new Uint16Array(buf, 0, 3 * meta.n), fine: new Uint8Array(buf, 9 * meta.n, meta.n), inst: new Uint8Array(buf, 10 * meta.n, meta.n), cols };
+        let seen = true;
+        try { seen = !!window.localStorage.getItem("street-toured"); } catch { /* no tour */ }
+        if (!still && asked < 0 && !seen) { touring = true; setTour(0); }
         loaded = true;
         if (!still && asked < 0) buildFrom = performance.now();
         setReady(true);
@@ -697,6 +736,9 @@ export default function HeroBlock() {
         attrib(msh, "aPos", new Uint16Array(buf, 0, 3 * nv), 3, gl!.UNSIGNED_SHORT);
         attrib(msh, "aUV", new Uint16Array(buf, 6 * nv, 2 * nv), 2, gl!.UNSIGNED_SHORT);
         meshColours(buf).forEach((c, i) => attrib(msh, "aM" + i, c, 4, gl!.UNSIGNED_BYTE));
+        const mo = 10 * nv + 6 * nt, mt = new Uint8Array(2 * nv), mf = new Uint8Array(buf, mo, nv), mi = new Uint8Array(buf, mo + nv, nv);
+        for (let i = 0; i < nv; i++) { mt[2 * i] = mf[i]; mt[2 * i + 1] = mi[i]; }
+        attrib(msh, "aTag", mt, 2, gl!.UNSIGNED_BYTE);
         gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER, tris);
         gl!.bufferData(gl!.ELEMENT_ARRAY_BUFFER, new Uint16Array(buf, 10 * nv, 3 * nt), gl!.STATIC_DRAW);
         meshOn = true;
@@ -857,6 +899,7 @@ export default function HeroBlock() {
       resize();
       if (!W || !H) return;
       const aspect = W / H, tall = aspect < 1.4;
+      const [apart, fade] = apartAt(now);
       if (!placed) { placed = true; if (tall) { az = -0.85; el = 0.66; } } // a tall frame starts on the diagonal, from higher up
       const fovO = 0.18; // a long lens: the near end of the street stays in frame
       // far enough that the block fits both ways at this angle: its length across the view when
@@ -864,7 +907,7 @@ export default function HeroBlock() {
       const sa = Math.abs(Math.sin(az)), ca = Math.abs(Math.cos(az)), tf = Math.tan(fovO / 2);
       const across = 0.5 * sa + 0.13 * ca + 0.04;
       const upward = (0.5 * ca + 0.12 * sa) * Math.sin(el) + 0.09 * Math.cos(el) + 0.03;
-      const dist = Math.max(across / (tf * aspect), upward / tf) * 1.06 * zoom;
+      const dist = Math.max(across / (tf * aspect), upward / tf) * 1.06 * zoom * (1 + 0.34 * apart); // further back while the street is apart, so the pieces stay in view
       // the camera outside, on a sphere around the block
       const ce = Math.cos(el);
       const eye = [target[0] + dist * ce * Math.cos(az), target[1] + dist * ce * Math.sin(az), target[2] + dist * Math.sin(el)];
@@ -899,23 +942,17 @@ export default function HeroBlock() {
         build = ((now - buildFrom) / BUILD_MS) * 1.2;
         if (build >= 1.2) { build = 2; buildFrom = -1; holdFrom = now - HOLD_MS * 0.6; }
       }
-      let sweep = 0, apart = 0, fade = 0;
+      let sweep = 0;
       if (next >= 0) {
         const t = Math.min(1, (now - sweepFrom) / SWEEP_MS[next]);
         const pad = 2.4 / BAND_K[next]; // from before the street's start to past its end, so the band comes and goes whole
         sweep = -pad + t * t * (3 - 2 * t) * (1 + 2 * pad);
-        if (next === INSTANCES) {
-          // apart in the first two fifths, held a moment, then back; the reading changes over while apart
-          const ease = (q: number) => { const c = Math.min(1, Math.max(0, q)); return c * c * (3 - 2 * c); };
-          apart = t < 0.4 ? ease(t / 0.4) : t < 0.55 ? 1 : 1 - ease((t - 0.55) / 0.45);
-          fade = ease((t - 0.12) / 0.33);
-          sweep = t < 0.45 ? -10 : 10;
-        }
+        if (next === INSTANCES) sweep = t < 0.45 ? -10 : 10; // no sweep: the reading changes over while the street is apart
         if (t >= 1) { cur = next; next = -1; sweep = 0; holdFrom = now; }
       }
       const side = Math.sin(az), k = Math.min(1, Math.max(0, (Math.abs(side) - 0.12) / 0.3));
       const cutK = k * k * (3 - 2 * k) * (1 - kk); // nothing is cut away on the drive
-      lastM = M;
+      lastM = M; cutNow = cutK; sideNow = side > 0 ? 1 : -1;
       // the divider is there in the four readings that differ from the raw scan, and not on the drive
       const split = (m: number) => m > 0;
       const divAt = (split(cur) || split(next)) && kk === 0 ? div : 2;
@@ -956,6 +993,7 @@ export default function HeroBlock() {
         gl!.uniform1f(U.uNext, next < 0 ? cur : next);
         gl!.uniform1f(U.uSweep, sweep);
         gl!.uniform1f(U.uApart, apart);
+        gl!.uniform2f(U.uPick, pickC, pickI);
         gl!.uniform1f(U.uBandK, BAND_K[next < 0 ? cur : next]);
         gl!.uniform1f(U.uBuild, build);
         gl!.uniform1f(U.uDiv, divAt);
@@ -1026,7 +1064,8 @@ export default function HeroBlock() {
         gl!.bindTexture(gl!.TEXTURE_2D, bTex[0]);
         gl!.activeTexture(gl!.TEXTURE0);
         gl!.uniform1i(mixer!.U.uBloom, 1);
-        gl!.uniform1f(mixer!.U.uGain, 0.65);
+        gain += ((cur === 1 || next === 1 ? 0.15 : 0.65) - gain) * Math.min(1, dt / 300);
+        gl!.uniform1f(mixer!.U.uGain, gain);
         gl!.drawArrays(gl!.TRIANGLES, 0, 3);
       }
       gl!.enable(gl!.DEPTH_TEST);
@@ -1050,12 +1089,16 @@ export default function HeroBlock() {
       const moving = !still && !drive && driveK === 0 && !dragging && !gripping && !pointer && now - idleFrom > 2500;
       // a slow full turn: slower while the street lies across the view, quicker past its ends
       if (moving) az += SPIN * dt * (0.55 + 1.7 * Math.cos(az) * Math.cos(az));
-      if (auto && !still && !drive && next < 0 && buildFrom < 0 && !pointer && !dragging && !gripping && now - holdFrom > (cur === ACCESS ? 1.6 : 1) * HOLD_MS) show((cur + 1) % N_READ);
+      if (auto && !still && !drive && next < 0 && buildFrom < 0 && !pointer && !dragging && !gripping && now - holdFrom > holdMs()) {
+        const m = (cur + 1) % N_READ;
+        if (touring && m === 0) endTour(); else if (touring) setTour(m);
+        show(m);
+      }
+      if (pickDue && now - pickAt > 80) { pickDue = false; pickAt = now; pick(pointer); }
       draw(now, dt);
       // the ring around the round button: how long this reading has been held
       if (ring.current) {
-        const hold = (cur === ACCESS ? 1.6 : 1) * HOLD_MS;
-        const p = next >= 0 ? 1 : auto && !still && buildFrom < 0 ? Math.min(1, Math.max(0, (now - holdFrom) / hold)) : 0;
+        const p = next >= 0 ? 1 : auto && !still && buildFrom < 0 ? Math.min(1, Math.max(0, (now - holdFrom) / holdMs())) : 0;
         ring.current.style.strokeDashoffset = String(289 * (1 - p));
       }
       if (visible && !document.hidden && (moving || next >= 0 || dragging || drive || driveK > 0 || !still)) { ran = true; raf = requestAnimationFrame(tick); }
@@ -1063,6 +1106,7 @@ export default function HeroBlock() {
 
     /** A tab was picked: the readings stop cycling. */
     function go(m: number) {
+      endTour();
       auto = false;
       buildFrom = -1;
       show(m);
@@ -1097,6 +1141,7 @@ export default function HeroBlock() {
     }
 
     function toggleDrive() {
+      endTour();
       drive = !drive;
       auto = false;
       if (drive) {
@@ -1109,12 +1154,46 @@ export default function HeroBlock() {
     }
     /** The round button: on to the next reading; they go on cycling after it. */
     function advance() {
+      endTour();
       buildFrom = -1;
       holdFrom = performance.now();
       show(((next >= 0 ? next : cur) + 1) % N_READ);
       tick();
     }
-    api.current = { go, advance, drive: toggleDrive };
+    api.current = { go, advance, drive: toggleDrive, skip: endTour };
+
+    /** What is under a place on the canvas: the nearest point to the eye within a few pixels of it. */
+    function pick(at: { x: number; y: number } | null) {
+      let best = -1;
+      if (at && pk && lastM && next < 0 && !dragging) {
+        const M = lastM, hw = W / dpr / 2, hh = H / dpr / 2, shown = pk.cols[cur], q = pk.xyz;
+        const kx = (size[0] * unit) / 65535, ky = (size[1] * unit) / 65535, kz = (size[2] * unit) / 65535;
+        const ox = min[0] * unit, oy = min[1] * unit, oz = min[2] * unit;
+        let near = Infinity;
+        for (let i = 0; i < meta.n; i++) {
+          if (shown[4 * i + 3] < 128) continue;
+          const x = ox + q[3 * i] * kx, y = oy + q[3 * i + 1] * ky, z = oz + q[3 * i + 2] * kz;
+          const w = M[3] * x + M[7] * y + M[11] * z + M[15];
+          if (w <= 0 || w >= near) continue;
+          const dx = ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) * hw - at.x;
+          if (dx > 7 || dx < -7) continue;
+          const dy = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) * hh - at.y;
+          if (dx * dx + dy * dy > 49) continue;
+          // the near wall is cut away: what shows through it is behind it
+          if (cutNow > 0.5 && isWall.has(pk.fine[i]) && z > 0.9 * unit && y * sideNow > unit) continue;
+          near = w; best = i;
+        }
+      }
+      const c = best < 0 ? -1 : pk!.fine[best], o = best < 0 ? -1 : pk!.inst[best];
+      if (tip.current) {
+        tip.current.style.opacity = best < 0 ? "0" : "1";
+        if (best >= 0 && at) {
+          tip.current.style.transform = `translate(${at.x.toFixed(0)}px,${at.y.toFixed(0)}px)`;
+          tip.current.firstElementChild!.textContent = meta.fine_names[c] + (cur === INSTANCES && o > 0 ? `, one of ${meta.instances} objects` : "");
+        }
+      }
+      if (c !== pickC || o !== pickI) { pickC = c; pickI = o; }
+    }
 
     const at = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
@@ -1127,7 +1206,9 @@ export default function HeroBlock() {
     const down = (e: PointerEvent) => {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2) spread = gap();
-      dragging = true; lx = e.clientX; ly = e.clientY;
+      dragging = true; lx = e.clientX; ly = e.clientY; downX = lx; downY = ly;
+      window.clearTimeout(tapTimer);
+      pick(null);
       cv.setPointerCapture(e.pointerId);
       cv.style.cursor = "grabbing";
       tick();
@@ -1153,6 +1234,7 @@ export default function HeroBlock() {
         lx = e.clientX; ly = e.clientY;
       }
       pointer = e.pointerType === "mouse" ? at(e) : null;
+      pickDue = true;
       tick();
     };
     const up = (e: PointerEvent) => {
@@ -1161,10 +1243,15 @@ export default function HeroBlock() {
       const [left] = Array.from(touches.values());
       if (left) { lx = left.x; ly = left.y; return; }
       dragging = false; idleFrom = performance.now();
+      // a tap names what it is on, for a moment
+      if (e.pointerType !== "mouse" && Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
+        pick(at(e));
+        tapTimer = window.setTimeout(() => { pick(null); tick(); }, 2600);
+      }
       cv.style.cursor = "grab";
       tick();
     };
-    const leave = () => { pointer = null; tick(); };
+    const leave = () => { pointer = null; pick(null); tick(); };
     cv.addEventListener("pointerdown", down);
     cv.addEventListener("pointermove", move);
     cv.addEventListener("pointerup", up);
@@ -1222,6 +1309,7 @@ export default function HeroBlock() {
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
+      window.clearTimeout(tapTimer);
       io.disconnect(); ro.disconnect();
       document.removeEventListener("visibilitychange", vis);
       cv.removeEventListener("pointerdown", down);
@@ -1296,10 +1384,10 @@ export default function HeroBlock() {
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={heroBlock.poster}
+        src={heroBlock.previews[0]}
         alt={failed ? heroBlock.label : ""}
-        width={heroBlock.width}
-        height={heroBlock.height}
+        width={heroBlock.previewSize[0]}
+        height={heroBlock.previewSize[1]}
         className={`absolute inset-0 h-full w-full object-contain ${ready && !failed ? "invisible" : ""}`}
       />
       {!failed && (
@@ -1327,6 +1415,19 @@ export default function HeroBlock() {
               style={i ? { left: 22 } : { right: 22 }}
             />
           ))}
+        </div>
+      )}
+      {!failed && !ready && (
+        <div role="status" className="absolute inset-x-0 top-0">
+          <div className="h-0.5 overflow-hidden bg-white/10">
+            <div className="h-full w-1/3 animate-[street-load_1.2s_ease-in-out_infinite] bg-accent-300" />
+          </div>
+          <span className="sr-only">Loading the street</span>
+        </div>
+      )}
+      {!failed && (
+        <div ref={tip} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-200">
+          <span className="absolute left-3 top-3 whitespace-nowrap rounded bg-black/75 px-2 py-1 text-xs leading-none text-white ring-1 ring-white/20" />
         </div>
       )}
       {!failed &&
@@ -1400,16 +1501,33 @@ export default function HeroBlock() {
                 {driving ? "Drag to look around" : "Drag to turn · Scroll to zoom · Esc closes"}
               </p>
             </div>
-            <div className="col-start-2 row-start-2 sm:row-start-1">{!failed && ready && round}</div>
+            <div className="col-start-2 row-start-2 flex flex-col items-center gap-3 sm:row-start-1">
+              {tour >= 0 && (
+                <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-black/50 py-1 pl-3 pr-1 text-[11px] text-white/90 ring-1 ring-white/20 backdrop-blur">
+                  <span>A quick round: {tour + 1} of {N_READ}</span>
+                  <button type="button" onClick={() => api.current?.skip()} className="rounded-full bg-white/10 px-2 py-0.5 hover:bg-white/20">
+                    Skip
+                  </button>
+                </div>
+              )}
+              {!failed && ready && round}
+            </div>
             <div className="pointer-events-auto col-start-3 row-start-2 flex flex-col items-end gap-2 justify-self-end sm:row-start-1">
               {!failed && ready && (
                 <button type="button" onClick={() => api.current?.drive()} aria-pressed={driving} className={pill}>
                   {driving ? "Stop" : "Drive the street"}
                 </button>
               )}
-              <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className={`text-xs text-white/70 underline underline-offset-4 hover:text-white ${shadow}`}>
-                All BhopalMLS scenes
-              </a>
+<p className={`max-w-[9.5rem] text-right text-xs leading-relaxed sm:max-w-none sm:whitespace-nowrap text-white/70 ${shadow}`}>
+                Data: BhopalMLS, WACV 2027.{" "}
+                <a href={heroBlock.paperUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-white">
+                  Paper
+                </a>
+                {" · "}
+                <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-white">
+                  All scenes
+                </a>
+              </p>
             </div>
           </div>
         </div>

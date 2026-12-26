@@ -7,6 +7,18 @@ export const metadata: Metadata = {
   title: "A street in Azad Market, read five ways",
   description: heroBlock.label,
   alternates: { canonical: "/street" },
+  openGraph: {
+    title: "A street in Azad Market, read five ways",
+    description: heroBlock.label,
+    url: "/street",
+    images: [{ url: "/og-street.png", width: 1200, height: 630, alt: heroBlock.label }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "A street in Azad Market, read five ways",
+    description: heroBlock.label,
+    images: ["/og-street.png"],
+  },
 };
 
 export default function Page() {
