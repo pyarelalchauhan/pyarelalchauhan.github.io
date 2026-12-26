@@ -1,14 +1,11 @@
-import { preload } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
-import { heroBlock, profile } from "../lib/site";
+import { profile } from "../lib/site";
 import { socials } from "./socials";
-import HeroBlock from "./HeroBlock";
+import HeroPreview from "./HeroPreview";
 import Locations from "./Locations";
 
 export default function Hero() {
-  // the figure's points are asked for with the page, before its script has run
-  preload(heroBlock.data, { as: "fetch", crossOrigin: "anonymous" });
   return (
     <section id="top" className="mx-auto max-w-4xl px-6 pb-8 pt-10 sm:pt-12">
       <div className="flex items-center gap-4 sm:gap-6">
@@ -78,7 +75,7 @@ export default function Hero() {
       </div>
 
       <figure className="mt-8 sm:mt-10">
-        <HeroBlock />
+        <HeroPreview />
       </figure>
     </section>
   );

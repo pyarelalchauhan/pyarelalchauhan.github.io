@@ -42,3 +42,6 @@ next-env.d.ts
 # Python
 __pycache__/
 scripts/hero/_work/
+
+# design reference, local only
+/_refrence/

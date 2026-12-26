@@ -8,6 +8,7 @@ export const dynamic = "force-static";
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, changeFrequency: "monthly", priority: 1 },
+    { url: `${siteUrl}/street`, changeFrequency: "yearly", priority: 0.6 },
     { url: `${siteUrl}/blog`, changeFrequency: "weekly", priority: 0.6 },
     // Static lecture pages under public/teaching/ (see scripts/teaching/).
     { url: `${siteUrl}/teaching/dse411/`, changeFrequency: "yearly", priority: 0.5 },

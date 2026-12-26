@@ -53,6 +53,10 @@ export const heroBlock = {
   atlas: "/hero/street.webp",
   atlasHi: "/hero/street_hi.webp",
   poster: "/hero/block_poster.webp",
+  // the stills on the home page, which open the viewer at /street: a frame of each reading, in the
+  // readings' order, without the words
+  previews: [0, 1, 2, 3, 4].map((i) => `/hero/preview_${i}.webp`),
+  previewSize: [1696, 655],
   width: 1696,
   height: 742,
   label:

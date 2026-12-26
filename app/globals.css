@@ -50,3 +50,15 @@
     @apply text-accent-700 underline decoration-accent-300 underline-offset-2 hover:decoration-accent-600 dark:text-accent-400 dark:decoration-accent-700;
   }
 }
+
+/* The street's still on the home page grows into the viewer's page, and shrinks back into it:
+   both carry the name `street`, and the two pages are separate documents. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  ::view-transition-group(street) {
+    animation-duration: 0.5s;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}

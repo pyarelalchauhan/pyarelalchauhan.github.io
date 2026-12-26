@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import meta from "../../public/hero/block.json";
-import { heroBlock } from "../lib/site";
+import { heroBlock, profile } from "../lib/site";
 
-// One street of Azad Market as a point cloud and a surface mesh, read five ways. The tabs change
-// what it shows; a divider that slides along the street keeps the raw scan on its far side;
-// dragging turns the block; hovering lights up the object under the pointer. On load the block is
-// drawn along the survey path; in Access three boxes the size of the emergency vehicles run the
-// street; Drive takes the camera down it at eye height; a last pass shades every frame by depth.
+// One street of Azad Market as a point cloud and a surface mesh, read five ways, over the whole
+// window. The tabs change what it shows, and so does the round button, whose ring is the time left
+// on a reading while they cycle; between two readings the points rise as dust. A divider that
+// slides along the street keeps the raw scan on its far side; dragging turns the block and the
+// wheel or two fingers move in and out; Esc goes back to the profile and the arrow keys change
+// the reading. On load the block is drawn along the survey path; in Access three boxes
+// the size of the emergency vehicles run the street; Drive takes the camera down it at eye height;
+// a last pass shades every frame by depth and adds a glow.
 // The data is baked by scripts/hero/bake_block.py; its layout is described there.
 
 const READINGS = heroBlock.readings;
@@ -16,7 +19,12 @@ const ACCESS = 4;
 const N_READ = READINGS.length; // scan, street view, classes, instances, access
 const HOLD_MS = 6500; // time on one reading while they cycle, before anyone touches the figure
 const BG = [11 / 255, 15 / 255, 18 / 255];
-const SWEEP_MS = 800;
+// A change of reading, by the reading coming in: how long the sweep takes, and how narrow the band
+// of points in the air around it is (see the point shader). Objects and classes move as wholes, so
+// their band is wide and slow. Instances has no sweep: the street is taken apart and put together.
+const SWEEP_MS = [1500, 1500, 2300, 3600, 1900];
+const INSTANCES = 3;
+const BAND_K = [14, 14, 9, 7, 10];
 const SPIN = 0.00008; // rad per ms: a full turn in about 80 s
 const DRIVE_MS = 17000; // one run down the street at eye height
 const EYE = 1.7; // metres above the road
@@ -62,12 +70,16 @@ uniform float uCur, uNext, uSweep;
 uniform float uDiv;      // the divider: past this x the street stays raw scan; above 1 = no divider
 uniform vec3 uCut;       // near wall: side (+1 / -1), how much of it is cut (0..1), one metre
 uniform float uBuild;    // how far along x the block is drawn yet; above 1.2 = all of it
+uniform float uApart;    // Instances coming in: how far the objects have been taken apart, 0..1
+uniform float uBandK;    // how narrow that band is: its half width is about 1 / uBandK of the street
+// the band of street around the sweep in which the points are in the air, while a reading changes
+float dustBand(float x) { float d = (x - uSweep) * uBandK; return abs(uNext - uCur) > 0.5 ? exp(-d * d) : 0.0; }
 // the scan line: bright at its front, fading behind it
 float trail(float e) { return e < 0.0 ? exp(e * 45.0) : 0.0; }
 float reading(vec3 pos, vec4 p, out float glow) {
   float edge = pos.x - uSweep;
   float m = edge < 0.0 ? uNext : uCur;
-  glow = (uSweep > 0.0 ? trail(edge) : 0.0) + (uBuild < 1.2 ? trail(pos.x - uBuild) : 0.0);
+  glow = (uSweep > 0.0 ? trail(edge) : 0.0) + (uBuild < 1.2 ? trail(pos.x - uBuild) : 0.0) + dustBand(pos.x) * 0.3;
   if (pos.x > uDiv) m = 0.0;
   glow += smoothstep(0.005, 0.0, abs(pos.x - uDiv)) * 0.8;
   return m;
@@ -86,24 +98,64 @@ bool nearWall(vec3 w) {
 const VERT = `
 attribute vec3 aPos;
 attribute vec4 aC0, aC1, aC2, aC3, aC4;
+attribute vec2 aTag;     // the point's class and its object, a byte each
 uniform float uPx;       // point size at distance 1, device px
 uniform float uMesh;     // 1 when the mesh is drawn
 uniform float uTex;      // 1 when it has its photo texture
 uniform float uMaxPx;    // largest point, device px
+uniform float uFade;     // while the objects are apart: how far the colours have changed over
 varying vec3 vCol;
 ${COMMON}
+vec4 pick(float m) { return m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : (m < 3.5 ? aC3 : aC4))); }
 void main() {
   vec3 w = uMin + aPos * uSize;
   // a point just drawn flies out from the scanner, 2 m above the road
   float b = uBuild < 1.2 ? trail(aPos.x - uBuild) : 0.0;
   w = mix(w, vec3(uMin.x + uBuild * uSize.x, 0.0, 2.2 * uCut.z), b * b * b * 0.8);
+  // Between two readings the points near the sweep leave their places and come back in the new
+  // colours. How they move says what the reading coming in does to them.
+  float band = dustBand(aPos.x);
+  if (band > 0.003) {
+    float one = uCut.z;
+    vec3 h = fract(sin(vec3(dot(aPos, vec3(12.9898, 78.233, 37.719)), dot(aPos, vec3(39.346, 11.135, 83.155)), dot(aPos, vec3(73.156, 52.235, 9.151)))) * 43758.5453) - 0.5;
+    if (uNext > 3.5) {
+      // Access: the street is measured, and stands taller above the road as the gate passes
+      w.z += max(0.0, w.z - 0.5 * one) * 0.55 * band;
+      w.xy += h.xy * 0.3 * band * one;
+    } else if (uNext > 1.5) {
+      // Classes: the points sort themselves, each class rising to a level of its own
+      float r = fract(sin(aTag.x * 255.0 * 91.7) * 43758.5453);
+      w.z += (0.5 + r * 4.2) * band * one;
+      w.xy += h.xy * 0.25 * band * one;
+    } else if (uNext > 0.5) {
+      // Street view: dust, as if the picture were shaken out and settled again
+      w += (h * vec3(1.6, 2.2, 2.6) + vec3(0.0, 0.0, 0.8)) * band * 1.5 * one;
+    } else {
+      // Scan: back to the scanner, which sends the points out again as it goes by
+      w = mix(w, vec3(uMin.x + uSweep * uSize.x, 0.0, 2.2 * one), band * band * 0.75);
+    }
+  }
+  // Instances come in another way: the street is taken apart, every object leaving whole for a
+  // place of its own, one after another, and put together again in the objects' colours
+  if (uApart > 0.0) {
+    float id = aTag.y * 255.0;
+    if (id > 0.5) {
+      vec3 r = fract(sin(vec3(id * 12.9898, id * 78.233, id * 37.719)) * 43758.5453);
+      float k = smoothstep(r.z * 0.35, r.z * 0.35 + 0.65, uApart);
+      w += vec3((r.z - 0.5) * 5.0, (r.x - 0.5) * 13.0, 2.0 + r.y * 9.0) * k * uCut.z;
+    }
+  }
   vec4 p = uMvp * vec4(w, 1.0);
   float glow;
   float m = reading(aPos, p, glow);
-  vec4 c = m < 0.5 ? aC0 : (m < 1.5 ? aC1 : (m < 2.5 ? aC2 : (m < 3.5 ? aC3 : aC4)));
+  vec4 c = pick(m);
+  if (uApart > 0.0 && aPos.x <= uDiv) { // the colours change over while the objects are apart
+    vec4 from = pick(uCur), to = pick(uNext);
+    if (from.a > 0.5 && to.a > 0.5) c = vec4(mix(from.rgb, to.rgb, uFade), 1.0);
+  }
   float a = aC0.a;
   vCol = fogged(c.rgb, glow, p);
-  bool meshed = uMesh > 0.5 && (m > 1.5 || (uTex > 0.5 && m > 0.5)) && ((a > 0.85 && a < 0.95) || (a > 0.5 && a < 0.7));
+  bool meshed = uMesh > 0.5 && (m > 1.5 || (uTex > 0.5 && m > 0.5)) && ((a > 0.85 && a < 0.95) || (a > 0.5 && a < 0.7)) && band < 0.08 && uApart <= 0.0;
   // the near wall dissolves point by point, so the street stays in view
   bool cut = a > 0.5 && a < 0.8 && nearWall(w)
     && fract(sin(dot(aPos, vec3(12.9898, 78.233, 37.719))) * 43758.5453) < uCut.y;
@@ -141,7 +193,7 @@ void main() {
   vUV = aUV;
   vPhoto = m > 0.5 && m < 1.5 ? 1.0 : 0.0;
   vFog = clamp((p.w - uDist + 0.2) / 0.9, 0.0, 1.0) * 0.55;
-  vShow = (m > 1.5 || (uTex > 0.5 && m > 0.5)) && aPos.x < uBuild ? 1.0 : 0.0;
+  vShow = (m > 1.5 || (uTex > 0.5 && m > 0.5)) && aPos.x < uBuild && dustBand(aPos.x) < 0.08 && uApart <= 0.0 ? 1.0 : 0.0;
   vWall = c.a < 0.8 && nearWall(w) ? 1.0 : 0.0;
   gl_Position = p;
 }`;
@@ -246,7 +298,43 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-const SHARED = ["uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uDiv", "uCut", "uBuild"];
+// The glow: the bright part of the frame, shrunk, blurred and added back.
+const DOWN_FRAG = `
+precision mediump float;
+uniform sampler2D uColor;
+uniform vec2 uStep;
+uniform float uThr;
+varying vec2 vUV;
+void main() {
+  vec3 c = (texture2D(uColor, vUV + uStep).rgb + texture2D(uColor, vUV - uStep).rgb
+    + texture2D(uColor, vUV + uStep * vec2(1.0, -1.0)).rgb + texture2D(uColor, vUV + uStep * vec2(-1.0, 1.0)).rgb) * 0.25;
+  gl_FragColor = vec4(c * smoothstep(uThr, uThr + 0.4, max(c.r, max(c.g, c.b))), 1.0);
+}`;
+
+const BLUR_FRAG = `
+precision mediump float;
+uniform sampler2D uColor;
+uniform vec2 uDir;
+varying vec2 vUV;
+void main() {
+  vec3 c = texture2D(uColor, vUV).rgb * 0.227;
+  c += (texture2D(uColor, vUV + uDir).rgb + texture2D(uColor, vUV - uDir).rgb) * 0.1945;
+  c += (texture2D(uColor, vUV + uDir * 2.0).rgb + texture2D(uColor, vUV - uDir * 2.0).rgb) * 0.1216;
+  c += (texture2D(uColor, vUV + uDir * 3.0).rgb + texture2D(uColor, vUV - uDir * 3.0).rgb) * 0.054;
+  c += (texture2D(uColor, vUV + uDir * 4.0).rgb + texture2D(uColor, vUV - uDir * 4.0).rgb) * 0.0162;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+const MIX_FRAG = `
+precision mediump float;
+uniform sampler2D uColor, uBloom;
+uniform float uGain;
+varying vec2 vUV;
+void main() {
+  gl_FragColor = vec4(texture2D(uColor, vUV).rgb + texture2D(uBloom, vUV).rgb * uGain, 1.0);
+}`;
+
+const SHARED = ["uApart", "uBandK", "uMvp", "uMin", "uSize", "uView", "uDist", "uCur", "uNext", "uSweep", "uDiv", "uCut", "uBuild"];
 
 type Mat = Float32Array;
 
@@ -270,6 +358,13 @@ function mvp(eye: number[], f: number[], aspect: number, fovY: number, near: num
     px * view[2], t * view[6], pz * view[10], -view[10],
     px * view[3], t * view[7], pz * view[11] + pw, -view[11],
   ]);
+}
+
+/** Each point's class and object, two bytes a point, for the moves between readings. */
+function tags(buf: ArrayBuffer, n: number) {
+  const fine = new Uint8Array(buf, 9 * n, n), inst = new Uint8Array(buf, 10 * n, n), out = new Uint8Array(2 * n);
+  for (let i = 0; i < n; i++) { out[2 * i] = fine[i]; out[2 * i + 1] = inst[i]; }
+  return out;
 }
 
 /** The five colourings of every point, RGBA; the alpha codes are listed at the point shader. */
@@ -428,7 +523,11 @@ function hex(h: string) {
   return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 }
 
+/** The street over the whole window, the words laid on it: the page the home page's still opens. */
 export default function HeroBlock() {
+  const ring = useRef<SVGCircleElement>(null);
+  const [touched, setTouched] = useState(false);
+  const [more, setMore] = useState(false); // a small screen shows two lines of the note until asked
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const grip = useRef<HTMLDivElement>(null);
@@ -438,7 +537,7 @@ export default function HeroBlock() {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [driving, setDriving] = useState(false);
-  const api = useRef<{ go: (m: number) => void; drive: () => void } | null>(null);
+  const api = useRef<{ go: (m: number) => void; advance: () => void; drive: () => void } | null>(null);
 
   useEffect(() => {
     const cv = canvas.current, box = wrap.current;
@@ -457,8 +556,12 @@ export default function HeroBlock() {
     let last = performance.now(), dragging = false, lx = 0, ly = 0, idleFrom = 0;
     let pointer: { x: number; y: number } | null = null;
     let div = 0.76, gripping = false, gx = 0, gy = 0, lastM: Mat | null = null; // the divider, as a share of the street's length
+    let zoom = 1; // the wheel moves the camera in and out
     let drive = false, driveT = 0, driveK = 0, yaw = 0, pitch = 0; // the run down the street, and how far the camera has gone over to it
 
+    // a link may name the reading to open on, as in /street#classes; then they do not cycle
+    const asked = READINGS.findIndex((r) => "#" + r.name.toLowerCase().replace(/ /g, "-") === window.location.hash.toLowerCase());
+    if (asked >= 0) { cur = asked; auto = false; setMode(asked); }
     const size = meta.size, min = meta.min;
     const unit = 1 / size[0]; // the block is 1 long
     const target = [0, 0, 2.6 * unit];
@@ -501,7 +604,7 @@ export default function HeroBlock() {
         gl!.vertexAttribPointer(a.loc, a.n, a.type, true, 0, 0);
       }
     }
-    const pts = program(VERT, FRAG, ["uPx", "uMesh", "uTex", "uMaxPx"]);
+    const pts = program(VERT, FRAG, ["uFade", "uPx", "uMesh", "uTex", "uMaxPx"]);
     const msh = program(MESH_VERT, MESH_FRAG, ["uCutK", "uTex", "uAtlas", "uHi", "uWallV"]);
     if (!pts) { setFailed(true); return; }
     let meshOn = false, texOn = false;
@@ -543,6 +646,23 @@ export default function HeroBlock() {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       }
     }
+    // the glow: the shaded frame goes to a texture too, and a quarter-size copy of its bright part is blurred
+    const shrink = post ? program(POST_VERT, DOWN_FRAG, ["uColor", "uStep", "uThr"]) : null;
+    const blur = shrink ? program(POST_VERT, BLUR_FRAG, ["uColor", "uDir"]) : null;
+    const mixer = blur ? program(POST_VERT, MIX_FRAG, ["uColor", "uBloom", "uGain"]) : null;
+    const sceneTex = mixer ? gl.createTexture() : null, sceneFbo = mixer ? gl.createFramebuffer() : null;
+    const bTex = mixer ? [gl.createTexture(), gl.createTexture()] : [], bFbo = mixer ? [gl.createFramebuffer(), gl.createFramebuffer()] : [];
+    let bw = 1, bh = 1, bloomOk = false;
+    if (shrink && blur && mixer) {
+      for (const pr of [shrink, blur, mixer]) attrib(pr, "aP", new Float32Array([-1, -1, 3, -1, -1, 3]), 2, gl.FLOAT);
+      for (const t of [sceneTex, ...bTex]) {
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+    }
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(BG[0], BG[1], BG[2], 1);
 
@@ -560,8 +680,9 @@ export default function HeroBlock() {
         const buf = unpack(raw, meta.n);
         attrib(pts!, "aPos", new Uint16Array(buf, 0, 3 * meta.n), 3, gl!.UNSIGNED_SHORT);
         colours(buf, meta.n).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE));
+        attrib(pts!, "aTag", tags(buf, meta.n), 2, gl!.UNSIGNED_BYTE);
         loaded = true;
-        if (!still) buildFrom = performance.now();
+        if (!still && asked < 0) buildFrom = performance.now();
         setReady(true);
         tick();
       } catch {
@@ -605,6 +726,7 @@ export default function HeroBlock() {
         const buf = unpack(raw, n);
         attrib(pts!, "aPos", new Uint16Array(buf, 0, 3 * n), 3, gl!.UNSIGNED_SHORT, more);
         colours(buf, n).forEach((c, i) => attrib(pts!, "aC" + i, c, 4, gl!.UNSIGNED_BYTE, more));
+        attrib(pts!, "aTag", tags(buf, n), 2, gl!.UNSIGNED_BYTE, more);
         moreOn = true;
         tick();
       } catch {
@@ -627,6 +749,17 @@ export default function HeroBlock() {
       gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, colourTex, 0);
       gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.DEPTH_ATTACHMENT, gl!.TEXTURE_2D, depthTex, 0);
       fboOk = gl!.checkFramebufferStatus(gl!.FRAMEBUFFER) === gl!.FRAMEBUFFER_COMPLETE;
+      if (mixer) {
+        bw = Math.max(1, W >> 2); bh = Math.max(1, H >> 2);
+        bloomOk = fboOk;
+        for (const [t, fb, tw, th] of [[sceneTex, sceneFbo, W, H], [bTex[0], bFbo[0], bw, bh], [bTex[1], bFbo[1], bw, bh]] as const) {
+          gl!.bindTexture(gl!.TEXTURE_2D, t);
+          gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, tw, th, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null);
+          gl!.bindFramebuffer(gl!.FRAMEBUFFER, fb);
+          gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, t, 0);
+          bloomOk = bloomOk && gl!.checkFramebufferStatus(gl!.FRAMEBUFFER) === gl!.FRAMEBUFFER_COMPLETE;
+        }
+      }
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
     }
 
@@ -731,7 +864,7 @@ export default function HeroBlock() {
       const sa = Math.abs(Math.sin(az)), ca = Math.abs(Math.cos(az)), tf = Math.tan(fovO / 2);
       const across = 0.5 * sa + 0.13 * ca + 0.04;
       const upward = (0.5 * ca + 0.12 * sa) * Math.sin(el) + 0.09 * Math.cos(el) + 0.03;
-      const dist = Math.max(across / (tf * aspect), upward / tf) * 1.06;
+      const dist = Math.max(across / (tf * aspect), upward / tf) * 1.06 * zoom;
       // the camera outside, on a sphere around the block
       const ce = Math.cos(el);
       const eye = [target[0] + dist * ce * Math.cos(az), target[1] + dist * ce * Math.sin(az), target[2] + dist * Math.sin(el)];
@@ -766,10 +899,18 @@ export default function HeroBlock() {
         build = ((now - buildFrom) / BUILD_MS) * 1.2;
         if (build >= 1.2) { build = 2; buildFrom = -1; holdFrom = now - HOLD_MS * 0.6; }
       }
-      let sweep = 0;
+      let sweep = 0, apart = 0, fade = 0;
       if (next >= 0) {
-        const t = Math.min(1, (now - sweepFrom) / SWEEP_MS);
-        sweep = t * t * (3 - 2 * t) * 1.12; // past the end, so the line's trail leaves too
+        const t = Math.min(1, (now - sweepFrom) / SWEEP_MS[next]);
+        const pad = 2.4 / BAND_K[next]; // from before the street's start to past its end, so the band comes and goes whole
+        sweep = -pad + t * t * (3 - 2 * t) * (1 + 2 * pad);
+        if (next === INSTANCES) {
+          // apart in the first two fifths, held a moment, then back; the reading changes over while apart
+          const ease = (q: number) => { const c = Math.min(1, Math.max(0, q)); return c * c * (3 - 2 * c); };
+          apart = t < 0.4 ? ease(t / 0.4) : t < 0.55 ? 1 : 1 - ease((t - 0.55) / 0.45);
+          fade = ease((t - 0.12) / 0.33);
+          sweep = t < 0.45 ? -10 : 10;
+        }
         if (t >= 1) { cur = next; next = -1; sweep = 0; holdFrom = now; }
       }
       const side = Math.sin(az), k = Math.min(1, Math.max(0, (Math.abs(side) - 0.12) / 0.3));
@@ -814,6 +955,8 @@ export default function HeroBlock() {
         gl!.uniform1f(U.uCur, cur);
         gl!.uniform1f(U.uNext, next < 0 ? cur : next);
         gl!.uniform1f(U.uSweep, sweep);
+        gl!.uniform1f(U.uApart, apart);
+        gl!.uniform1f(U.uBandK, BAND_K[next < 0 ? cur : next]);
         gl!.uniform1f(U.uBuild, build);
         gl!.uniform1f(U.uDiv, divAt);
       };
@@ -834,6 +977,7 @@ export default function HeroBlock() {
         gl!.drawElements(gl!.TRIANGLES, 3 * meta.mesh.nt, gl!.UNSIGNED_SHORT, 0);
       }
       shared(pts!);
+      gl!.uniform1f(pts!.U.uFade, fade);
       gl!.uniform1f(pts!.U.uPx, ((H * 0.0011) / Math.tan(fovY / 2)) * (1 - 0.3 * kk));
       gl!.uniform1f(pts!.U.uMaxPx, 7 + 5 * kk * dpr);
       gl!.uniform1f(pts!.U.uMesh, meshOn ? 1 : 0);
@@ -843,7 +987,8 @@ export default function HeroBlock() {
       if (cur === ACCESS || next === ACCESS) vehicles(now, dt, M, sweep, divAt, kk > 0.5, camX);
       if (divAt <= 1) plane(M, divAt);
       if (!toTex) return;
-      gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
+      const glowing = bloomOk && level < 2 && !!shrink && !!blur && !!mixer;
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, glowing ? sceneFbo : null);
       gl!.disable(gl!.DEPTH_TEST);
       use(post!);
       gl!.bindTexture(gl!.TEXTURE_2D, colourTex);
@@ -856,6 +1001,34 @@ export default function HeroBlock() {
       gl!.uniform3f(post!.U.uNF, near, far, unit);
       gl!.uniform1f(post!.U.uRef, (away / unit) * (1 - kk) + 14 * kk);
       gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+      if (glowing) {
+        const pass = (pr: Prog, fb: WebGLFramebuffer | null, tex: WebGLTexture | null, w: number, h: number) => {
+          gl!.bindFramebuffer(gl!.FRAMEBUFFER, fb);
+          gl!.viewport(0, 0, w, h);
+          use(pr);
+          gl!.bindTexture(gl!.TEXTURE_2D, tex);
+          gl!.uniform1i(pr.U.uColor, 0);
+        };
+        pass(shrink!, bFbo[0], sceneTex, bw, bh);
+        gl!.uniform2f(shrink!.U.uStep, 1 / W, 1 / H);
+        gl!.uniform1f(shrink!.U.uThr, 0.55);
+        gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+        for (const r of [1, 2.3]) {
+          pass(blur!, bFbo[1], bTex[0], bw, bh);
+          gl!.uniform2f(blur!.U.uDir, r / bw, 0);
+          gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+          pass(blur!, bFbo[0], bTex[1], bw, bh);
+          gl!.uniform2f(blur!.U.uDir, 0, r / bh);
+          gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+        }
+        pass(mixer!, null, sceneTex, W, H);
+        gl!.activeTexture(gl!.TEXTURE1);
+        gl!.bindTexture(gl!.TEXTURE_2D, bTex[0]);
+        gl!.activeTexture(gl!.TEXTURE0);
+        gl!.uniform1i(mixer!.U.uBloom, 1);
+        gl!.uniform1f(mixer!.U.uGain, 0.65);
+        gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+      }
       gl!.enable(gl!.DEPTH_TEST);
     }
 
@@ -879,6 +1052,12 @@ export default function HeroBlock() {
       if (moving) az += SPIN * dt * (0.55 + 1.7 * Math.cos(az) * Math.cos(az));
       if (auto && !still && !drive && next < 0 && buildFrom < 0 && !pointer && !dragging && !gripping && now - holdFrom > (cur === ACCESS ? 1.6 : 1) * HOLD_MS) show((cur + 1) % N_READ);
       draw(now, dt);
+      // the ring around the round button: how long this reading has been held
+      if (ring.current) {
+        const hold = (cur === ACCESS ? 1.6 : 1) * HOLD_MS;
+        const p = next >= 0 ? 1 : auto && !still && buildFrom < 0 ? Math.min(1, Math.max(0, (now - holdFrom) / hold)) : 0;
+        ring.current.style.strokeDashoffset = String(289 * (1 - p));
+      }
       if (visible && !document.hidden && (moving || next >= 0 || dragging || drive || driveK > 0 || !still)) { ran = true; raf = requestAnimationFrame(tick); }
     }
 
@@ -928,33 +1107,59 @@ export default function HeroBlock() {
       setDriving(drive);
       tick();
     }
-    api.current = { go, drive: toggleDrive };
+    /** The round button: on to the next reading; they go on cycling after it. */
+    function advance() {
+      buildFrom = -1;
+      holdFrom = performance.now();
+      show(((next >= 0 ? next : cur) + 1) % N_READ);
+      tick();
+    }
+    api.current = { go, advance, drive: toggleDrive };
 
     const at = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
+    // two fingers move the camera in and out
+    const touches = new Map<number, { x: number; y: number }>();
+    let spread = 0;
+    const gap = () => { const [a, b] = Array.from(touches.values()); return Math.hypot(a.x - b.x, a.y - b.y); };
     const down = (e: PointerEvent) => {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) spread = gap();
       dragging = true; lx = e.clientX; ly = e.clientY;
       cv.setPointerCapture(e.pointerId);
       cv.style.cursor = "grabbing";
       tick();
     };
     const move = (e: PointerEvent) => {
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        const g = gap();
+        if (spread > 0 && g > 0) zoom = Math.min(1.5, Math.max(0.3, (zoom * spread) / g));
+        spread = g;
+        idleFrom = performance.now();
+        tick();
+        return;
+      }
       if (dragging) {
         if (drive) { // on the drive, dragging looks around
           yaw = Math.min(2.6, Math.max(-2.6, yaw + (e.clientX - lx) * 0.004));
           if (e.pointerType === "mouse") pitch = Math.min(1.0, Math.max(-0.4, pitch + (e.clientY - ly) * 0.003));
         } else {
           az -= (e.clientX - lx) * 0.006;
-          if (e.pointerType === "mouse") el = Math.min(1.25, Math.max(0.2, el + (e.clientY - ly) * 0.004));
+          el = Math.min(1.25, Math.max(0.2, el + (e.clientY - ly) * 0.004));
         }
         lx = e.clientX; ly = e.clientY;
       }
       pointer = e.pointerType === "mouse" ? at(e) : null;
       tick();
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
+      // the finger that stays goes on turning the block from where it is
+      const [left] = Array.from(touches.values());
+      if (left) { lx = left.x; ly = left.y; return; }
       dragging = false; idleFrom = performance.now();
       cv.style.cursor = "grab";
       tick();
@@ -965,6 +1170,23 @@ export default function HeroBlock() {
     cv.addEventListener("pointerup", up);
     cv.addEventListener("pointercancel", up);
     cv.addEventListener("pointerleave", leave);
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoom = Math.min(1.5, Math.max(0.3, zoom * Math.exp(e.deltaY * 0.0012)));
+      idleFrom = performance.now();
+      tick();
+    };
+    cv.addEventListener("wheel", wheel, { passive: false });
+    // the keyboard: Esc back to the profile, the arrows from reading to reading, the space bar on
+    const keys = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const showing = next >= 0 ? next : cur;
+      if (e.key === "Escape") window.location.assign("/");
+      else if (e.key === "ArrowRight") go((showing + 1) % N_READ);
+      else if (e.key === "ArrowLeft") go((showing + N_READ - 1) % N_READ);
+      else if (e.key === " " && !(e.target as HTMLElement).closest?.("button, a")) { e.preventDefault(); advance(); }
+    };
+    window.addEventListener("keydown", keys);
 
     // the divider's handle: dragging it moves the divider along the street, whichever way that
     // runs on the screen
@@ -1007,6 +1229,8 @@ export default function HeroBlock() {
       cv.removeEventListener("pointerup", up);
       cv.removeEventListener("pointercancel", up);
       cv.removeEventListener("pointerleave", leave);
+      cv.removeEventListener("wheel", wheel);
+      window.removeEventListener("keydown", keys);
       g?.removeEventListener("pointerdown", gDown);
       g?.removeEventListener("pointermove", gMove);
       g?.removeEventListener("pointerup", gUp);
@@ -1024,140 +1248,171 @@ export default function HeroBlock() {
     (e.currentTarget.children[m] as HTMLElement | undefined)?.focus();
   };
 
-  return (
-    <>
-      <div ref={wrap} className="relative overflow-hidden rounded-lg bg-[#0b0f12]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={heroBlock.poster}
-          alt={failed ? heroBlock.label : ""}
-          width={heroBlock.width}
-          height={heroBlock.height}
-          className={`block aspect-square h-auto w-full object-cover sm:aspect-[1696/742] ${ready && !failed ? "invisible" : ""}`}
-        />
-        {!failed && (
-          <canvas
-            ref={canvas}
-            role="img"
-            aria-label={heroBlock.label}
-            className={`absolute inset-0 h-full w-full cursor-grab touch-pan-y transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`}
-          />
-        )}
-        {!failed && (
-          <div
-            ref={grip}
-            aria-hidden="true"
-            className="absolute left-0 top-0 cursor-ew-resize touch-none select-none opacity-0 transition-opacity duration-300"
-          >
-            <span className="absolute -left-[15px] -top-[15px] flex h-[30px] w-[30px] items-center justify-center rounded-full bg-white text-[13px] leading-none text-slate-900 shadow-lg ring-2 ring-black/30">
-              ⟷
-            </span>
-            {[0, 1].map((i) => (
-              <span
-                key={i}
-                ref={(e) => { gripSides.current[i] = e; }}
-                className="pointer-events-none absolute top-[-9px] whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] leading-none text-white"
-                style={i ? { left: 22 } : { right: 22 }}
-              />
-            ))}
-          </div>
-        )}
-        {!failed && ready && (
-          <>
-            <div aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-white [text-shadow:0_1px_8px_rgba(0,0,0,.95),0_0_2px_rgba(0,0,0,.9)] sm:left-5 sm:top-4">
-              <div className="text-xl font-semibold leading-none tabular-nums sm:text-3xl">{READINGS[mode].stat[0]}</div>
-              <div className="mt-1 text-[11px] text-white/80 sm:text-xs">{READINGS[mode].stat[1]}</div>
-            </div>
-            <div className="absolute bottom-3 right-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => api.current?.drive()}
-                aria-pressed={driving}
-                className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-              >
-                {driving ? "Stop" : "Drive the street"}
-              </button>
-            </div>
-          </>
-        )}
-        {!failed &&
-          MARK_TEXT.map((t, i) => (
-            <div
-              key={t}
-              ref={(e) => { marks.current[i] = e; }}
-              aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-300"
-            >
-              <span className="absolute -left-[5px] -top-[5px] h-[10px] w-[10px] rounded-full border-2 border-white" />
-              <span
-                className="absolute left-0 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] leading-none text-white"
-                style={{ top: i ? -30 : 12, transform: "translate(-50%, 0)" }}
-              >
-                {t}
-              </span>
-            </div>
-          ))}
-      </div>
+  const nextName = READINGS[(mode + 1) % N_READ].name;
+  const legend = failed ? heroBlock.classLegend : mode === ACCESS ? heroBlock.accessLegend.slice(0, 4) : mode === 2 ? heroBlock.classLegend : [];
+  const shadow = "[text-shadow:0_1px_8px_rgba(0,0,0,.95),0_0_2px_rgba(0,0,0,.9)]";
+  const pill = "rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white";
 
+  const tabs = (
+    <div role="tablist" aria-label="Reading" onKeyDown={onKey} className="pointer-events-auto flex flex-wrap gap-1.5">
+      {READINGS.map((r, i) => (
+        <button
+          key={r.name}
+          type="button"
+          role="tab"
+          aria-selected={mode === i}
+          tabIndex={mode === i ? 0 : -1}
+          onClick={() => api.current?.go(i)}
+          className={`rounded border px-2.5 py-1.5 text-xs backdrop-blur transition ${mode === i ? "border-accent-300 bg-white/10 text-white shadow-[0_0_16px_-4px_#5eead4]" : "border-white/25 bg-black/30 text-white/70 hover:text-white"}`}
+        >
+          {r.name}
+        </button>
+      ))}
+    </div>
+  );
+
+  // the round button: on to the next reading, its ring the time left on this one
+  const round = (
+    <div className="pointer-events-auto flex flex-col items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => api.current?.advance()}
+        aria-label={`Next reading: ${nextName}`}
+        className="relative grid place-items-center rounded-full bg-[radial-gradient(circle_at_50%_40%,rgba(94,234,212,.22),rgba(6,12,24,.6)_62%)] text-white backdrop-blur transition-transform duration-300 hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white h-[74px] w-[74px]"
+      >
+        <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 h-full w-full -rotate-90 overflow-visible">
+          <circle cx="50" cy="50" r="46" fill="none" stroke="#fff" strokeOpacity=".32" strokeWidth="1.2" />
+          <circle ref={ring} cx="50" cy="50" r="46" fill="none" stroke="#5eead4" strokeWidth="2.6" strokeLinecap="round" strokeDasharray="289" strokeDashoffset="289" />
+        </svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+      </button>
+      <span aria-hidden="true" className={`text-[11px] uppercase tracking-[0.2em] text-white/90 ${shadow}`}>{nextName}</span>
+    </div>
+  );
+
+  const scene = (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={heroBlock.poster}
+        alt={failed ? heroBlock.label : ""}
+        width={heroBlock.width}
+        height={heroBlock.height}
+        className={`absolute inset-0 h-full w-full object-contain ${ready && !failed ? "invisible" : ""}`}
+      />
+      {!failed && (
+        <canvas
+          ref={canvas}
+          role="img"
+          aria-label={heroBlock.label}
+          className={`absolute inset-0 h-full w-full cursor-grab touch-none transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
       {!failed && (
         <div
-          role="tablist"
-          aria-label="Reading"
-          onKeyDown={onKey}
-          className="mt-3 flex flex-wrap justify-center gap-x-2.5 gap-y-1 text-[12.5px] sm:gap-x-6 sm:text-sm"
+          ref={grip}
+          aria-hidden="true"
+          className="absolute left-0 top-0 cursor-ew-resize touch-none select-none opacity-0 transition-opacity duration-300"
         >
-          {READINGS.map((r, i) => (
-            <button
-              key={r.name}
-              type="button"
-              role="tab"
-              aria-selected={mode === i}
-              tabIndex={mode === i ? 0 : -1}
-              onClick={() => api.current?.go(i)}
-              className={
-                mode === i
-                  ? "font-semibold text-slate-900 dark:text-slate-100"
-                  : "text-accent-700 underline underline-offset-4 hover:text-accent-800 dark:text-accent-400"
-              }
-            >
-              {r.name}
-            </button>
+          <span className="absolute -left-[15px] -top-[15px] flex h-[30px] w-[30px] items-center justify-center rounded-full bg-white text-[13px] leading-none text-slate-900 shadow-lg ring-2 ring-black/30">
+            ⟷
+          </span>
+          {[0, 1].map((i) => (
+            <span
+              key={i}
+              ref={(e) => { gripSides.current[i] = e; }}
+              className="pointer-events-none absolute top-[-9px] whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] leading-none text-white"
+              style={i ? { left: 22 } : { right: 22 }}
+            />
           ))}
         </div>
       )}
-
-      <figcaption className="mt-3 flex flex-col gap-2 text-sm text-slate-500 dark:text-slate-400">
-        <span>
-          {heroBlock.caption}
-          {!failed && (
-            <>
-              {" "}{driving ? "Drag to look around" : "Drag to turn it"}.{!driving && mode > 0 ? " Slide the handle along the street to compare with the raw scan." : ""}
-            </>
-          )}{" "}
-          <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className="link-underline">
-            Explore the scenes
-          </a>
-          .
-        </span>
-        {!failed && (
-          <p className="min-h-[9em] sm:min-h-[6em]" aria-live="polite">
-            <span className="font-medium text-slate-700 dark:text-slate-200">{READINGS[mode].name}.</span>{" "}
-            {READINGS[mode].note}
-          </p>
-        )}
-        <ul className="flex min-h-[1.25rem] flex-wrap gap-x-3 gap-y-1 text-xs">
-          {(failed ? heroBlock.classLegend : mode === ACCESS ? heroBlock.accessLegend.slice(0, 4) : mode === 2 ? heroBlock.classLegend : []).map((c) => (
-            <li key={c.label} className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full ring-1 ring-black/10 dark:ring-white/25"
-                style={{ backgroundColor: c.color }}
-              />
-              {c.label}
-            </li>
-          ))}
-        </ul>
-      </figcaption>
+      {!failed &&
+        MARK_TEXT.map((t, i) => (
+          <div
+            key={t}
+            ref={(e) => { marks.current[i] = e; }}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-300"
+          >
+            <span className="absolute -left-[5px] -top-[5px] h-[10px] w-[10px] rounded-full border-2 border-white" />
+            <span
+              className="absolute left-0 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] leading-none text-white"
+              style={{ top: i ? -30 : 12, transform: "translate(-50%, 0)" }}
+            >
+              {t}
+            </span>
+          </div>
+        ))}
     </>
+  );
+
+  const legendList = (cls: string) => (
+    <ul className={cls}>
+      {legend.map((c) => (
+        <li key={c.label} className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full ring-1 ring-black/10 dark:ring-white/25" style={{ backgroundColor: c.color }} />
+          {c.label}
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+      <div ref={wrap} onPointerDown={() => setTouched(true)} className="fixed inset-0 z-[70] overflow-hidden bg-[#0b0f12] text-white [view-transition-name:street]">
+        {scene}
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(11,15,18,.7),transparent_190px),linear-gradient(0deg,rgba(11,15,18,.8),transparent_260px)]" />
+        <div className="pointer-events-none absolute inset-0 grid grid-rows-[auto_1fr_auto] p-4 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+            <div className="flex min-w-0 flex-col items-start gap-3">
+{/* a plain link, so the browser carries the picture back into the home page's still */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a href="/" className={`pointer-events-auto ${pill}`}>
+                <span aria-hidden="true">←</span> {profile.name}
+              </a>
+              {!failed && tabs}
+            </div>
+            {!failed && ready && (
+              <div aria-live="polite" className={`text-right ${shadow}`}>
+                <div className="font-serif text-xs uppercase tracking-[0.3em] text-accent-300">{READINGS[mode].name}</div>
+                <div className="mt-1 text-4xl font-semibold leading-none tabular-nums sm:text-6xl">{READINGS[mode].stat[0]}</div>
+                <div className="mt-1.5 text-xs text-white/80 sm:text-sm">{READINGS[mode].stat[1]}</div>
+              </div>
+            )}
+          </div>
+          <div />
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3">
+            <div className={`col-span-3 min-w-0 max-w-xl text-[12.5px] leading-relaxed text-white/85 sm:col-span-1 sm:text-sm ${shadow}`}>
+              {!failed && (
+                <p className={more ? "" : "line-clamp-2 sm:line-clamp-none"}>
+                  {READINGS[mode].note}
+                </p>
+              )}
+              {!failed && (
+                <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="pointer-events-auto mt-1 text-xs text-accent-300 underline underline-offset-4 sm:hidden">
+                  {more ? "Less" : "More"}
+                </button>
+              )}
+              {legendList("mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs")}
+              <p className={`mt-2 hidden text-[11px] uppercase tracking-[0.2em] text-white/60 transition-opacity duration-1000 sm:block ${touched ? "opacity-0" : ""}`}>
+                {driving ? "Drag to look around" : "Drag to turn · Scroll to zoom · Esc closes"}
+              </p>
+            </div>
+            <div className="col-start-2 row-start-2 sm:row-start-1">{!failed && ready && round}</div>
+            <div className="pointer-events-auto col-start-3 row-start-2 flex flex-col items-end gap-2 justify-self-end sm:row-start-1">
+              {!failed && ready && (
+                <button type="button" onClick={() => api.current?.drive()} aria-pressed={driving} className={pill}>
+                  {driving ? "Stop" : "Drive the street"}
+                </button>
+              )}
+              <a href={heroBlock.viewerUrl} target="_blank" rel="noopener noreferrer" className={`text-xs text-white/70 underline underline-offset-4 hover:text-white ${shadow}`}>
+                All BhopalMLS scenes
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
   );
 }
