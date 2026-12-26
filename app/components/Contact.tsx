@@ -24,8 +24,8 @@ export default function Contact() {
   return (
     <Section id="contact" title="Get in Touch">
       <p className="text-slate-600 dark:text-slate-400">
-        I&apos;m always open to discussing research, collaborations, and new
-        opportunities. Feel free to reach out.
+        <span className="font-medium text-slate-800 dark:text-slate-200">{profile.seeking}.</span>{" "}
+        I am also glad to talk about research, collaborations and datasets. Email is the quickest way to reach me.
       </p>
 
       <Locations className="mt-6" />

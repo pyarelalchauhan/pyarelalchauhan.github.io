@@ -21,7 +21,11 @@ export const profile = {
     "Quantification of Quality of Life using 2D and 3D Spatial Data and AI",
   // One-line research statement shown in the hero.
   tagline:
-    "I develop deep learning methods for 3D point clouds, LiDAR, and multi-source geospatial data to better understand and plan urban environments.",
+    "I teach machines to read cities in 3D: from BhopalMLS, a 1.2-billion-point LiDAR dataset of dense Indian streets (WACV 2027), to models that tell what is on a street, how it feels to walk, and whether a fire truck can get through.",
+  // What I am looking for now; shown under the name and in the contact section.
+  seeking: "Open to postdoctoral positions in 3D vision, LiDAR and geospatial AI",
+  // Where I work, as one line under the role.
+  base: "GeoAI4Cities Lab, IISER Bhopal, India",
   location: "Bhopal, Madhya Pradesh, India", // current
   hometown: "Bilaspur, Himachal Pradesh, India", // permanent
   email: "pyare22@iiserb.ac.in",
@@ -197,6 +201,41 @@ export const about: string[] = [
   `My doctoral research, "${profile.thesis}", develops deep learning models for semantic segmentation of mobile LiDAR point clouds, domain adaptation across urban scenes, and the fusion of LiDAR, street-view imagery, and other 2D and 3D geospatial data for applications such as pedestrian-oriented route planning and urban quality-of-life assessment.`,
 ];
 
+// The work in three themes, each with its papers; shown after About. `to` is a paper's link, as in
+// `publications`, or a page of this site.
+export const research: { title: string; text: string; papers: { label: string; to: string }[] }[] = [
+  {
+    title: "Datasets of real streets",
+    text: "Large, hand-labelled mobile-LiDAR datasets of dense, unplanned Indian streets, so that models can be trained and tested where cities are hardest to read.",
+    papers: [
+      { label: "BhopalMLS, WACV 2027", to: "https://arxiv.org/abs/2611.04654" },
+      { label: "Ke-MLS, Env. Plan. B 2026", to: "https://doi.org/10.1177/23998083261430812" },
+    ],
+  },
+  {
+    title: "Learning on LiDAR",
+    text: "Semantic segmentation that holds up when classes are rare, when the points are thinned out, and when a model moves from one city to another.",
+    papers: [
+      { label: "Subsampling, Appl. Intell. 2026", to: "https://doi.org/10.1007/s10489-026-07282-2" },
+      { label: "UMDMix, Neurocomputing 2025", to: "https://doi.org/10.1016/j.neucom.2025.131526" },
+      { label: "Class imbalance, InGARSS 2023", to: "https://ieeexplore.ieee.org/document/10490326" },
+    ],
+  },
+  {
+    title: "Cities people can use",
+    text: "2D and 3D data turned into measures a planner can act on: quality of life, routes that feel safe to walk, and streets an emergency vehicle can enter.",
+    papers: [
+      { label: "Quality of life, IJAEOG 2025", to: "https://doi.org/10.1016/j.jag.2025.104838" },
+      { label: "Pedestrian routes, IJAEOG 2025", to: "https://doi.org/10.1016/j.jag.2025.104932" },
+      { label: "Street access, in the viewer", to: "/street#access" },
+    ],
+  },
+];
+
+// One line of tools, at the end of About; the CV has the full list.
+export const tools =
+  "Python, PyTorch, Open3D, CloudCompare, QGIS, Google Earth Engine, Docker, LaTeX";
+
 export const researchInterests: string[] = [
   "Urban Perception Modeling",
   "2D & 3D Computer Vision",
@@ -234,6 +273,7 @@ export interface Publication {
   comingSoon?: ("paper" | "code" | "data")[]; // shown as disabled "coming soon" buttons
   image?: string; // teaser thumbnail in /public/images
   imageFit?: "cover" | "contain"; // "contain" shows the whole figure (use for wide diagrams); defaults to "cover"
+  featured?: boolean; // marked "Selected" in the list
   summary?: string; // one-line "what we did" shown under the venue
   bibtex?: string; // shown and copied by the BibTeX button
 }
@@ -248,6 +288,7 @@ export const publications: Publication[] = [
       "IEEE/CVF Winter Conference on Applications of Computer Vision (WACV), Evaluations and Datasets Track",
     short: "WACV",
     badge: "WACV-2027",
+    featured: true,
     year: 2027,
     type: "Conference",
     url: "https://arxiv.org/abs/2611.04654",
@@ -318,6 +359,7 @@ export const publications: Publication[] = [
     type: "Journal",
     doi: "10.1177/23998083261430812",
     url: "https://doi.org/10.1177/23998083261430812",
+    data: "https://lidaverse.com/datasets/?id=9",
     image: "/images/kemls_seg.png",
     summary:
       "Introduces Ke-MLS, a large-scale labeled mobile-LiDAR dataset of Indian urban streetscapes for point-cloud segmentation research.",
@@ -442,51 +484,6 @@ export const patents: Patent[] = [
     inventors: "Vaibhav Kumar, **Pyare Lal**, Tanishq Kumar Baswal",
     detail:
       "Indian Patent Application No. 202421059925, filed 8 Aug 2024; response to the First Examination Report filed 9 Jul 2026. Applicant: IISER Bhopal.",
-  },
-];
-
-export interface OpenSourceItem {
-  name: string;
-  description: string;
-  url?: string;
-}
-
-export const openSource: OpenSourceItem[] = [
-  {
-    name: "BhopalMLS",
-    description:
-      "Mobile-LiDAR dataset of dense, unplanned Indian streets: about 10 km of road corridors, 1.2 billion points and 62 fine-grained classes (WACV 2027). Data is on LiDAVerse (separate releases for users in India and elsewhere), code is on GitHub, and the project page has an interactive scene viewer.",
-    url: "https://geoai4cities.github.io/bhopalmls/",
-  },
-  {
-    name: "Ke-MLS",
-    description:
-      "Co-creator of a large-scale labeled mobile LiDAR dataset for the Indian urban region.",
-    url: "https://lidaverse.com/datasets/?id=9",
-  },
-  {
-    name: "Street-View Imagery Human Perception",
-    description:
-      "Code for street-view imagery human-perception modeling and pedestrian-oriented route planning (svi_perception).",
-    url: "https://github.com/geoai4cities/svi_perception",
-  },
-  {
-    name: "LiDAR Subsampling Benchmark",
-    description:
-      "Benchmark code for subsampling strategies in LiDAR semantic segmentation (LiDAR-Subsampling-Benchmark).",
-    url: "https://github.com/geoai4cities/LiDAR-Subsampling-Benchmark",
-  },
-  {
-    name: "Urban Multi-Domain Mixing (UMDMix)",
-    description:
-      "Code for unsupervised domain adaptation in LiDAR semantic segmentation via urban multi-domain mixing (umdmix-uda).",
-    url: "https://github.com/geoai4cities/umdmix-uda",
-  },
-  {
-    name: "Reasoning from Scratch",
-    description:
-      "A from-scratch implementation exploring reasoning in large language models (reasoning-from-scratch).",
-    url: "https://github.com/pyarelalchauhan/reasoning-from-scratch",
   },
 ];
 
@@ -717,6 +714,12 @@ export interface Award {
 
 export const awards: Award[] = [
   {
+    title: "CSIR Foreign Travel Grant, WACV 2027",
+    detail:
+      "Full airfare from the Council of Scientific and Industrial Research (CSIR-HRDG) to present BhopalMLS at WACV 2027 in Florida, USA.",
+    year: "2026",
+  },
+  {
     title: "Prize Winner, AI Hackathon for Smart Parking Solutions",
     detail: "Prize winner at the AI Hackathon for Smart Parking Solutions, IITTNIF, IIT Tirupati.",
     year: "2025",
@@ -761,19 +764,15 @@ export const writing: Writing[] = [
     url: "https://pyarelaldse.notion.site/Docker-Documentation-fbc0fecd5a6e42be953a823ae92fc4bd",
   },
   {
+    title: "Reasoning from Scratch (code)",
+    description: "A from-scratch implementation exploring reasoning in large language models.",
+    url: "https://github.com/pyarelalchauhan/reasoning-from-scratch",
+  },
+  {
     title: "Notes & blog",
     description: "Assorted technical notes and writing.",
     url: "https://pyarelaldse.notion.site/My-Blogs-ef674d95d3cb44c3b318d96e25f33aad",
   },
-];
-
-export const skills: { label: string; items: string }[] = [
-  { label: "Programming", items: "Python, MATLAB" },
-  { label: "Deep Learning", items: "PyTorch, TensorFlow, Point Cloud Networks" },
-  { label: "Geospatial", items: "Google Earth Engine, QGIS, ArcGIS, CloudCompare, Open3D" },
-  { label: "Remote Sensing", items: "Sentinel-2, Landsat, Sentinel-1 SAR, LiDAR (ALS/MLS) processing" },
-  { label: "Tools", items: "Git, Docker, LaTeX, Linux" },
-  { label: "Languages", items: "Hindi (native), English (professional)" },
 ];
 
 // Google Drive folder with PDFs of all papers (from the CV).

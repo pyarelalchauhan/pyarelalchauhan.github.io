@@ -1,5 +1,6 @@
 import { Section } from "./ui";
-import { about, researchInterests, profile } from "../lib/site";
+import Link from "next/link";
+import { about, researchInterests, profile, tools } from "../lib/site";
 
 export default function About() {
   const a = profile.affiliation;
@@ -31,6 +32,16 @@ export default function About() {
         <p>
           <span className="font-medium text-slate-800 dark:text-slate-200">Research interests:</span>{" "}
           {researchInterests.join(", ")}.
+        </p>
+        <p>
+          <span className="font-medium text-slate-800 dark:text-slate-200">Tools:</span> {tools}.
+        </p>
+        <p>
+          I am also the founder of{" "}
+          <Link href="/#venture" className="link-underline">
+            {profile.founderOf}
+          </Link>
+          , an applied-AI venture for urban planning.
         </p>
       </div>
     </Section>

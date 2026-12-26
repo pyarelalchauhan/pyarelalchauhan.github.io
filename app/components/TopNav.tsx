@@ -10,9 +10,9 @@ import { profile } from "../lib/site";
 // `id` is the home-page section a link scrolls to; Blog is its own page.
 const links = [
   { href: "/#about", id: "about", label: "About" },
+  { href: "/#research", id: "research", label: "Research" },
   { href: "/#news", id: "news", label: "News" },
   { href: "/#publications", id: "publications", label: "Publications" },
-  { href: "/#code", id: "code", label: "Code" },
   { href: "/#experience", id: "experience", label: "Experience" },
   { href: "/#teaching", id: "teaching", label: "Teaching" },
   { href: "/#venture", id: "venture", label: "Venture" },

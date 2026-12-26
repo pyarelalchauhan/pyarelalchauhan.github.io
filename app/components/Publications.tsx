@@ -127,7 +127,7 @@ function PubEntry({ pub }: { pub: (typeof publications)[number] }) {
   const soon = (k: "paper" | "code" | "data") =>
     pub.comingSoon?.includes(k) ?? false;
   return (
-    <li className="grid grid-cols-1 gap-4 sm:grid-cols-[18rem_1fr]">
+    <li className={`grid grid-cols-1 gap-4 sm:grid-cols-[18rem_1fr] ${pub.featured ? "-mx-3 rounded-lg bg-accent-50/60 p-3 ring-1 ring-accent-100 dark:bg-accent-900/15 dark:ring-accent-900" : ""}`}>
       <div className="relative self-start sm:row-span-1">
         <a
           href={pub.video ?? pub.url}
@@ -141,6 +141,11 @@ function PubEntry({ pub }: { pub: (typeof publications)[number] }) {
         <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-slate-900/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur">
           {pub.badge ?? (pub.short ? `${pub.short} · ${pub.year}` : pub.year)}
         </span>
+        {pub.featured && (
+          <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-accent-700 px-2 py-0.5 text-[11px] font-semibold text-white">
+            Selected
+          </span>
+        )}
         {pub.video && (
           <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-slate-900/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur">
             <FiPlay size="0.7rem" /> Video

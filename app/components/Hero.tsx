@@ -1,9 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
 import { profile } from "../lib/site";
 import { socials } from "./socials";
 import HeroPreview from "./HeroPreview";
-import Locations from "./Locations";
 
 export default function Hero() {
   return (
@@ -24,22 +22,23 @@ export default function Hero() {
           <p className="mt-2 text-sm text-slate-600 sm:text-base dark:text-slate-400">
             {profile.role}
           </p>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{profile.base}</p>
         </div>
       </div>
 
-      <p className="mt-7 max-w-3xl font-serif text-xl leading-normal text-slate-800 sm:text-[1.5rem] dark:text-slate-200">
+      <p className="mt-6 max-w-3xl font-serif text-xl leading-normal text-slate-800 sm:text-[1.5rem] dark:text-slate-200">
         {profile.tagline}
       </p>
-      <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-        Founder of{" "}
-        <Link href="/#venture" className="link-underline">
-          {profile.founderOf}
-        </Link>
-        .
-      </p>
-      <Locations className="mt-3" />
 
-      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+      <a
+        href={`mailto:${profile.email}`}
+        className="mt-5 inline-flex items-center gap-2 rounded-full border border-accent-200 bg-accent-50 px-3 py-1 text-sm font-medium text-accent-800 hover:border-accent-400 dark:border-accent-800 dark:bg-accent-900/30 dark:text-accent-200"
+      >
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-500" />
+        {profile.seeking}
+      </a>
+
+      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <a
           href={profile.resume}
           target="_blank"
@@ -74,7 +73,7 @@ export default function Hero() {
         </ul>
       </div>
 
-      <figure className="mt-8 sm:mt-10">
+      <figure className="mt-7 sm:mt-8">
         <HeroPreview />
       </figure>
     </section>
