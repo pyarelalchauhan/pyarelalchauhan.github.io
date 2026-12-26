@@ -23,7 +23,7 @@ export const profile = {
   tagline:
     "I teach machines to read cities in 3D: from BhopalMLS, a 1.2-billion-point LiDAR dataset of dense Indian streets (WACV 2027), to models that tell what is on a street, how it feels to walk, and whether a fire truck can get through.",
   // What I am looking for now; shown under the name and in the contact section.
-  seeking: "Open to postdoctoral positions in 3D vision, LiDAR and geospatial AI",
+  seeking: "Open to postdoctoral positions in 3D vision, multimodal learning (3D, 2D and LLMs) and geospatial AI",
   // Where I work, as one line under the role.
   base: "GeoAI4Cities Lab, IISER Bhopal, India",
   location: "Bhopal, Madhya Pradesh, India", // current
