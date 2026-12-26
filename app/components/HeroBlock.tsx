@@ -149,7 +149,9 @@ void main() {
     if (id > 0.5) {
       vec3 r = fract(sin(vec3(id * 12.9898, id * 78.233, id * 37.719)) * 43758.5453);
       float k = smoothstep(r.z * 0.35, r.z * 0.35 + 0.65, uApart);
-      w += vec3((r.z - 0.5) * 5.0, (r.x - 0.5) * 13.0, 2.0 + r.y * 9.0) * k * uCut.z;
+      // outwards in every direction, a few of them below the road; 10 to 20 m
+      float th = r.x * 6.2832, up = r.y * 1.45 - 0.45, level = sqrt(1.0 - min(1.0, up * up));
+      w += vec3(cos(th) * level, sin(th) * level, up) * (10.0 + r.z * 10.0) * k * uCut.z;
     }
   }
   vec4 p = uMvp * vec4(w, 1.0);
@@ -907,7 +909,7 @@ export default function HeroBlock() {
       const sa = Math.abs(Math.sin(az)), ca = Math.abs(Math.cos(az)), tf = Math.tan(fovO / 2);
       const across = 0.5 * sa + 0.13 * ca + 0.04;
       const upward = (0.5 * ca + 0.12 * sa) * Math.sin(el) + 0.09 * Math.cos(el) + 0.03;
-      const dist = Math.max(across / (tf * aspect), upward / tf) * 1.06 * zoom * (1 + 0.34 * apart); // further back while the street is apart, so the pieces stay in view
+      const dist = Math.max(across / (tf * aspect), upward / tf) * 1.06 * zoom * (1 + 0.7 * apart); // further back while the street is apart, so the pieces stay in view
       // the camera outside, on a sphere around the block
       const ce = Math.cos(el);
       const eye = [target[0] + dist * ce * Math.cos(az), target[1] + dist * ce * Math.sin(az), target[2] + dist * Math.sin(el)];
