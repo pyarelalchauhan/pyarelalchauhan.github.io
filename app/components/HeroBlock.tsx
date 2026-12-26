@@ -414,7 +414,7 @@ function colours(buf: ArrayBuffer, n: number) {
   const inten = new Uint8Array(buf, 8 * n, n), fine = new Uint8Array(buf, 9 * n, n);
   const inst = new Uint8Array(buf, 10 * n, n), acc = new Uint8Array(buf, 11 * n, n), shade = new Uint8Array(buf, 12 * n, n);
   const out = [0, 1, 2, 3, 4].map(() => new Uint8Array(4 * n));
-  const pal = meta.fine_rgb, A = heroBlock.accessLegend.map((c) => hex(c.color));
+  const pal = PALETTE, A = heroBlock.accessLegend.map((c) => hex(c.color));
   const wall = new Set(meta.cut_fine), surface = new Set(meta.surface_fine);
   const put = (o: Uint8Array, j: number, r: number, g: number, b: number, a: number) => {
     o[j] = r > 255 ? 255 : r; o[j + 1] = g > 255 ? 255 : g; o[j + 2] = b > 255 ? 255 : b; o[j + 3] = a;
@@ -470,7 +470,7 @@ function meshColours(buf: ArrayBuffer) {
   const fine = new Uint8Array(buf, o, nv), inst = new Uint8Array(buf, o + nv, nv);
   const acc = new Uint8Array(buf, o + 2 * nv, nv), shade = new Uint8Array(buf, o + 3 * nv, nv);
   const out = [0, 1, 2].map(() => new Uint8Array(4 * nv));
-  const pal = meta.fine_rgb, A = heroBlock.accessLegend.map((c) => hex(c.color)), wall = new Set(meta.cut_fine);
+  const pal = PALETTE, A = heroBlock.accessLegend.map((c) => hex(c.color)), wall = new Set(meta.cut_fine);
   const put = (k: number, j: number, r: number, g: number, b: number, a: number) => {
     const t = out[k];
     t[j] = r > 255 ? 255 : r; t[j + 1] = g > 255 ? 255 : g; t[j + 2] = b > 255 ? 255 : b; t[j + 3] = a;
@@ -498,6 +498,11 @@ function meshColours(buf: ArrayBuffer) {
 }
 
 const WIRE = meta.fine_names.indexOf("Wire");
+// the colour of each class: this page's own where it has one, else the dataset viewer's
+const PALETTE = meta.fine_rgb.map((c, i) => {
+  const own = heroBlock.classColours[meta.fine_names[i]];
+  return own ? hex(own) : c;
+});
 /** Is point i within half the widest vehicle of the centerline? */
 function overLane(xyz: Uint16Array, i: number) {
   const x = meta.min[0] + (xyz[3 * i] / 65535) * meta.size[0], y = meta.min[1] + (xyz[3 * i + 1] / 65535) * meta.size[1];

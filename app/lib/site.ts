@@ -91,14 +91,34 @@ export const heroBlock = {
       note: "Width (the rungs) and overhead clearance (the line above the road), measured at 260 stations, set the largest emergency vehicle that can pass. An ambulance passes 96% of this stretch, a fire truck 69%, an aerial appliance 37%. The box around each moving vehicle is the room it needs; both turn red where the street is too narrow or a wire too low. Wires over the lane take the colour of the largest vehicle that clears them.",
     },
   ],
-  // Fine-class colours from the BhopalMLS viewer's palette.
+  // The Classes reading's colours, by class name. They are this page's own, chosen to sit together
+  // on the dark ground; the BhopalMLS viewer's palette (in block.json) stays for any class not here.
+  classColours: {
+    Commercial: "#8f6f5c",
+    Residential: "#a07f6a",
+    Wire: "#ffd866",
+    "Electric Pole": "#b58cff",
+    "Street Light": "#d6b8ff",
+    "Mobike (Two-Wheeler)": "#5aa9e6",
+    "Tuktuk (3 Wheeler)": "#3d7dd8",
+    "Hand-Cart": "#8fd0f5",
+    Person: "#f28482",
+    Board: "#2ec4b6",
+    "Advt Board": "#86e3d2",
+    "Road Side Furniture": "#9bc53d",
+    Road: "#4a4f57",
+    Ground: "#5c5f66",
+    "Flat Ground": "#6f675e",
+    "Steeply Sloping Ground": "#7d7162",
+  } as Record<string, string>,
   classLegend: [
-    { label: "Building", color: "#a20808" },
-    { label: "Wire", color: "#ffff00" },
-    { label: "Pole", color: "#c206eb" },
-    { label: "Vehicle", color: "#3274fa" },
-    { label: "Board", color: "#00ffff" },
-    { label: "Road", color: "#555555" },
+    { label: "Building", color: "#8f6f5c" },
+    { label: "Wire", color: "#ffd866" },
+    { label: "Pole", color: "#b58cff" },
+    { label: "Vehicle", color: "#5aa9e6" },
+    { label: "Person", color: "#f28482" },
+    { label: "Board", color: "#2ec4b6" },
+    { label: "Road", color: "#4a4f57" },
   ],
   // Access classes A0 to A3 and uncertain, in the accessibility paper's colours:
   // each names the largest vehicle that passes.
